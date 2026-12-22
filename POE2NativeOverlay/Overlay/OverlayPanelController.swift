@@ -70,8 +70,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    func updateHotkeys(toggle: HotkeyChord, copy: HotkeyChord) {
-        statusLabel.stringValue = "快速鍵 \(toggle.displayName) 顯示或隱藏。Esc 關閉。\(copy.displayName) 測試複製，不會自行打開已隱藏的覆蓋視窗。"
+    func updateHotkeys(toggle: HotkeyChord, copy: HotkeyChord, clickThrough: HotkeyChord) {
+        statusLabel.stringValue = "快速鍵 \(toggle.displayName) 顯示或隱藏。Esc 關閉。\(copy.displayName) 測試複製。\(clickThrough.displayName) 切換滑鼠穿透。這些動作都不會自行打開已隱藏的覆蓋視窗。"
     }
 
     func showCopyResult(_ result: ItemCopyResult) {
@@ -159,7 +159,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         ])
         buttons.spacing = 8
 
-        let hint = NSTextField(wrappingLabelWithString: "拖曳標題列或空白處可移動視窗。透明度與滑鼠穿透在設定中調整。")
+        let hint = NSTextField(wrappingLabelWithString: "拖曳標題列或空白處可移動視窗。透明度在設定中調整。滑鼠穿透可用快速鍵或選單列切換。")
         hint.font = NSFont.systemFont(ofSize: 11)
         hint.textColor = .secondaryLabelColor
 

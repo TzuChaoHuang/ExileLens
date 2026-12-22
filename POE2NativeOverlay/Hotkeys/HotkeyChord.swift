@@ -15,6 +15,11 @@ struct HotkeyChord: Codable, Equatable, Hashable {
         carbonModifiers: UInt32(controlKey | optionKey)
     )
 
+    static let clickThroughDefault = HotkeyChord(
+        keyCode: UInt32(kVK_ANSI_T),
+        carbonModifiers: UInt32(controlKey | optionKey)
+    )
+
     var displayName: String {
         var parts: [String] = []
         if carbonModifiers & UInt32(controlKey) != 0 { parts.append("⌃") }
@@ -82,12 +87,16 @@ enum HotkeyAction: UInt32, CaseIterable {
     case toggleOverlay = 1
     case copyItem = 2
     case hideOverlay = 3
+    case toggleClickThrough = 4
 
     var title: String {
         switch self {
         case .toggleOverlay: return "顯示 / 隱藏覆蓋視窗"
         case .copyItem: return "模擬複製物品"
         case .hideOverlay: return "Esc 關閉覆蓋視窗"
+        case .toggleClickThrough: return "切換滑鼠穿透"
         }
     }
+
+    static let rebindable: [HotkeyAction] = [.toggleOverlay, .copyItem, .toggleClickThrough]
 }

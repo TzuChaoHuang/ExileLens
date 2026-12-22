@@ -6,11 +6,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let conflictLabel = NSTextField(wrappingLabelWithString: "")
     private let opacitySlider = NSSlider(value: 0.94, minValue: 0.35, maxValue: 1.0, target: nil, action: nil)
     private let opacityValue = NSTextField(labelWithString: "94%")
-    private let clickThroughCheckbox = NSButton(checkboxWithTitle: "滑鼠穿透（開啟後請用選單列操作覆蓋視窗）", target: nil, action: nil)
+    private let clickThroughCheckbox = NSButton(checkboxWithTitle: "滑鼠穿透（開啟後可用快速鍵或選單列關閉）", target: nil, action: nil)
     private let showOnLaunchCheckbox = NSButton(checkboxWithTitle: "啟動時顯示覆蓋視窗", target: nil, action: nil)
     private let copyShortcutPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let toggleHotkeyLabel = NSTextField(labelWithString: "")
     private let copyHotkeyLabel = NSTextField(labelWithString: "")
+    private let clickThroughHotkeyLabel = NSTextField(labelWithString: "")
 
     private var recordingAction: HotkeyAction?
     private var recordMonitor: Any?
@@ -24,7 +25,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 540, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 600),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -42,6 +43,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func refreshFromSettings() {
+        reloadFromSettings()
     }
 
     func show() {
@@ -118,6 +123,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         let toggleRow = hotkeyRow(title: HotkeyAction.toggleOverlay.title, valueLabel: toggleHotkeyLabel, action: #selector(recordToggleHotkey))
         let copyHotkeyRow = hotkeyRow(title: HotkeyAction.copyItem.title, valueLabel: copyHotkeyLabel, action: #selector(recordCopyHotkey))
+        let clickThroughHotkeyRow = hotkeyRow(title: HotkeyAction.toggleClickThrough.title, valueLabel: clickThroughHotkeyLabel, action: #selector(recordClickThroughHotkey))
 
         let resetButton = makeButton("還原預設快速鍵", action: #selector(resetHotkeys))
         let hint = NSTextField(wrappingLabelWithString: "按「更改」後再按下新的組合鍵。Esc 取消錄製。若快速鍵被占用或互相重複，這裡會顯示衝突。設定會在結束 App 後保留。")
@@ -127,7 +133,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let rows: [NSView] = [
             title, permissionLabel, permissionButtons,
             opacityRow, clickThroughCheckbox, showOnLaunchCheckbox, copyRow,
-            toggleRow, copyHotkeyRow, resetButton, conflictLabel, hint
+            toggleRow, copyHotkeyRow, clickThroughHotkeyRow, resetButton, conflictLabel, hint
         ]
         for view in rows {
             stack.addArrangedSubview(view)
@@ -173,6 +179,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         copyShortcutPopup.selectItem(withTitle: settings.gameCopyShortcut.rawValue)
         toggleHotkeyLabel.stringValue = settings.toggleHotkey.displayName
         copyHotkeyLabel.stringValue = settings.copyHotkey.displayName
+        clickThroughHotkeyLabel.stringValue = settings.clickThroughHotkey.displayName
         refreshConflictLabel()
     }
 
@@ -183,11 +190,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func startRecording(_ action: HotkeyAction) {
         stopRecording()
         recordingAction = action
-        if action == .toggleOverlay {
-            toggleHotkeyLabel.stringValue = "請按下新快速鍵…"
-        } else {
-            copyHotkeyLabel.stringValue = "請按下新快速鍵…"
-        }
+        label(for: action)?.stringValue = "請按下新快速鍵…"
         recordMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handleRecordedEvent(event)
             return nil
@@ -207,26 +210,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
 
         let settings = AppSettings.shared
-        if action == .toggleOverlay {
-            if chord == settings.copyHotkey {
-                conflictMessages = ["這個快速鍵已用於「\(HotkeyAction.copyItem.title)」。"]
-                stopRecording()
-                reloadFromSettings()
-                return
-            }
-            settings.toggleHotkey = chord
-        } else if action == .copyItem {
-            if chord == settings.toggleHotkey {
-                conflictMessages = ["這個快速鍵已用於「\(HotkeyAction.toggleOverlay.title)」。"]
-                stopRecording()
-                reloadFromSettings()
-                return
-            }
-            settings.copyHotkey = chord
+        if let other = settings.conflictingAction(for: chord, excluding: action) {
+            conflictMessages = ["這個快速鍵已用於「\(other.title)」。"]
+            stopRecording()
+            reloadFromSettings()
+            return
         }
+        settings.setHotkey(chord, for: action)
         stopRecording()
         reloadFromSettings()
         onHotkeysChanged?()
+    }
+
+    private func label(for action: HotkeyAction) -> NSTextField? {
+        switch action {
+        case .toggleOverlay: return toggleHotkeyLabel
+        case .copyItem: return copyHotkeyLabel
+        case .toggleClickThrough: return clickThroughHotkeyLabel
+        case .hideOverlay: return nil
+        }
     }
 
     private func stopRecording() {
@@ -258,6 +260,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func recordToggleHotkey() { startRecording(.toggleOverlay) }
     @objc private func recordCopyHotkey() { startRecording(.copyItem) }
+    @objc private func recordClickThroughHotkey() { startRecording(.toggleClickThrough) }
 
     @objc private func resetHotkeys() {
         AppSettings.shared.resetHotkeys()

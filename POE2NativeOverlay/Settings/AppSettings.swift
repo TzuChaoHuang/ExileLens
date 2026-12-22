@@ -20,6 +20,7 @@ final class AppSettings {
         static let frame = "overlayFrame"
         static let toggleHotkey = "toggleHotkey"
         static let copyHotkey = "copyHotkey"
+        static let clickThroughHotkey = "clickThroughHotkey"
         static let copyShortcut = "gameCopyShortcut"
         static let showOnLaunch = "showOverlayOnLaunch"
     }
@@ -76,6 +77,44 @@ final class AppSettings {
         }
     }
 
+    var clickThroughHotkey: HotkeyChord {
+        get { loadChord(Key.clickThroughHotkey) ?? .clickThroughDefault }
+        set {
+            saveChord(newValue, key: Key.clickThroughHotkey)
+            notify()
+        }
+    }
+
+    func hotkey(for action: HotkeyAction) -> HotkeyChord? {
+        switch action {
+        case .toggleOverlay: return toggleHotkey
+        case .copyItem: return copyHotkey
+        case .toggleClickThrough: return clickThroughHotkey
+        case .hideOverlay: return nil
+        }
+    }
+
+    func setHotkey(_ chord: HotkeyChord, for action: HotkeyAction) {
+        switch action {
+        case .toggleOverlay: toggleHotkey = chord
+        case .copyItem: copyHotkey = chord
+        case .toggleClickThrough: clickThroughHotkey = chord
+        case .hideOverlay: break
+        }
+    }
+
+    func conflictingAction(for chord: HotkeyChord, excluding action: HotkeyAction) -> HotkeyAction? {
+        HotkeyAction.rebindable.first { $0 != action && hotkey(for: $0) == chord }
+    }
+
+    var userHotkeyBindings: [HotkeyAction: HotkeyChord] {
+        [
+            .toggleOverlay: toggleHotkey,
+            .copyItem: copyHotkey,
+            .toggleClickThrough: clickThroughHotkey
+        ]
+    }
+
     var gameCopyShortcut: GameCopyShortcut {
         get {
             GameCopyShortcut(rawValue: defaults.string(forKey: Key.copyShortcut) ?? "") ?? .controlC
@@ -97,6 +136,7 @@ final class AppSettings {
     func resetHotkeys() {
         toggleHotkey = .toggleDefault
         copyHotkey = .copyDefault
+        clickThroughHotkey = .clickThroughDefault
     }
 
     private func registerDefaults() {

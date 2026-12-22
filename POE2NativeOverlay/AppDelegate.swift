@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let frontmost = FrontmostTracker()
     private lazy var copyService = ItemCopyService(frontmost: frontmost)
     private var statusItem: NSStatusItem?
+    private var clickThroughMenuItem: NSMenuItem?
     private var permissionTimer: Timer?
     private var escapeMonitor: Any?
     private var registeredBindings: [HotkeyAction: HotkeyChord] = [:]
@@ -97,7 +98,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.hide(reason: "escape")
                 unregisterEscapeHotkey()
             }
+        case .toggleClickThrough:
+            toggleClickThrough(reason: "hotkey")
         }
+    }
+
+    private func toggleClickThrough(reason: String) {
+        let enabled = !AppSettings.shared.clickThrough
+        AppSettings.shared.clickThrough = enabled
+        AppLog.shared.write("click-through \(enabled ? "on" : "off") reason=\(reason) overlayVisible=\(overlay.isVisible)")
     }
 
     private func runCopyTest() {
@@ -121,7 +130,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func applySettings() {
         overlay.apply(settings: AppSettings.shared)
-        overlay.updateHotkeys(toggle: AppSettings.shared.toggleHotkey, copy: AppSettings.shared.copyHotkey)
+        overlay.updateHotkeys(
+            toggle: AppSettings.shared.toggleHotkey,
+            copy: AppSettings.shared.copyHotkey,
+            clickThrough: AppSettings.shared.clickThroughHotkey
+        )
+        settingsWindow.refreshFromSettings()
+        updateClickThroughMenuItem()
     }
 
     @objc private func settingsDidChange() {
@@ -129,15 +144,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerHotkeys() {
-        let bindings: [HotkeyAction: HotkeyChord] = [
-            .toggleOverlay: AppSettings.shared.toggleHotkey,
-            .copyItem: AppSettings.shared.copyHotkey
-        ]
+        let bindings = AppSettings.shared.userHotkeyBindings
         let result = hotkeys.register(bindings)
         registeredBindings = result.registered
         settingsWindow.conflictMessages = result.conflicts
         if result.conflicts.isEmpty {
-            AppLog.shared.write("hotkeys registered toggle=\(AppSettings.shared.toggleHotkey.displayName) copy=\(AppSettings.shared.copyHotkey.displayName)")
+            AppLog.shared.write("hotkeys registered toggle=\(AppSettings.shared.toggleHotkey.displayName) copy=\(AppSettings.shared.copyHotkey.displayName) clickThrough=\(AppSettings.shared.clickThroughHotkey.displayName)")
         } else {
             AppLog.shared.write("hotkey conflicts: \(result.conflicts.joined(separator: " | "))")
             settingsWindow.show()
@@ -162,12 +174,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func unregisterEscapeHotkey() {
         removeEscapeMonitor()
-        let bindings: [HotkeyAction: HotkeyChord] = [
-            .toggleOverlay: AppSettings.shared.toggleHotkey,
-            .copyItem: AppSettings.shared.copyHotkey
-        ]
-        let result = hotkeys.register(bindings)
+        let result = hotkeys.register(AppSettings.shared.userHotkeyBindings)
         registeredBindings = result.registered
+    }
+
+    private func updateClickThroughMenuItem() {
+        let settings = AppSettings.shared
+        let state = settings.clickThrough ? "開" : "關"
+        clickThroughMenuItem?.title = "切換滑鼠穿透（目前：\(state)，\(settings.clickThroughHotkey.displayName)）"
+        clickThroughMenuItem?.state = settings.clickThrough ? .on : .off
     }
 
     private func installEscapeMonitor() {
@@ -214,6 +229,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "顯示覆蓋視窗", action: #selector(showOverlayFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: "隱藏覆蓋視窗", action: #selector(hideOverlayFromMenu), keyEquivalent: "")
+        let clickItem = NSMenuItem(title: "切換滑鼠穿透", action: #selector(toggleClickThroughFromMenu), keyEquivalent: "")
+        menu.addItem(clickItem)
+        clickThroughMenuItem = clickItem
         menu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         menu.addItem(withTitle: "測試複製物品", action: #selector(copyFromMenu), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
@@ -226,6 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         item.menu = menu
         statusItem = item
+        updateClickThroughMenuItem()
     }
 
     private func buildMainMenu() -> NSMenu {
@@ -252,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         unregisterEscapeHotkey()
     }
 
+    @objc private func toggleClickThroughFromMenu() { toggleClickThrough(reason: "menu") }
     @objc private func openSettingsFromMenu() { openSettings() }
     @objc private func copyFromMenu() { runCopyTest() }
     @objc private func requestPermissionFromMenu() { requestPermission() }
