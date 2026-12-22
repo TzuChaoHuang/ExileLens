@@ -1,0 +1,35 @@
+{
+  "overlay": {
+    "repo": "POE2-VibeTools/poe2-currency-overlay",
+    "commit": "20ea30ad1205f489a382ac2a879f2a8dd3ae6d9b",
+    "version": "3.0.7"
+  },
+  "ee2": {
+    "repo": "Kvan7/Exiled-Exchange-2",
+    "commit": "a025aebee21c7cda8076186806df482bba791204",
+    "languages": [
+      "en",
+      "cmn-Hant"
+    ],
+    "indexFormat": "json-line-number",
+    "indexReason": "EE2 *.index.bin stores FNV-1a hashes and UTF-16 offsets into a JavaScript string. Phase 3 will parse in Swift, so the sync step writes line-number JSON indexes and keeps the original ndjson."
+  },
+  "counts": {
+    "en": {
+      "items": 4574,
+      "stats": 3109,
+      "itemNames": 4050,
+      "itemRefs": 4050,
+      "statRefs": 3062,
+      "statMatchers": 5494
+    },
+    "cmn-Hant": {
+      "items": 4574,
+      "stats": 3001,
+      "itemNames": 4050,
+      "itemRefs": 4050,
+      "statRefs": 2937,
+      "statMatchers": 5229
+    }
+  }
+}

@@ -4,10 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-if [[ ! -d "$ROOT/POE2NativeOverlay.xcodeproj" ]]; then
-  echo "Generating Xcode project..."
-  xcodegen generate
-fi
+echo "Generating Xcode project..."
+xcodegen generate
 
 DERIVED="$ROOT/dist/DerivedData"
 APP_SRC=""

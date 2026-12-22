@@ -23,6 +23,9 @@ targets:
       - path: POE2NativeOverlay
         excludes:
           - Info.plist
+      - path: Resources/UpstreamData
+        type: folder
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: POE2NativeOverlay/Info.plist

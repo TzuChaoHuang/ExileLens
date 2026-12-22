@@ -4,6 +4,8 @@ import Carbon
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let overlay = OverlayPanelController()
     private let settingsWindow = SettingsWindowController()
+    private let networkCheckWindow = NetworkCheckWindowController()
+    private let tradeLoginWindow = TradeLoginWindowController()
     private let hotkeys = HotkeyManager()
     private let frontmost = FrontmostTracker()
     private lazy var copyService = ItemCopyService(frontmost: frontmost)
@@ -20,6 +22,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frontmost.start()
 
         AppLog.shared.write("launch pid=\(ProcessInfo.processInfo.processIdentifier) trusted=\(AccessibilityPermission.isTrusted)")
+        if CommandLine.arguments.contains("--verify-network") {
+            AppLog.shared.write("phase2 verification launch")
+            Task { @MainActor in
+                _ = await Phase2Verifier.run()
+                NSApp.terminate(nil)
+            }
+            return
+        }
         applySettings()
         registerHotkeys()
         overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
@@ -65,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.onRequestPermission = { [weak self] in self?.requestPermission() }
         overlay.onTestCopy = { [weak self] in self?.runCopyTest() }
         overlay.onHide = { [weak self] in self?.unregisterEscapeHotkey() }
+        networkCheckWindow.onLogin = { [weak self] in self?.tradeLoginWindow.showAndLoad() }
 
         settingsWindow.onHotkeysChanged = { [weak self] in
             self?.registerHotkeys()
@@ -234,6 +245,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clickThroughMenuItem = clickItem
         menu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         menu.addItem(withTitle: "測試複製物品", action: #selector(copyFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "資料與網路檢查…", action: #selector(openNetworkCheckFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "登入交易市集…", action: #selector(openTradeLoginFromMenu), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: "要求輔助使用權限", action: #selector(requestPermissionFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: "打開輔助使用設定", action: #selector(openAccessibilityFromMenu), keyEquivalent: "")
@@ -274,6 +287,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleClickThroughFromMenu() { toggleClickThrough(reason: "menu") }
     @objc private func openSettingsFromMenu() { openSettings() }
     @objc private func copyFromMenu() { runCopyTest() }
+    @objc private func openNetworkCheckFromMenu() { networkCheckWindow.showAndFocus() }
+    @objc private func openTradeLoginFromMenu() { tradeLoginWindow.showAndLoad() }
     @objc private func requestPermissionFromMenu() { requestPermission() }
     @objc private func openAccessibilityFromMenu() { AccessibilityPermission.openSystemSettings() }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
