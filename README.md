@@ -1,45 +1,37 @@
-# POE2 Copy Probe
+# POE2 原生覆蓋
 
-階段 0 測試 App：在 Apple Silicon Mac 上確認 Path of Exile 2 複製物品用的是 `Cmd+C` 還是 `Ctrl+C`，並把剪貼簿文字存下來，方便和 Windows 物品文字格式比對。
+Mac 原生版 Path of Exile 2 覆蓋工具。這個儲存庫目前包含：
 
-這是測試工具，不是正式 overlay。它只做兩件事：
+- 階段 0 測試 App：`POE2 Copy Probe`
+- 階段 1 正式骨架：`POE2NativeOverlay`
 
-- 用 `CGEvent` 對目前前景 App 送出模擬按鍵
-- 讀取 `NSPasteboard`
+只支援 Apple Silicon。介面使用繁體中文。不讀遊戲記憶體、不掛鉤。
 
-不讀遊戲記憶體、不掛鉤、不注入。
+## 階段 1 建置
 
-## 需求
+```bash
+./Scripts/build-overlay.sh
+```
 
-- Apple Silicon Mac
-- macOS 13 或更新
-- 模擬按鍵需要「輔助使用」權限
+產出：
 
-## 建置
+- `dist/POE2NativeOverlay.app`（arm64，ad-hoc 簽名）
+- Xcode 專案：`POE2NativeOverlay.xcodeproj`
+
+使用說明見 [PHASE1-TEST-GUIDE.md](PHASE1-TEST-GUIDE.md)。
+
+## 階段 0 測試 App
 
 ```bash
 ./Scripts/build-app.sh
 ```
 
-產出：
-
-- `dist/POE2CopyProbe.app`（arm64，ad-hoc 簽名）
-
-## 使用
-
 見 [TEST-GUIDE.md](TEST-GUIDE.md)。
 
-存檔預設在：
-
-```text
-~/Documents/POE2CopyProbe/captures/
-```
-
-## 快速鍵
+## 階段 1 預設快速鍵
 
 | 快速鍵 | 作用 |
 | --- | --- |
-| `⌃⌥P` | 顯示 / 隱藏面板 |
-| `⌃⌥1` | 模擬 `Cmd+C` 並讀剪貼簿 |
-| `⌃⌥2` | 模擬 `Ctrl+C` 並讀剪貼簿 |
-| `⌃⌥3` | 讀取目前剪貼簿 |
+| `⌃⌥P` | 顯示 / 隱藏覆蓋視窗 |
+| `⌃⌥C` | 模擬複製物品，預設送出 `Ctrl+C` |
+| `Esc` | 覆蓋視窗顯示時關閉它 |

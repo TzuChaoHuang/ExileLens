@@ -1,0 +1,260 @@
+import AppKit
+import Carbon
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let overlay = OverlayPanelController()
+    private let settingsWindow = SettingsWindowController()
+    private let hotkeys = HotkeyManager()
+    private let frontmost = FrontmostTracker()
+    private lazy var copyService = ItemCopyService(frontmost: frontmost)
+    private var statusItem: NSStatusItem?
+    private var permissionTimer: Timer?
+    private var escapeMonitor: Any?
+    private var registeredBindings: [HotkeyAction: HotkeyChord] = [:]
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = buildMainMenu()
+        setupStatusItem()
+        wireCallbacks()
+        frontmost.start()
+
+        AppLog.shared.write("launch pid=\(ProcessInfo.processInfo.processIdentifier) trusted=\(AccessibilityPermission.isTrusted)")
+        applySettings()
+        registerHotkeys()
+        overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
+        settingsWindow.refreshPermission()
+
+        if !AccessibilityPermission.isTrusted {
+            AccessibilityPermission.requestTrustPrompt()
+        }
+
+        if AppSettings.shared.showOverlayOnLaunch {
+            overlay.show(reason: "launch")
+            registerEscapeHotkeyIfNeeded()
+        } else {
+            AppLog.shared.write("overlay stays hidden on launch by setting")
+        }
+
+        startPermissionTimer()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(settingsDidChange),
+            name: AppSettings.didChangeNotification,
+            object: nil
+        )
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        overlay.show(reason: "reopen")
+        registerEscapeHotkeyIfNeeded()
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        overlay.persistFrame()
+        permissionTimer?.invalidate()
+        hotkeys.unregisterAll()
+        removeEscapeMonitor()
+        frontmost.stop()
+        AppLog.shared.write("quit")
+    }
+
+    private func wireCallbacks() {
+        overlay.onOpenSettings = { [weak self] in self?.openSettings() }
+        overlay.onRequestPermission = { [weak self] in self?.requestPermission() }
+        overlay.onTestCopy = { [weak self] in self?.runCopyTest() }
+        overlay.onHide = { [weak self] in self?.unregisterEscapeHotkey() }
+
+        settingsWindow.onHotkeysChanged = { [weak self] in
+            self?.registerHotkeys()
+        }
+        settingsWindow.onRequestPermission = { [weak self] in self?.requestPermission() }
+        settingsWindow.onOpenAccessibilitySettings = {
+            AccessibilityPermission.openSystemSettings()
+        }
+
+        hotkeys.onHotkey = { [weak self] action in
+            self?.handleHotkey(action)
+        }
+    }
+
+    private func handleHotkey(_ action: HotkeyAction) {
+        switch action {
+        case .toggleOverlay:
+            overlay.toggle(reason: "hotkey-toggle")
+            if overlay.isVisible {
+                registerEscapeHotkeyIfNeeded()
+            } else {
+                unregisterEscapeHotkey()
+            }
+        case .copyItem:
+            // Copy must not reopen a hidden overlay. Phase 0 did that, which
+            // made the panel come back after Ctrl+Opt+P.
+            AppLog.shared.write("hotkey copy overlayVisible=\(overlay.isVisible)")
+            runCopyTest()
+        case .hideOverlay:
+            if overlay.isVisible {
+                overlay.hide(reason: "escape")
+                unregisterEscapeHotkey()
+            }
+        }
+    }
+
+    private func runCopyTest() {
+        overlay.showCopyError("正在模擬 \(AppSettings.shared.gameCopyShortcut.rawValue)…")
+        copyService.copyItem(using: AppSettings.shared.gameCopyShortcut) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let copy):
+                if self.overlay.isVisible {
+                    self.overlay.showCopyResult(copy)
+                }
+                AppLog.shared.write("copy result changed=\(copy.changed) overlayVisible=\(self.overlay.isVisible)")
+            case .failure(let error):
+                if self.overlay.isVisible {
+                    self.overlay.showCopyError(error.localizedDescription)
+                }
+                AppLog.shared.write("copy error \(error.localizedDescription) overlayVisible=\(self.overlay.isVisible)")
+            }
+        }
+    }
+
+    private func applySettings() {
+        overlay.apply(settings: AppSettings.shared)
+        overlay.updateHotkeys(toggle: AppSettings.shared.toggleHotkey, copy: AppSettings.shared.copyHotkey)
+    }
+
+    @objc private func settingsDidChange() {
+        applySettings()
+    }
+
+    private func registerHotkeys() {
+        let bindings: [HotkeyAction: HotkeyChord] = [
+            .toggleOverlay: AppSettings.shared.toggleHotkey,
+            .copyItem: AppSettings.shared.copyHotkey
+        ]
+        let result = hotkeys.register(bindings)
+        registeredBindings = result.registered
+        settingsWindow.conflictMessages = result.conflicts
+        if result.conflicts.isEmpty {
+            AppLog.shared.write("hotkeys registered toggle=\(AppSettings.shared.toggleHotkey.displayName) copy=\(AppSettings.shared.copyHotkey.displayName)")
+        } else {
+            AppLog.shared.write("hotkey conflicts: \(result.conflicts.joined(separator: " | "))")
+            settingsWindow.show()
+        }
+        if overlay.isVisible {
+            registerEscapeHotkeyIfNeeded()
+        }
+    }
+
+    private func registerEscapeHotkeyIfNeeded() {
+        unregisterEscapeHotkey()
+        let escape = HotkeyChord(keyCode: UInt32(kVK_Escape), carbonModifiers: 0)
+        var bindings = registeredBindings
+        bindings[.hideOverlay] = escape
+        let result = hotkeys.register(bindings)
+        registeredBindings = result.registered.filter { $0.key != .hideOverlay }
+        if result.registered[.hideOverlay] == nil {
+            AppLog.shared.write("escape hotkey unavailable; falling back to local monitor")
+        }
+        installEscapeMonitor()
+    }
+
+    private func unregisterEscapeHotkey() {
+        removeEscapeMonitor()
+        let bindings: [HotkeyAction: HotkeyChord] = [
+            .toggleOverlay: AppSettings.shared.toggleHotkey,
+            .copyItem: AppSettings.shared.copyHotkey
+        ]
+        let result = hotkeys.register(bindings)
+        registeredBindings = result.registered
+    }
+
+    private func installEscapeMonitor() {
+        removeEscapeMonitor()
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == UInt16(kVK_Escape), self?.overlay.isVisible == true {
+                self?.overlay.hide(reason: "escape-local")
+                self?.unregisterEscapeHotkey()
+                return nil
+            }
+            return event
+        }
+    }
+
+    private func removeEscapeMonitor() {
+        if let escapeMonitor {
+            NSEvent.removeMonitor(escapeMonitor)
+        }
+        escapeMonitor = nil
+    }
+
+    private func startPermissionTimer() {
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let trusted = AccessibilityPermission.isTrusted
+            self.overlay.updatePermission(trusted: trusted)
+            self.settingsWindow.refreshPermission()
+        }
+    }
+
+    private func requestPermission() {
+        AccessibilityPermission.requestTrustPrompt()
+        overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
+        settingsWindow.refreshPermission()
+    }
+
+    private func openSettings() {
+        settingsWindow.show()
+    }
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.title = "POE2"
+        let menu = NSMenu()
+        menu.addItem(withTitle: "顯示覆蓋視窗", action: #selector(showOverlayFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "隱藏覆蓋視窗", action: #selector(hideOverlayFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        menu.addItem(withTitle: "測試複製物品", action: #selector(copyFromMenu), keyEquivalent: "")
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(withTitle: "要求輔助使用權限", action: #selector(requestPermissionFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "打開輔助使用設定", action: #selector(openAccessibilityFromMenu), keyEquivalent: "")
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(withTitle: "結束", action: #selector(quitFromMenu), keyEquivalent: "q")
+        for menuItem in menu.items {
+            menuItem.target = self
+        }
+        item.menu = menu
+        statusItem = item
+    }
+
+    private func buildMainMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "關於 POE2 原生覆蓋", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        appMenu.items.last?.target = self
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "結束 POE2 原生覆蓋", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        return main
+    }
+
+    @objc private func showOverlayFromMenu() {
+        overlay.show(reason: "menu-show")
+        registerEscapeHotkeyIfNeeded()
+    }
+
+    @objc private func hideOverlayFromMenu() {
+        overlay.hide(reason: "menu-hide")
+        unregisterEscapeHotkey()
+    }
+
+    @objc private func openSettingsFromMenu() { openSettings() }
+    @objc private func copyFromMenu() { runCopyTest() }
+    @objc private func requestPermissionFromMenu() { requestPermission() }
+    @objc private func openAccessibilityFromMenu() { AccessibilityPermission.openSystemSettings() }
+    @objc private func quitFromMenu() { NSApp.terminate(nil) }
+}

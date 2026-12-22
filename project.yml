@@ -1,0 +1,36 @@
+name: POE2NativeOverlay
+options:
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  xcodeVersion: "15.0"
+settings:
+  base:
+    ARCHS: arm64
+    EXCLUDED_ARCHS: x86_64
+    ONLY_ACTIVE_ARCH: YES
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_ALLOWED: YES
+    CODE_SIGNING_REQUIRED: NO
+    PRODUCT_BUNDLE_IDENTIFIER: local.poe2.nativeoverlay
+targets:
+  POE2NativeOverlay:
+    type: application
+    platform: macOS
+    sources:
+      - path: POE2NativeOverlay
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        INFOPLIST_FILE: POE2NativeOverlay/Info.plist
+        PRODUCT_NAME: POE2NativeOverlay
+        PRODUCT_BUNDLE_IDENTIFIER: local.poe2.nativeoverlay
+        GENERATE_INFOPLIST_FILE: NO
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+        ARCHS: arm64
+        EXCLUDED_ARCHS: x86_64
+        VALID_ARCHS: arm64

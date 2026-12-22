@@ -1,0 +1,383 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0F800183C7CA97A267C3FE59 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D14AC43A3911DE9C6B425A /* HotkeyManager.swift */; };
+		1B4A3182F8FA62CD2A0F20E5 /* FrontmostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5796B70E33EC1206F0ACFF69 /* FrontmostApp.swift */; };
+		2E9F64B535B47675C1E9C7E5 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901DDD6DED60BEBC1DAFE9DD /* ClipboardService.swift */; };
+		2F4388FDE66207C20BC1D8C4 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E43C11A6AF74E3301AEFF346 /* main.swift */; };
+		652B2E6DA9467D1178B6B884 /* OverlayPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1698282C3CEA2B340CEBC6 /* OverlayPanelController.swift */; };
+		71AB23EF28137B2B93098353 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B9185FC5E70D0DD7CBC269 /* AppDelegate.swift */; };
+		770123283AE35CF9C5C822E1 /* KeystrokeSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9411C1B28D87246A09B8D947 /* KeystrokeSender.swift */; };
+		7AD4F661FABFD470C32E326B /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C9F2F16E0653B16E2F1CBB8 /* SettingsWindowController.swift */; };
+		8FEAFC2415A8AE78445445D7 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85DB5AC47F458983F2CA098 /* AppSettings.swift */; };
+		91BFBB4938B0F2DA2D47973A /* ItemCopyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34E6C70526414A12FF8F5BB /* ItemCopyService.swift */; };
+		A2F1CC279BB336517469C922 /* AccessibilityPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = D98B134905F0BC02E9C8DA76 /* AccessibilityPermission.swift */; };
+		B8566BC09BCA75291629EC2D /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 961E4DE21D3A16C48FF3B9E3 /* AppLog.swift */; };
+		BF4C0298514BD90508A3ADF6 /* HotkeyChord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1807673BD5092E3DEF33C0AF /* HotkeyChord.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1807673BD5092E3DEF33C0AF /* HotkeyChord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyChord.swift; sourceTree = "<group>"; };
+		3C9F2F16E0653B16E2F1CBB8 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		5796B70E33EC1206F0ACFF69 /* FrontmostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrontmostApp.swift; sourceTree = "<group>"; };
+		6AD541398A28D3742D6DBF63 /* POE2NativeOverlay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = POE2NativeOverlay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		901DDD6DED60BEBC1DAFE9DD /* ClipboardService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardService.swift; sourceTree = "<group>"; };
+		92B9185FC5E70D0DD7CBC269 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		9411C1B28D87246A09B8D947 /* KeystrokeSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeystrokeSender.swift; sourceTree = "<group>"; };
+		961E4DE21D3A16C48FF3B9E3 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		B34E6C70526414A12FF8F5BB /* ItemCopyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemCopyService.swift; sourceTree = "<group>"; };
+		BB1698282C3CEA2B340CEBC6 /* OverlayPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayPanelController.swift; sourceTree = "<group>"; };
+		C85DB5AC47F458983F2CA098 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		D4D14AC43A3911DE9C6B425A /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
+		D98B134905F0BC02E9C8DA76 /* AccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPermission.swift; sourceTree = "<group>"; };
+		E43C11A6AF74E3301AEFF346 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		237E323302E31EAC5CAB4C2D /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				C85DB5AC47F458983F2CA098 /* AppSettings.swift */,
+				3C9F2F16E0653B16E2F1CBB8 /* SettingsWindowController.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		65EAB260F7B1AAFA6FB0A5A2 /* POE2NativeOverlay */ = {
+			isa = PBXGroup;
+			children = (
+				92B9185FC5E70D0DD7CBC269 /* AppDelegate.swift */,
+				E43C11A6AF74E3301AEFF346 /* main.swift */,
+				7C3A9BD8F480F43A5ED2E6F1 /* Hotkeys */,
+				CA9090F9BC6387D71B7A2B87 /* Overlay */,
+				A4A4D864D519C9DE1DED3C50 /* Platform */,
+				237E323302E31EAC5CAB4C2D /* Settings */,
+				74F43343A221F2E2185255C2 /* Support */,
+			);
+			path = POE2NativeOverlay;
+			sourceTree = "<group>";
+		};
+		74F43343A221F2E2185255C2 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				961E4DE21D3A16C48FF3B9E3 /* AppLog.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		7C3A9BD8F480F43A5ED2E6F1 /* Hotkeys */ = {
+			isa = PBXGroup;
+			children = (
+				1807673BD5092E3DEF33C0AF /* HotkeyChord.swift */,
+				D4D14AC43A3911DE9C6B425A /* HotkeyManager.swift */,
+			);
+			path = Hotkeys;
+			sourceTree = "<group>";
+		};
+		92158962F9A5F9DE772F8F2B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6AD541398A28D3742D6DBF63 /* POE2NativeOverlay.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A4A4D864D519C9DE1DED3C50 /* Platform */ = {
+			isa = PBXGroup;
+			children = (
+				D98B134905F0BC02E9C8DA76 /* AccessibilityPermission.swift */,
+				901DDD6DED60BEBC1DAFE9DD /* ClipboardService.swift */,
+				5796B70E33EC1206F0ACFF69 /* FrontmostApp.swift */,
+				B34E6C70526414A12FF8F5BB /* ItemCopyService.swift */,
+				9411C1B28D87246A09B8D947 /* KeystrokeSender.swift */,
+			);
+			path = Platform;
+			sourceTree = "<group>";
+		};
+		C7D6D7AFDAE4799D827D1D88 = {
+			isa = PBXGroup;
+			children = (
+				65EAB260F7B1AAFA6FB0A5A2 /* POE2NativeOverlay */,
+				92158962F9A5F9DE772F8F2B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CA9090F9BC6387D71B7A2B87 /* Overlay */ = {
+			isa = PBXGroup;
+			children = (
+				BB1698282C3CEA2B340CEBC6 /* OverlayPanelController.swift */,
+			);
+			path = Overlay;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		14B3AB36FED4856E605E12FB /* POE2NativeOverlay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4FB6D4D26DC257B604B8878D /* Build configuration list for PBXNativeTarget "POE2NativeOverlay" */;
+			buildPhases = (
+				DDB033A9DCFAC7222CE370A6 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = POE2NativeOverlay;
+			packageProductDependencies = (
+			);
+			productName = POE2NativeOverlay;
+			productReference = 6AD541398A28D3742D6DBF63 /* POE2NativeOverlay.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7E6D79381F7CD8233146D64A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = A592672368BEE4A6E55C9F17 /* Build configuration list for PBXProject "POE2NativeOverlay" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = C7D6D7AFDAE4799D827D1D88;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 92158962F9A5F9DE772F8F2B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				14B3AB36FED4856E605E12FB /* POE2NativeOverlay */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DDB033A9DCFAC7222CE370A6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A2F1CC279BB336517469C922 /* AccessibilityPermission.swift in Sources */,
+				71AB23EF28137B2B93098353 /* AppDelegate.swift in Sources */,
+				B8566BC09BCA75291629EC2D /* AppLog.swift in Sources */,
+				8FEAFC2415A8AE78445445D7 /* AppSettings.swift in Sources */,
+				2E9F64B535B47675C1E9C7E5 /* ClipboardService.swift in Sources */,
+				1B4A3182F8FA62CD2A0F20E5 /* FrontmostApp.swift in Sources */,
+				BF4C0298514BD90508A3ADF6 /* HotkeyChord.swift in Sources */,
+				0F800183C7CA97A267C3FE59 /* HotkeyManager.swift in Sources */,
+				91BFBB4938B0F2DA2D47973A /* ItemCopyService.swift in Sources */,
+				770123283AE35CF9C5C822E1 /* KeystrokeSender.swift in Sources */,
+				652B2E6DA9467D1178B6B884 /* OverlayPanelController.swift in Sources */,
+				7AD4F661FABFD470C32E326B /* SettingsWindowController.swift in Sources */,
+				2F4388FDE66207C20BC1D8C4 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0A09508BD111D2C89EAA05BA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				EXCLUDED_ARCHS = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = POE2NativeOverlay/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = local.poe2.nativeoverlay;
+				PRODUCT_NAME = POE2NativeOverlay;
+				SDKROOT = macosx;
+				VALID_ARCHS = arm64;
+			};
+			name = Debug;
+		};
+		32A2183842F6F42B2F4C2697 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				EXCLUDED_ARCHS = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.poe2.nativeoverlay;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		934873734001FCE0FFB35051 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				EXCLUDED_ARCHS = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = POE2NativeOverlay/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = local.poe2.nativeoverlay;
+				PRODUCT_NAME = POE2NativeOverlay;
+				SDKROOT = macosx;
+				VALID_ARCHS = arm64;
+			};
+			name = Release;
+		};
+		EB985D9AA34C949EF285A92F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				EXCLUDED_ARCHS = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.poe2.nativeoverlay;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4FB6D4D26DC257B604B8878D /* Build configuration list for PBXNativeTarget "POE2NativeOverlay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A09508BD111D2C89EAA05BA /* Debug */,
+				934873734001FCE0FFB35051 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A592672368BEE4A6E55C9F17 /* Build configuration list for PBXProject "POE2NativeOverlay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				32A2183842F6F42B2F4C2697 /* Debug */,
+				EB985D9AA34C949EF285A92F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7E6D79381F7CD8233146D64A /* Project object */;
+}
