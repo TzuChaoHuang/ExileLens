@@ -37,6 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if CommandLine.arguments.contains("--verify-price") {
+            AppLog.shared.write("price verification launch")
+            _ = PriceVerifier.run()
+            NSApp.terminate(nil)
+            return
+        }
         if let preview = previewRequest() {
             applySettings()
             overlay.show(reason: "preview")
@@ -45,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.showEmpty()
             case .sample(let text):
                 overlay.showParseResult(text)
+            case .fixture(let text, let listing):
+                overlay.showFixtureListings(text, select: listing)
             }
             return
         }
@@ -356,12 +364,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private enum PreviewRequest {
         case empty
         case sample(String)
+        case fixture(String, Int?)
     }
 
     private func previewRequest() -> PreviewRequest? {
         let args = CommandLine.arguments
         if args.contains("--preview-empty") {
             return .empty
+        }
+        if args.contains("--preview-fixture-listings") {
+            let text = Phase3Verifier.loadSample("zh-real-rare-mace") ?? ""
+            var listing: Int?
+            if let index = args.firstIndex(of: "--preview-select-listing"), args.indices.contains(index + 1) {
+                listing = Int(args[index + 1])
+            }
+            return .fixture(text, listing)
         }
         guard let index = args.firstIndex(of: "--preview-sample"), args.indices.contains(index + 1) else {
             return nil

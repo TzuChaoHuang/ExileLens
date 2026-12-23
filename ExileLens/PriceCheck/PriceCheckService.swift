@@ -4,7 +4,11 @@ final class PriceCheckService {
     private let currency = CurrencyPriceService()
     private let trade = Trade2Client()
 
-    func check(item: ParsedItemResult, overrides: [String: Bool]) async -> (PriceCheckPhase, [PriceFilterRow]) {
+    func check(
+        item: ParsedItemResult,
+        overrides: [String: Bool],
+        matchMode: PriceMatchMode
+    ) async -> (PriceCheckPhase, [PriceFilterRow]) {
         if let tag = TradeQueryBuilder.tradeTag(for: item), tag != "exalted" {
             do {
                 if let quote = try await currency.quote(apiId: tag, stackCount: item.stackSize?.value ?? 1) {
@@ -21,17 +25,21 @@ final class PriceCheckService {
             )), [])
         }
 
-        return await search(item: item, overrides: overrides)
+        return await search(item: item, overrides: overrides, matchMode: matchMode)
     }
 
-    func search(item: ParsedItemResult, overrides: [String: Bool]) async -> (PriceCheckPhase, [PriceFilterRow]) {
-        let preview = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client")
+    func search(
+        item: ParsedItemResult,
+        overrides: [String: Bool],
+        matchMode: PriceMatchMode
+    ) async -> (PriceCheckPhase, [PriceFilterRow]) {
+        let preview = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode)
         do {
             let league = try await currency.currentLeague()
             var built = preview
             var response: HTTPResponse
-            if builtUsesDamage(item: item, overrides: overrides) {
-                let weighted = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "server")
+            if builtUsesDamage(item: item, overrides: overrides, matchMode: matchMode) {
+                let weighted = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "server", matchMode: matchMode)
                 let weightedResponse = try await trade.search(league: league, query: weighted.body)
                 if weightedResponse.status == 200 {
                     built = weighted
@@ -74,7 +82,7 @@ final class PriceCheckService {
             if let failure = failure(from: fetch) {
                 return (.failed(failure), built.filters)
             }
-            let listings = parseListings(fetch.json)
+            let listings = TradeListingParser.parse(fetch.json)
             let suggestion = suggest(listings)
             return (.listings(TradePriceResult(
                 league: league,
@@ -94,18 +102,11 @@ final class PriceCheckService {
         }
     }
 
-    private func builtUsesDamage(item: ParsedItemResult, overrides: [String: Bool]) -> Bool {
-        let damageIds: Set<String> = [
-            "explicit.stat_3032590688",
-            "explicit.stat_1573130764",
-            "explicit.stat_4067062424",
-            "explicit.stat_1754445556",
-            "explicit.stat_674553446",
-        ]
-        return TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client").filters.contains { row in
+    private func builtUsesDamage(item: ParsedItemResult, overrides: [String: Bool], matchMode: PriceMatchMode) -> Bool {
+        TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode).filters.contains { row in
             guard row.enabled else { return false }
             let ids = row.id.hasPrefix("count:") ? row.id.dropFirst(6).split(separator: ",").map(String.init) : [row.id]
-            return ids.contains { damageIds.contains($0) }
+            return ids.contains { TradeQueryBuilder.flatDamage[$0] != nil }
         }
     }
 
@@ -144,43 +145,21 @@ final class PriceCheckService {
         return text.isEmpty ? "沒有錯誤說明。" : String(text.prefix(180))
     }
 
-    private func parseListings(_ json: Any?) -> [TradeListing] {
-        guard let object = json as? [String: Any],
-              let rows = object["result"] as? [[String: Any]] else { return [] }
-        return rows.compactMap { row in
-            guard let id = row["id"] as? String else { return nil }
-            let item = row["item"] as? [String: Any] ?? [:]
-            let listing = row["listing"] as? [String: Any] ?? [:]
-            let priceObject = listing["price"] as? [String: Any]
-            var price: TradeListingPrice?
-            if let amount = PriceJSON.double(priceObject?["amount"]),
-               let currency = priceObject?["currency"] as? String {
-                price = TradeListingPrice(amount: amount, currency: currency)
-            }
-            let account = (listing["account"] as? [String: Any])?["name"] as? String
-            let name = [item["name"] as? String, item["typeLine"] as? String]
-                .compactMap { $0 }
-                .filter { !$0.isEmpty }
-                .joined(separator: " ")
-            var mods: [String] = []
-            for key in ["enchantMods", "implicitMods", "runeMods", "fracturedMods", "explicitMods", "craftedMods", "desecratedMods"] {
-                if let lines = item[key] as? [String] { mods.append(contentsOf: lines) }
-            }
-            return TradeListing(id: id, name: name.isEmpty ? "未命名掛單" : name, price: price, account: account, mods: mods)
-        }
-    }
-
     private func suggest(_ listings: [TradeListing]) -> PriceSuggestion? {
         let priced = listings.compactMap(\.price)
-        guard let currency = priced.first?.currency else { return nil }
+        guard !priced.isEmpty else { return nil }
+        var counts: [String: Int] = [:]
+        for price in priced {
+            counts[price.currency, default: 0] += 1
+        }
+        guard let currency = counts.max(by: { $0.value < $1.value })?.key else { return nil }
         let same = priced.filter { $0.currency == currency }.map(\.amount).sorted()
         guard !same.isEmpty else { return nil }
-        let sample = Array(same.prefix(3))
-        let median = sample[sample.count / 2]
+        let median = same[same.count / 2]
         return PriceSuggestion(
             amount: median,
             currency: currency,
-            basis: "取目前最便宜 \(sample.count) 筆同幣別掛單的中位數。沒有用武器傷害去推估。"
+            basis: "已讀取的 \(same.count) 筆\(PriceFormat.currencyName(currency))掛單中位數。這不是全市場最低價。"
         )
     }
 

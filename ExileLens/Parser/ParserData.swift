@@ -173,6 +173,7 @@ final class ParserDataStore {
     static let shared = ParserDataStore()
 
     private var cache: [String: ParserLanguageData] = [:]
+    private let cacheLock = NSLock()
     private let root: URL
 
     private init(root: URL = BundledDataStore.shared.root) {
@@ -180,9 +181,20 @@ final class ParserDataStore {
     }
 
     func languageData(_ language: String) throws -> ParserLanguageData {
-        if let cached = cache[language] { return cached }
+        cacheLock.lock()
+        if let cached = cache[language] {
+            cacheLock.unlock()
+            return cached
+        }
+        cacheLock.unlock()
         let loaded = try load(language)
+        cacheLock.lock()
+        if let cached = cache[language] {
+            cacheLock.unlock()
+            return cached
+        }
         cache[language] = loaded
+        cacheLock.unlock()
         return loaded
     }
 

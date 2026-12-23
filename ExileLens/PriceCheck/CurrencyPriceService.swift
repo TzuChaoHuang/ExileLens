@@ -1,6 +1,6 @@
 import Foundation
 
-final class CurrencyPriceService {
+actor CurrencyPriceService {
     private let scout = ScoutClient()
     private let exchange = CurrencyExchangeClient()
     private var catalog: [String: [String: Any]] = [:]
@@ -13,30 +13,42 @@ final class CurrencyPriceService {
         guard response.status == 200, let rows = response.json as? [[String: Any]] else {
             throw NetworkError.http(response.status, "讀不到目前聯盟。")
         }
-        let current = rows.filter { ($0["IsCurrent"] as? Bool) == true }
-        if let softcore = current.first(where: { row in
+        let current = rows.compactMap { row -> String? in
+            guard (row["IsCurrent"] as? Bool) == true else { return nil }
             let value = row["Value"] as? String ?? ""
-            return !value.hasPrefix("HC ")
-        }), let value = softcore["Value"] as? String {
-            return value
+            return value.isEmpty ? nil : value
         }
-        if let value = current.first?["Value"] as? String { return value }
+        if let league = current.first(where: { !Self.isHardcore($0) && !Self.isStandard($0) }) {
+            return league
+        }
+        if let league = current.first(where: { !Self.isHardcore($0) }) {
+            return league
+        }
+        if let league = current.first {
+            return league
+        }
         throw NetworkError.unexpectedBody("poe2scout 沒有標出目前聯盟。")
     }
 
     func quote(apiId: String, stackCount: Int) async throws -> CurrencyQuote? {
         let league = try await currentLeague()
-        let item = try await catalogItem(apiId: apiId, league: league)
-        if let item, let price = PriceJSON.double(item["CurrentPrice"]), price > 0 {
-            return CurrencyQuote(
-                league: league,
-                apiId: apiId,
-                unitExalted: price,
-                stackCount: max(stackCount, 1),
-                divineExalted: divinePrice,
-                source: "poe2scout",
-                note: nil
-            )
+        var scoutFailed = false
+        do {
+            let item = try await catalogItem(apiId: apiId, league: league)
+            if let item, let price = PriceJSON.double(item["CurrentPrice"]), price > 0 {
+                return CurrencyQuote(
+                    league: league,
+                    apiId: apiId,
+                    unitExalted: price,
+                    stackCount: max(stackCount, 1),
+                    divineExalted: divinePrice,
+                    source: "poe2scout",
+                    note: nil
+                )
+            }
+        } catch {
+            scoutFailed = true
+            AppLog.shared.write("poe2scout catalog failed \(error.localizedDescription)")
         }
         if let cx = try await cxValue(apiId: apiId, league: league) {
             return CurrencyQuote(
@@ -46,10 +58,19 @@ final class CurrencyPriceService {
                 stackCount: max(stackCount, 1),
                 divineExalted: divinePrice,
                 source: "currency-exchange",
-                note: "poe2scout 沒有這項，改用通貨交易所最近成交。"
+                note: scoutFailed ? "poe2scout 讀取失敗，改用通貨交易所最近成交。" : "poe2scout 沒有這項，改用通貨交易所最近成交。"
             )
         }
         return nil
+    }
+
+    private static func isHardcore(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return name.hasPrefix("HC ") || lower.hasPrefix("hardcore") || lower.contains(" hardcore")
+    }
+
+    private static func isStandard(_ name: String) -> Bool {
+        name == "Standard" || name.hasPrefix("Standard ")
     }
 
     private func catalogItem(apiId: String, league: String) async throws -> [String: Any]? {

@@ -28,6 +28,7 @@ enum TradeQueryBuilder {
         "Bow": "weapon.bow",
         "Claw": "weapon.claw",
         "Dagger": "weapon.dagger",
+        "Rune Dagger": "weapon.runedagger",
         "One Hand Axe": "weapon.oneaxe",
         "One Hand Mace": "weapon.onemace",
         "One Hand Sword": "weapon.onesword",
@@ -42,6 +43,7 @@ enum TradeQueryBuilder {
         "Spear": "weapon.spear",
         "Flail": "weapon.flail",
         "Talisman": "weapon.talisman",
+        "Fishing Rod": "weapon.rod",
         "Jewel": "jewel",
         "Flask": "flask",
         "Charm": "flask.charm",
@@ -67,7 +69,7 @@ enum TradeQueryBuilder {
         "stat_3465022881": (2, true),
     ]
 
-    private static let flatDamage: [String: Double] = [
+    static let flatDamage: [String: Double] = [
         "explicit.stat_3032590688": 1.33,
         "explicit.stat_1573130764": 1,
         "explicit.stat_4067062424": 1,
@@ -95,8 +97,13 @@ enum TradeQueryBuilder {
         return item.infoRef
     }
 
-    static func build(item: ParsedItemResult, overrides: [String: Bool], weightedMode: String) -> BuiltTradeQuery {
-        var rows = filterRows(for: item)
+    static func build(
+        item: ParsedItemResult,
+        overrides: [String: Bool],
+        weightedMode: String,
+        matchMode: PriceMatchMode = .quick
+    ) -> BuiltTradeQuery {
+        var rows = filterRows(for: item, matchMode: matchMode)
         for index in rows.indices {
             if let enabled = overrides[rows[index].id] {
                 rows[index].enabled = enabled
@@ -109,12 +116,11 @@ enum TradeQueryBuilder {
         if item.rarity == "Unique" {
             query["name"] = englishName(for: item)
         }
-        let category = item.category.flatMap { categoryMap[$0] }
-        let searchable = rows.contains { $0.enabled }
-        if category == "map.tablet" || !searchable, let base = englishBase(for: item) {
+        if let base = englishBase(for: item), !base.isEmpty {
             query["type"] = base
         }
 
+        let category = item.category.flatMap { categoryMap[$0] }
         var typeFilters: [String: Any] = [:]
         if let category, category != "gem" {
             typeFilters["category"] = ["option": category]
@@ -156,7 +162,7 @@ enum TradeQueryBuilder {
                 var group: [[String: Any]] = []
                 for id in ids {
                     var filter: [String: Any] = ["id": id]
-                    if let min = row.searchMin { filter["value"] = ["min": min] }
+                    if let value = boundValue(row) { filter["value"] = value }
                     group.append(filter)
                 }
                 if !group.isEmpty {
@@ -165,8 +171,8 @@ enum TradeQueryBuilder {
                 continue
             }
             var filter: [String: Any] = ["id": row.id]
-            if let min = row.searchMin {
-                filter["value"] = ["min": min]
+            if let value = boundValue(row) {
+                filter["value"] = value
             }
             andFilters.append(filter)
         }
@@ -181,9 +187,13 @@ enum TradeQueryBuilder {
                     let id = filter["id"] as? String ?? ""
                     return ["id": id, "value": ["weight": flatDamage[id] ?? 1]]
                 }
+                var weightedValue: [String: Any] = [:]
+                if damageWeight > 0 {
+                    weightedValue["min"] = Int(damageWeight.rounded())
+                }
                 stats.append([
                     "type": "weight2",
-                    "value": ["min": Int(damageWeight.rounded())],
+                    "value": weightedValue,
                     "filters": weighted,
                 ])
             } else {
@@ -197,10 +207,7 @@ enum TradeQueryBuilder {
             notes.append("附加傷害目前以「至少有一條」搜尋。加權總和需要交易市集登入。")
         }
         if item.category == "Waystone" || item.category == "Map" {
-            notes.append("換界石的稀有度、怪物群大小等終局篩選這版還沒接上，這次只用品類搜尋。")
-        }
-        if !equipment.isEmpty {
-            notes.append("防禦篩選使用物品上印出的數值，沒有換算成 20% 品質。")
+            notes.append("換界石只用品類與基底搜尋。")
         }
 
         return BuiltTradeQuery(
@@ -211,28 +218,32 @@ enum TradeQueryBuilder {
         )
     }
 
-    static func filterRows(for item: ParsedItemResult) -> [PriceFilterRow] {
+    static func filterRows(for item: ParsedItemResult, matchMode: PriceMatchMode = .quick) -> [PriceFilterRow] {
         var rows: [PriceFilterRow] = []
         var resistanceTotal = 0.0
         var sawChaos = false
         var resistanceRows: [PriceFilterRow] = []
 
-        for modifier in item.modifiers {
-            for stat in modifier.stats {
+        for (modifierIndex, modifier) in item.modifiers.enumerated() {
+            for (statIndex, stat) in modifier.stats.enumerated() {
                 let ids = tradeIds(for: modifier, stat: stat)
                 guard let primary = ids.first else { continue }
                 let hash = primary.split(separator: ".").last.map(String.init) ?? primary
                 let value = stat.roll?.value
                 let title = ItemCheckStyle.statText(stat)
+                let bound = searchBound(item: item, stat: stat, matchMode: matchMode)
                 if let rule = resistance[hash], let value {
                     resistanceTotal += value * rule.mult
                     if rule.chaos { sawChaos = true }
                     resistanceRows.append(PriceFilterRow(
                         id: primary,
                         title: title,
-                        searchMin: searchMin(item: item, roll: stat.roll),
+                        searchMin: bound.min,
+                        searchMax: bound.max,
                         enabled: false,
-                        detail: "已併入總抗性"
+                        detail: "已併入總抗性",
+                        modifierIndex: modifierIndex,
+                        statIndex: statIndex
                     ))
                     continue
                 }
@@ -240,18 +251,21 @@ enum TradeQueryBuilder {
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
                 let enabled = !grants && !rune
                 let id = ids.count > 1 ? "count:" + ids.joined(separator: ",") : primary
-                let min: Double?
+                let damageMin: Double?
                 if flatDamage[primary] != nil {
-                    min = value.map { lowered($0) }
+                    damageMin = value.map { lowered(abs($0), percent: matchMode.lowerPercent) }
                 } else {
-                    min = searchMin(item: item, roll: stat.roll)
+                    damageMin = bound.min
                 }
                 rows.append(PriceFilterRow(
                     id: id,
                     title: title,
-                    searchMin: flatDamage[primary] != nil ? nil : min,
+                    searchMin: damageMin,
+                    searchMax: flatDamage[primary] != nil ? nil : bound.max,
                     enabled: enabled,
-                    detail: rune ? "符文預設不搜尋" : (grants ? "技能詞綴預設不搜尋" : "搜尋下限")
+                    detail: rune ? "符文預設不搜尋" : (grants ? "技能詞綴預設不搜尋" : "搜尋範圍"),
+                    modifierIndex: modifierIndex,
+                    statIndex: statIndex
                 ))
             }
         }
@@ -261,22 +275,39 @@ enum TradeQueryBuilder {
             rows.append(PriceFilterRow(
                 id: "pseudo.pseudo_total_resistance",
                 title: "總抗性 \(PriceFormat.amount(total))%",
-                searchMin: lowered(total),
+                searchMin: lowered(total, percent: matchMode.lowerPercent),
+                searchMax: nil,
                 enabled: true,
-                detail: "偽屬性總抗性"
+                detail: "偽屬性總抗性",
+                modifierIndex: nil,
+                statIndex: nil
             ))
             if sawChaos {
                 rows.append(PriceFilterRow(
                     id: "pseudo.pseudo_total_chaos_resistance",
                     title: "混沌抗性需存在",
                     searchMin: nil,
+                    searchMax: nil,
                     enabled: true,
-                    detail: "偽屬性"
+                    detail: "偽屬性",
+                    modifierIndex: nil,
+                    statIndex: nil
                 ))
             }
             rows.append(contentsOf: resistanceRows)
         }
         return rows
+    }
+
+    static func better(for stat: ParsedStatLine) -> Int {
+        (try? ParserDataStore.shared.languageData("en"))?.stat(ref: stat.ref)?.better ?? 1
+    }
+
+    private static func boundValue(_ row: PriceFilterRow) -> [String: Any]? {
+        var value: [String: Any] = [:]
+        if let min = row.searchMin { value["min"] = min }
+        if let max = row.searchMax { value["max"] = max }
+        return value.isEmpty ? nil : value
     }
 
     private static func tradeIds(for modifier: ParsedModifierLine, stat: ParsedStatLine) -> [String] {
@@ -299,18 +330,41 @@ enum TradeQueryBuilder {
         return ids
     }
 
-    private static func searchMin(item: ParsedItemResult, roll: ParsedRoll?) -> Double? {
-        guard let roll else { return nil }
-        if item.rarity == "Unique", roll.hasRange, roll.max > roll.min {
-            let delta = (roll.max - roll.min) * (defaultLowerPercent / 100)
-            return max(roll.min, min(roll.max, floor(roll.value - delta)))
+    private static func searchBound(
+        item: ParsedItemResult,
+        stat: ParsedStatLine,
+        matchMode: PriceMatchMode
+    ) -> (min: Double?, max: Double?) {
+        guard let roll = stat.roll else { return (nil, nil) }
+        let percent = matchMode.lowerPercent
+        if better(for: stat) < 0 {
+            if matchMode == .exact || percent == 0 {
+                return (nil, roll.value)
+            }
+            return (nil, relaxedUpper(roll.value, percent: percent))
         }
-        return lowered(roll.value)
+        if matchMode == .exact {
+            return (roll.value, nil)
+        }
+        if item.rarity == "Unique", roll.hasRange, roll.max > roll.min {
+            let delta = (roll.max - roll.min) * (percent / 100)
+            return (max(roll.min, min(roll.max, floor(roll.value - delta))), nil)
+        }
+        return (lowered(roll.value, percent: percent), nil)
     }
 
-    private static func lowered(_ value: Double) -> Double {
+    private static func lowered(_ value: Double, percent: Double) -> Double {
         if value < 0 { return value }
-        return max(0, (value * (1 - defaultLowerPercent / 100)).rounded())
+        if percent <= 0 { return value }
+        return max(0, (value * (1 - percent / 100)).rounded())
+    }
+
+    private static func relaxedUpper(_ value: Double, percent: Double) -> Double {
+        if percent <= 0 { return value }
+        if value < 0 {
+            return value * (1 - percent / 100)
+        }
+        return value * (1 + percent / 100)
     }
 
     private static func tradeRarity(_ rarity: String?) -> String? {

@@ -29,12 +29,53 @@ struct TradeListingPrice: Equatable {
     var currency: String
 }
 
+struct TradeListingFact: Equatable {
+    var label: String
+    var value: String
+}
+
 struct TradeListing: Equatable {
     var id: String
     var name: String
+    var baseType: String?
+    var rarity: String?
+    var itemLevel: Int?
     var price: TradeListingPrice?
     var account: String?
+    var listed: String?
+    var properties: [TradeListingFact]
+    var requirements: [TradeListingFact]
     var mods: [String]
+}
+
+enum PriceMatchMode: String, Equatable {
+    case quick
+    case exact
+    case loose
+
+    var lowerPercent: Double {
+        switch self {
+        case .quick: return 15
+        case .exact: return 0
+        case .loose: return 10
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .quick: return "估價"
+        case .exact: return "完全"
+        case .loose: return "寬鬆"
+        }
+    }
+
+    var tooltip: String {
+        switch self {
+        case .quick: return "快速估價，搜尋範圍放寬 15%"
+        case .exact: return "完全匹配目前數值"
+        case .loose: return "寬鬆搜尋，範圍放寬 10%"
+        }
+    }
 }
 
 struct PriceSuggestion: Equatable {
@@ -57,8 +98,11 @@ struct PriceFilterRow: Equatable {
     var id: String
     var title: String
     var searchMin: Double?
+    var searchMax: Double?
     var enabled: Bool
     var detail: String
+    var modifierIndex: Int?
+    var statIndex: Int?
 }
 
 struct PriceHistoryEntry: Codable, Equatable {

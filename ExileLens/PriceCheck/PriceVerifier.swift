@@ -1,0 +1,179 @@
+import Foundation
+
+enum PriceVerifier {
+    static var reportURL: URL {
+        AppLog.shared.directory.appendingPathComponent("price-check.json")
+    }
+
+    @discardableResult
+    static func run() -> Bool {
+        var checks: [[String: Any]] = []
+        var failed = false
+
+        func record(_ name: String, _ ok: Bool, _ detail: String) {
+            checks.append(["name": name, "ok": ok, "detail": detail])
+            if !ok { failed = true }
+            AppLog.shared.write("price verify \(name) \(ok ? "ok" : "FAIL") \(detail)")
+        }
+
+        let objectMods = TradeListingParser.parse(PriceFixture.objectOnlyPayload())
+        record(
+            "object-mods",
+            objectMods.first?.mods.contains("Adds 16 to 34 Physical Damage") == true,
+            objectMods.first?.mods.joined(separator: " | ") ?? "no listing"
+        )
+
+        let stringMods = TradeListingParser.parse(PriceFixture.stringOnlyPayload())
+        record(
+            "string-mods",
+            stringMods.first?.mods.contains("Adds 20 to 40 Physical Damage") == true,
+            stringMods.first?.mods.joined(separator: " | ") ?? "no listing"
+        )
+
+        let markup = TradeListingParser.modLines([
+            ["description": "Adds 2 to 152 [Lightning|Lightning] Damage"],
+        ])
+        record("markup", markup == ["Adds 2 to 152 Lightning Damage"], markup.joined(separator: " | "))
+
+        guard let sample = Phase3Verifier.loadSample("zh-real-rare-mace") else {
+            record("sample", false, "missing zh-real-rare-mace")
+            write(checks, failed: true)
+            return false
+        }
+
+        switch ItemParser.parseClipboard(sample) {
+        case .failure(let error):
+            let detail: String
+            switch error {
+            case .message(let message): detail = message
+            }
+            record("parse-mace", false, detail)
+        case .success(let item):
+            record("parse-mace", true, item.name)
+            let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "server", matchMode: .quick)
+            let query = built.body["query"] as? [String: Any] ?? [:]
+            record("base-type", query["type"] as? String == "Strife Pick", "type=\(query["type"] ?? "nil")")
+            let category = (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?["category"] as? [String: Any]
+            record("category", category?["option"] as? String == "weapon.onemace", "category=\(category?["option"] ?? "nil")")
+
+            var unmapped = item
+            unmapped.category = "Rune Dagger Unmapped"
+            let unmappedQuery = (TradeQueryBuilder.build(item: unmapped, overrides: [:], weightedMode: "client").body["query"] as? [String: Any]) ?? [:]
+            record("unmapped-base", unmappedQuery["type"] as? String == "Strife Pick", "type=\(unmappedQuery["type"] ?? "nil")")
+
+            record("mace-query", true, "filters=\(built.filters.count)")
+
+            if let reduced = item.modifiers.flatMap(\.stats).first(where: { $0.ref == "#% increased Attribute Requirements" }) {
+                let text = ItemCheckStyle.statText(reduced)
+                record("reduced-text", text == "減少30%能力值需求", text)
+                let row = built.filters.first(where: { $0.title == text })
+                record(
+                    "reduced-search",
+                    row?.searchMax != nil && row?.searchMin == nil && (row?.searchMax ?? 0) < 0,
+                    "min=\(row?.searchMin.map { String($0) } ?? "nil") max=\(row?.searchMax.map { String($0) } ?? "nil")"
+                )
+            } else {
+                record("reduced-text", false, "stat missing")
+            }
+
+            let listing = objectMods.first
+            if let listing {
+                let hits = ListingMatch.hits(for: item, listing: listing)
+                record("match-count", hits.count == 8, "hits=\(hits.count)")
+                let indexes = hits.values.map(\.lineIndex)
+                record("match-unique-lines", Set(indexes).count == indexes.count, "lines=\(indexes)")
+            } else {
+                record("match-count", false, "no object listing")
+            }
+
+            let rangeValue = ListingMatch.comparableValue(in: "Adds 2 to 152 Lightning Damage")
+            record("range-average", rangeValue == 77, "value=\(rangeValue.map { String($0) } ?? "nil")")
+
+            let duplicateListing = TradeListing(
+                id: "dup",
+                name: "dup",
+                baseType: nil,
+                rarity: nil,
+                itemLevel: nil,
+                price: nil,
+                account: nil,
+                listed: nil,
+                properties: [],
+                requirements: [],
+                mods: ["Adds 16 to 34 Physical Damage"]
+            )
+            var doubled = item
+            if let physical = item.modifiers.first(where: { modifier in
+                modifier.stats.contains(where: { $0.ref == "Adds # to # Physical Damage" })
+            }) {
+                doubled.modifiers.append(physical)
+                let dupHits = ListingMatch.hits(for: doubled, listing: duplicateListing)
+                record("no-double-match", dupHits.count == 1, "hits=\(dupHits.count)")
+            } else {
+                record("no-double-match", false, "physical stat missing")
+            }
+        }
+
+        switch ItemParser.parseClipboard(attackDamageSample) {
+        case .failure(let error):
+            let detail: String
+            switch error {
+            case .message(let message): detail = message
+            }
+            record("weighted-parse", false, detail)
+        case .success(let item):
+            let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "server", matchMode: .quick)
+            let damageRows = built.filters.filter { TradeQueryBuilder.flatDamage[$0.id] != nil }
+            let minsKept = !damageRows.isEmpty && damageRows.allSatisfy { ($0.searchMin ?? 0) > 0 }
+            record("weighted-row-min", minsKept, damageRows.map { "\($0.id)=\($0.searchMin.map { String($0) } ?? "nil")" }.joined(separator: ","))
+            let weightedMin = weightedMinimum(built.body)
+            record("weighted-min", (weightedMin ?? 0) > 0, "min=\(weightedMin.map(String.init) ?? "nil")")
+        }
+
+        let crlf = sample.replacingOccurrences(of: "\n", with: "\r\n")
+        switch ItemParser.parseClipboard(crlf) {
+        case .success(let item):
+            record("crlf", item.name == "凋落 之星", item.name)
+        case .failure:
+            record("crlf", false, "CRLF parse failed")
+        }
+
+        write(checks, failed: failed)
+        return !failed
+    }
+
+    private static let attackDamageSample = """
+    Item Class: Gloves
+    Rarity: Rare
+    Doom Grip
+    Adherent Cuffs
+    --------
+    Item Level: 80
+    --------
+    { Prefix Modifier "Heavy" (Tier: 1) — Damage, Physical, Attack }
+    Adds 10 to 20 Physical Damage to Attacks
+    { Prefix Modifier "Burning" (Tier: 2) — Damage, Fire, Attack }
+    Adds 4 to 8 Fire damage to Attacks
+    """
+
+    private static func weightedMinimum(_ body: [String: Any]) -> Int? {
+        guard let query = body["query"] as? [String: Any],
+              let stats = query["stats"] as? [[String: Any]] else { return nil }
+        for group in stats where (group["type"] as? String) == "weight2" {
+            if let value = group["value"] as? [String: Any] {
+                return PriceJSON.int(value["min"])
+            }
+        }
+        return nil
+    }
+
+    private static func write(_ checks: [[String: Any]], failed: Bool) {
+        let report: [String: Any] = [
+            "ok": !failed,
+            "checks": checks,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: reportURL)
+        }
+    }
+}

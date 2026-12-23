@@ -105,29 +105,56 @@ enum ItemCheckStyle {
         return parts.joined(separator: " · ")
     }
 
+    static func tierLabel(_ modifier: ParsedModifierLine) -> String {
+        let tier = modifier.tier.map(String.init) ?? ""
+        switch modifier.generation {
+        case "prefix":
+            return tier.isEmpty ? "P" : "P\(tier)"
+        case "suffix":
+            return tier.isEmpty ? "S" : "S\(tier)"
+        default:
+            if modifier.type == "implicit" {
+                return tier.isEmpty ? "固" : "T\(tier)"
+            }
+            if modifier.type == "rune" || modifier.type == "added-rune" {
+                return "符"
+            }
+            return tier.isEmpty ? "" : "T\(tier)"
+        }
+    }
+
     static func statText(_ stat: ParsedStatLine) -> String {
         guard let roll = stat.roll, !roll.parts.isEmpty else { return stat.matcher }
         var text = stat.matcher
         for part in roll.parts {
             guard let range = text.range(of: "#") else { break }
-            text.replaceSubrange(range, with: format(part.value))
+            text.replaceSubrange(range, with: format(displayValue(part.value, matcher: stat.matcher)))
         }
         return text
     }
 
-    static func rangeText(_ roll: ParsedRoll) -> String? {
+    static func rangeText(_ roll: ParsedRoll, matcher: String = "") -> String? {
         guard roll.hasRange else { return nil }
         let pieces = roll.parts.compactMap { part -> String? in
             guard let min = part.min, let max = part.max else { return nil }
-            return "\(format(min))-\(format(max))"
+            let low = displayValue(min, matcher: matcher)
+            let high = displayValue(max, matcher: matcher)
+            return "\(format(Swift.min(low, high)))-\(format(Swift.max(low, high)))"
         }
         guard !pieces.isEmpty else { return nil }
         return pieces.joined(separator: " / ")
     }
 
+    static func displayValue(_ value: Double, matcher: String) -> Double {
+        if value < 0, matcher.contains("減少") || matcher.localizedCaseInsensitiveContains("reduced") {
+            return abs(value)
+        }
+        return value
+    }
+
     static func valueColor(_ roll: ParsedRoll?) -> NSColor {
         guard let roll else { return text }
-        if roll.value < 0 { return negative }
+        if roll.value < 0 { return text }
         if roll.value > 0 { return positive }
         return text
     }

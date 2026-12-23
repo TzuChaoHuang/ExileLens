@@ -10,6 +10,7 @@
 		02433DEF6E7B638E19D1911F /* ItemCheckStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F5FB6F682D0B7CB650F8B68 /* ItemCheckStyle.swift */; };
 		0802F14D76756E3CAF9D9AE2 /* Phase2Verifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83BCD2706542F9BBBF451FD6 /* Phase2Verifier.swift */; };
 		0A8C1454765D0DAE1C0008FE /* ParserSamples in Resources */ = {isa = PBXBuildFile; fileRef = 3046061D3520539A7ABF8FAB /* ParserSamples */; };
+		110637D7BD558CC5AF4C71E1 /* TradeListingParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB85DFE654BDC3D7D409DA64 /* TradeListingParser.swift */; };
 		11E6F37285C3E86D6496ACF9 /* Trade2Client.swift in Sources */ = {isa = PBXBuildFile; fileRef = B47AF81C5370AE827FFAB47E /* Trade2Client.swift */; };
 		133C74BB35A84092E8BFD231 /* TradeLoginWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CE30C2E57DB6FDBDA46476E /* TradeLoginWindowController.swift */; };
 		13DE10E225038DBA3103B45E /* OverlayPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD05A06804D573C4222A971 /* OverlayPanelController.swift */; };
@@ -39,9 +40,13 @@
 		C59588501377DAA8316466AE /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ADB9965F05CF3A4094F8253 /* SettingsWindowController.swift */; };
 		CC730FF9EE64DB6510CF29C0 /* UpstreamData in Resources */ = {isa = PBXBuildFile; fileRef = 301B496CD6EBA6D813A3F6C6 /* UpstreamData */; };
 		CDED333F9FE6AA7EE986365D /* TradeQueryBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E19514F8A7BA368E3220DA6 /* TradeQueryBuilder.swift */; };
+		CE4DB4B05CFA4A319A1C7A79 /* PriceVerifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80B12E2B8D945A24F810029 /* PriceVerifier.swift */; };
 		D9AAB58F5714F3B16FF17E92 /* ParserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501969CDC4CE06B827FB7EFE /* ParserData.swift */; };
+		E120CF66EF68106F34B31CD2 /* PriceFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = C769D4CE92BEBC8C6B53AEB6 /* PriceFixture.swift */; };
+		E6D37852810C74F293E3D5EF /* ItemClipboardFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9528CC979373AC18F45110FC /* ItemClipboardFacts.swift */; };
 		EB746F89F65C069636D7E0F8 /* ScoutClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648465D8358CC6F3ACFB97DC /* ScoutClient.swift */; };
 		EEA13E327714E0ADD5C3F067 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04F5DA869F268312A5FDF5C4 /* ClipboardService.swift */; };
+		F75FE975220E461EEBF0F515 /* ListingMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4146FE0993FE5607A6EB601 /* ListingMatch.swift */; };
 		F8C1148B676E7A0BADAF315E /* TradeWebFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 295923D4581579F2BE620BEF /* TradeWebFetcher.swift */; };
 /* End PBXBuildFile section */
 
@@ -74,10 +79,15 @@
 		79339B3233D76EEDFB8EFBC2 /* CurrencyPriceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyPriceService.swift; sourceTree = "<group>"; };
 		83BCD2706542F9BBBF451FD6 /* Phase2Verifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase2Verifier.swift; sourceTree = "<group>"; };
 		8EB7E2D1CDBBA2899B688702 /* NetworkCheckWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkCheckWindowController.swift; sourceTree = "<group>"; };
+		9528CC979373AC18F45110FC /* ItemClipboardFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemClipboardFacts.swift; sourceTree = "<group>"; };
 		98D53D7FFED32F50BFA32E9C /* PriceCheckService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceCheckService.swift; sourceTree = "<group>"; };
+		A4146FE0993FE5607A6EB601 /* ListingMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingMatch.swift; sourceTree = "<group>"; };
+		A80B12E2B8D945A24F810029 /* PriceVerifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceVerifier.swift; sourceTree = "<group>"; };
 		AB559EF41018EF2D96B607E9 /* KeystrokeSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeystrokeSender.swift; sourceTree = "<group>"; };
 		B47AF81C5370AE827FFAB47E /* Trade2Client.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trade2Client.swift; sourceTree = "<group>"; };
 		BF93C9793995ED8453844548 /* HTTPSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPSupport.swift; sourceTree = "<group>"; };
+		C769D4CE92BEBC8C6B53AEB6 /* PriceFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceFixture.swift; sourceTree = "<group>"; };
+		CB85DFE654BDC3D7D409DA64 /* TradeListingParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeListingParser.swift; sourceTree = "<group>"; };
 		D21F840A8B9F4CD54C01C0CB /* TradeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeSession.swift; sourceTree = "<group>"; };
 		D5A762A27A9FB55FF090DF38 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
 		E8C905865158806EF552CAC4 /* TradeRateLimiter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeRateLimiter.swift; sourceTree = "<group>"; };
@@ -99,9 +109,13 @@
 			isa = PBXGroup;
 			children = (
 				79339B3233D76EEDFB8EFBC2 /* CurrencyPriceService.swift */,
+				A4146FE0993FE5607A6EB601 /* ListingMatch.swift */,
 				98D53D7FFED32F50BFA32E9C /* PriceCheckService.swift */,
+				C769D4CE92BEBC8C6B53AEB6 /* PriceFixture.swift */,
 				16A85117D8823DFC7852D4F5 /* PriceHistoryStore.swift */,
 				5F1C3E5C120666069E22D722 /* PriceModels.swift */,
+				A80B12E2B8D945A24F810029 /* PriceVerifier.swift */,
+				CB85DFE654BDC3D7D409DA64 /* TradeListingParser.swift */,
 				3E19514F8A7BA368E3220DA6 /* TradeQueryBuilder.swift */,
 			);
 			path = PriceCheck;
@@ -172,6 +186,7 @@
 			children = (
 				3F5FB6F682D0B7CB650F8B68 /* ItemCheckStyle.swift */,
 				352343478C6642B69AD2E9B3 /* ItemCheckView.swift */,
+				9528CC979373AC18F45110FC /* ItemClipboardFacts.swift */,
 				1FD05A06804D573C4222A971 /* OverlayPanelController.swift */,
 			);
 			path = Overlay;
@@ -307,20 +322,25 @@
 				59385C862F206355AB882427 /* HotkeyManager.swift in Sources */,
 				02433DEF6E7B638E19D1911F /* ItemCheckStyle.swift in Sources */,
 				A5CE2CF174F6D15C79D7029A /* ItemCheckView.swift in Sources */,
+				E6D37852810C74F293E3D5EF /* ItemClipboardFacts.swift in Sources */,
 				7336D3FB2007AEF3DAD96909 /* ItemCopyService.swift in Sources */,
 				A4CC2474CBDC1139914754C7 /* ItemParser.swift in Sources */,
 				43E604A276FBAD086735D9BB /* KeystrokeSender.swift in Sources */,
+				F75FE975220E461EEBF0F515 /* ListingMatch.swift in Sources */,
 				4C19396A9FB3E5B273F0E405 /* NetworkCheckWindowController.swift in Sources */,
 				13DE10E225038DBA3103B45E /* OverlayPanelController.swift in Sources */,
 				D9AAB58F5714F3B16FF17E92 /* ParserData.swift in Sources */,
 				0802F14D76756E3CAF9D9AE2 /* Phase2Verifier.swift in Sources */,
 				54BC3D479BD63FBCF8B17591 /* Phase3Verifier.swift in Sources */,
 				2133860A30FBE2CF205088BE /* PriceCheckService.swift in Sources */,
+				E120CF66EF68106F34B31CD2 /* PriceFixture.swift in Sources */,
 				9CD1BCED4A255ECC53199182 /* PriceHistoryStore.swift in Sources */,
 				3D5F6CC663E2BEA6EE8C975F /* PriceModels.swift in Sources */,
+				CE4DB4B05CFA4A319A1C7A79 /* PriceVerifier.swift in Sources */,
 				EB746F89F65C069636D7E0F8 /* ScoutClient.swift in Sources */,
 				C59588501377DAA8316466AE /* SettingsWindowController.swift in Sources */,
 				11E6F37285C3E86D6496ACF9 /* Trade2Client.swift in Sources */,
+				110637D7BD558CC5AF4C71E1 /* TradeListingParser.swift in Sources */,
 				133C74BB35A84092E8BFD231 /* TradeLoginWindowController.swift in Sources */,
 				CDED333F9FE6AA7EE986365D /* TradeQueryBuilder.swift in Sources */,
 				3F45B278D49A059EC76A036F /* TradeRateLimiter.swift in Sources */,

@@ -8,16 +8,20 @@ final class ItemCheckView: NSView {
     private var pricePhase: PriceCheckPhase = .idle
     private var filters: [PriceFilterRow] = []
     private var quickMode = false
+    private var matchMode: PriceMatchMode = .quick
     private var selectedListing: Int?
     private var history: [PriceHistoryEntry] = []
+    private var fixtureNote: String?
 
-    var onToggleFilter: ((String) -> Void)?
+    var onToggleFilters: (([String]) -> Void)?
     var onResearch: (() -> Void)?
     var onToggleQuickMode: (() -> Void)?
+    var onMatchMode: ((PriceMatchMode) -> Void)?
     var onOpenTrade: (() -> Void)?
     var onLogin: (() -> Void)?
     var onOpenHistory: ((PriceHistoryEntry) -> Void)?
-    var onSelectListing: ((Int) -> Void)?
+    var onSelectListing: ((Int?) -> Void)?
+    var onPreferredWidth: ((CGFloat) -> Void)?
 
     private enum Presentation {
         case empty
@@ -37,8 +41,8 @@ final class ItemCheckView: NSView {
 
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 10
-        stack.edgeInsets = NSEdgeInsets(top: 18, left: 18, bottom: 16, right: 18)
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 12, right: 14)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -73,6 +77,7 @@ final class ItemCheckView: NSView {
         pricePhase = .idle
         filters = []
         selectedListing = nil
+        fixtureNote = nil
         history = PriceHistoryStore.shared.entries()
         render()
     }
@@ -92,13 +97,25 @@ final class ItemCheckView: NSView {
         pricePhase = .loading("正在查價…")
         filters = []
         selectedListing = nil
+        fixtureNote = nil
         render()
     }
 
-    func showPrice(_ phase: PriceCheckPhase, filters: [PriceFilterRow], quickMode: Bool) {
+    func showPrice(
+        _ phase: PriceCheckPhase,
+        filters: [PriceFilterRow],
+        quickMode: Bool,
+        matchMode: PriceMatchMode,
+        fixtureNote: String? = nil
+    ) {
         pricePhase = phase
         self.filters = filters
         self.quickMode = quickMode
+        self.matchMode = matchMode
+        self.fixtureNote = fixtureNote
+        if case .listings(let result) = phase, let selectedListing, !result.listings.indices.contains(selectedListing) {
+            self.selectedListing = nil
+        }
         render()
     }
 
@@ -114,16 +131,18 @@ final class ItemCheckView: NSView {
                 addBody(ItemCheckStyle.label("尚未複製物品。", font: .systemFont(ofSize: 13), color: ItemCheckStyle.muted, wrap: true))
                 addBody(ItemCheckStyle.label("把游標移到物品上，再按複製快速鍵。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.faint, wrap: true))
                 if !history.isEmpty {
-                    addBody(sectionLabel("最近查價"))
+                    addBody(sectionLabel("最近"))
                     for entry in history.prefix(6) {
                         addBody(historyButton(entry))
                     }
                 }
             }
+            onPreferredWidth?(420)
         case .status(let message):
             rebuild {
                 addBody(ItemCheckStyle.label(message, font: .systemFont(ofSize: 13), color: ItemCheckStyle.muted, wrap: true))
             }
+            onPreferredWidth?(420)
         case .error(let message, let detail):
             rebuild {
                 addBody(ItemCheckStyle.label("無法解析這件物品。", font: .systemFont(ofSize: 14, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
@@ -132,12 +151,36 @@ final class ItemCheckView: NSView {
                     addBody(ItemCheckStyle.label(detail, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
                 }
             }
+            onPreferredWidth?(420)
         case .item(let item):
             rebuild {
-                stack.addArrangedSubview(itemCard(item))
-                pinWidth(stack.arrangedSubviews.last!)
+                let columns = NSStackView()
+                columns.orientation = .horizontal
+                columns.alignment = .top
+                columns.spacing = 10
+                columns.translatesAutoresizingMaskIntoConstraints = false
+                let left = itemCard(item)
+                columns.addArrangedSubview(left)
+                left.translatesAutoresizingMaskIntoConstraints = false
+                left.widthAnchor.constraint(equalToConstant: 430).isActive = true
+                if let listing = selectedListingValue() {
+                    let right = listingCard(listing, checked: item)
+                    columns.addArrangedSubview(right)
+                    right.translatesAutoresizingMaskIntoConstraints = false
+                    right.widthAnchor.constraint(equalToConstant: 380).isActive = true
+                }
+                stack.addArrangedSubview(columns)
+                pinWidth(columns)
             }
+            onPreferredWidth?(selectedListing == nil ? 470 : 870)
         }
+    }
+
+    private func selectedListingValue() -> TradeListing? {
+        guard case .listings(let result) = pricePhase,
+              let selectedListing,
+              result.listings.indices.contains(selectedListing) else { return nil }
+        return result.listings[selectedListing]
     }
 
     private func rebuild(body: () -> Void) {
@@ -146,21 +189,26 @@ final class ItemCheckView: NSView {
             $0.removeFromSuperview()
         }
 
-        let accent = NSView()
-        accent.wantsLayer = true
-        accent.layer?.backgroundColor = ItemCheckStyle.gold.cgColor
-        accent.translatesAutoresizingMaskIntoConstraints = false
-        accent.widthAnchor.constraint(equalToConstant: 18).isActive = true
-        accent.heightAnchor.constraint(equalToConstant: 2).isActive = true
-        stack.addArrangedSubview(accent)
-
-        let title = ItemCheckStyle.label("物品檢查", font: ItemCheckStyle.serif(24), color: ItemCheckStyle.text)
-        stack.addArrangedSubview(title)
-        pinWidth(title)
-
-        let subtitle = ItemCheckStyle.label("查看已複製物品，並用目前掛單或通貨價格查價。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true)
-        stack.addArrangedSubview(subtitle)
-        pinWidth(subtitle)
+        let header = NSStackView()
+        header.orientation = .horizontal
+        header.alignment = .centerY
+        header.spacing = 8
+        let title = ItemCheckStyle.label("ExileLens", font: ItemCheckStyle.serif(18), color: ItemCheckStyle.text)
+        header.addArrangedSubview(title)
+        header.addArrangedSubview(NSView())
+        if case .item = presentation {
+            header.addArrangedSubview(iconButton("arrow.clockwise", label: "重新搜尋", action: #selector(research)))
+            if case .failed(let failure) = pricePhase, failure.needsLogin {
+                header.addArrangedSubview(iconButton("person.crop.circle", label: "登入交易市集", action: #selector(loginTrade)))
+            }
+            if case .listings(let result) = pricePhase, result.tradeURL != nil {
+                header.addArrangedSubview(iconButton("arrow.up.right.square", label: "開啟交易搜尋", action: #selector(openTrade)))
+            }
+            let stay = iconButton(quickMode ? "pin" : "pin.slash", label: quickMode ? "改為停留" : "改為快速隱藏", action: #selector(toggleQuick))
+            header.addArrangedSubview(stay)
+        }
+        stack.addArrangedSubview(header)
+        pinWidth(header)
 
         body()
 
@@ -170,7 +218,7 @@ final class ItemCheckView: NSView {
             pinWidth(note)
         }
 
-        let footer = ItemCheckStyle.label(hotkeyHint, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true)
+        let footer = ItemCheckStyle.label(hotkeyHint, font: .systemFont(ofSize: 10), color: ItemCheckStyle.faint, wrap: true)
         stack.addArrangedSubview(footer)
         pinWidth(footer)
     }
@@ -182,130 +230,136 @@ final class ItemCheckView: NSView {
 
     private func pinWidth(_ view: NSView) {
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -36).isActive = true
+        view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28).isActive = true
     }
 
     private func itemCard(_ item: ParsedItemResult) -> NSView {
-        let card = NSView()
-        card.wantsLayer = true
-        card.layer?.backgroundColor = ItemCheckStyle.cardBackground.cgColor
-        card.layer?.cornerRadius = 12
-        card.layer?.borderWidth = 1
-        card.layer?.borderColor = ItemCheckStyle.border.cgColor
+        let card = cardShell()
+        let content = cardContent(card)
 
-        let content = NSStackView()
-        content.orientation = .vertical
-        content.alignment = .leading
-        content.spacing = 8
-        content.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
-        content.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(content)
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            content.topAnchor.constraint(equalTo: card.topAnchor),
-            content.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-        ])
-
-        let name = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(20), color: ItemCheckStyle.gold, wrap: true)
+        let name = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
         let badge = rarityBadge(item.rarity)
         let header = NSStackView(views: [name, NSView(), badge])
         header.orientation = .horizontal
         header.alignment = .top
         header.spacing = 8
-        content.addArrangedSubview(header)
-        header.translatesAutoresizingMaskIntoConstraints = false
-        header.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28).isActive = true
+        addFull(header, to: content)
         name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let base = item.baseType ?? item.infoName
         if base != item.name {
-            let baseLabel = ItemCheckStyle.label(base, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true)
-            content.addArrangedSubview(baseLabel)
-            baseLabel.translatesAutoresizingMaskIntoConstraints = false
-            baseLabel.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28).isActive = true
+            addFull(ItemCheckStyle.label(base, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
         }
 
-        content.addArrangedSubview(sectionLabel("物品"))
-        addFact("種類", item.itemClass, to: content)
-        addFact("分類", ItemCheckStyle.categoryTitle(item.category), to: content)
+        addFact("稀有度", ItemCheckStyle.rarityTitle(item.rarity), to: content)
         if let itemLevel = item.itemLevel { addFact("物品等級", String(itemLevel), to: content) }
+        if let requires = item.requires {
+            addFact("需求等級", String(requires.level), to: content)
+            if requires.str > 0 { addFact("力量", String(requires.str), to: content) }
+            if requires.dex > 0 { addFact("敏捷", String(requires.dex), to: content) }
+            if requires.int > 0 { addFact("智慧", String(requires.int), to: content) }
+        }
+        for property in ItemClipboardFacts.rows(from: item.rawText) where property.label != "物品等級" && property.label != "Item Level" && property.label != "品質" && property.label != "Quality" {
+            addFact(property.label, property.value, to: content)
+        }
         if let quality = item.quality { addFact("品質", "\(quality)%", to: content) }
         if let stackSize = item.stackSize { addFact("堆疊", "\(stackSize.value) / \(stackSize.max)", to: content) }
-        if let requires = item.requires {
-            var parts = ["等級 \(requires.level)"]
-            if requires.str > 0 { parts.append("力量 \(requires.str)") }
-            if requires.dex > 0 { parts.append("敏捷 \(requires.dex)") }
-            if requires.int > 0 { parts.append("智慧 \(requires.int)") }
-            addFact("需求", parts.joined(separator: " · "), to: content)
-        }
 
-        content.addArrangedSubview(sectionLabel("詞綴"))
         if item.modifiers.isEmpty {
-            let empty = ItemCheckStyle.label("這件物品沒有詞綴。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
-            content.addArrangedSubview(empty)
+            addFull(ItemCheckStyle.label("沒有詞綴。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted), to: content)
         } else {
-            for modifier in item.modifiers {
-                let block = modifierBlock(modifier)
-                content.addArrangedSubview(block)
-                block.translatesAutoresizingMaskIntoConstraints = false
-                block.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28).isActive = true
+            for (modifierIndex, modifier) in item.modifiers.enumerated() {
+                if modifier.stats.isEmpty {
+                    addFull(modifierFallback(modifier), to: content)
+                }
+                for (statIndex, stat) in modifier.stats.enumerated() {
+                    addFull(attributeRow(modifier: modifier, stat: stat, modifierIndex: modifierIndex, statIndex: statIndex), to: content)
+                }
             }
         }
 
         if !item.unknownModifiers.isEmpty {
-            content.addArrangedSubview(sectionLabel("未辨識"))
             for unknown in item.unknownModifiers {
-                let line = ItemCheckStyle.label(unknown.text, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true)
-                content.addArrangedSubview(line)
-                line.translatesAutoresizingMaskIntoConstraints = false
-                line.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28).isActive = true
+                addFull(ItemCheckStyle.label(unknown.text, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
             }
         }
 
-        content.addArrangedSubview(sectionLabel("查價"))
-        for view in priceViews(width: content.widthAnchor) {
-            content.addArrangedSubview(view)
-            view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -28).isActive = true
+        for view in priceViews() {
+            addFull(view, to: content)
         }
         return card
     }
 
-    private func priceViews(width: NSLayoutDimension) -> [NSView] {
-        var views: [NSView] = []
-        let mode = textButton(quickMode ? "快速模式：滑鼠離開後隱藏" : "停留模式：結果留在面板上", action: #selector(toggleQuick))
-        views.append(mode)
+    private func listingCard(_ listing: TradeListing, checked: ParsedItemResult) -> NSView {
+        let card = cardShell()
+        let content = cardContent(card)
+        let hits = ListingMatch.hits(for: checked, listing: listing)
+        let matchedIndexes = Set(hits.values.map(\.lineIndex))
 
+        let header = NSStackView()
+        header.orientation = .horizontal
+        header.alignment = .centerY
+        let name = ItemCheckStyle.label(listing.name, font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
+        header.addArrangedSubview(name)
+        header.addArrangedSubview(NSView())
+        header.addArrangedSubview(iconButton("xmark", label: "關閉掛單", action: #selector(closeListing)))
+        addFull(header, to: content)
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        if let rarity = listing.rarity {
+            addFact("稀有度", ItemCheckStyle.rarityTitle(rarity) == rarity ? rarity : ItemCheckStyle.rarityTitle(rarity), to: content)
+        }
+        if let itemLevel = listing.itemLevel { addFact("物品等級", String(itemLevel), to: content) }
+        if let price = listing.price {
+            addFact("價格", "\(PriceFormat.amount(price.amount)) \(PriceFormat.currencyName(price.currency))", to: content)
+        }
+        for fact in listing.requirements {
+            addFact(fact.label.isEmpty ? "需求" : fact.label, fact.value, to: content)
+        }
+        for fact in listing.properties {
+            addFact(fact.label, fact.value, to: content)
+        }
+
+        if listing.mods.isEmpty {
+            addFull(ItemCheckStyle.label("這筆掛單沒有詞綴文字。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+        } else {
+            for (index, line) in listing.mods.enumerated() {
+                let matched = matchedIndexes.contains(index)
+                let label = ItemCheckStyle.label(line, font: .systemFont(ofSize: 12), color: matched ? ItemCheckStyle.text : ItemCheckStyle.muted, wrap: true)
+                addFull(label, to: content)
+            }
+        }
+        if hits.isEmpty, !listing.mods.isEmpty {
+            addFull(ItemCheckStyle.label("沒有對上已勾選物品的詞綴。", font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true), to: content)
+        }
+        return card
+    }
+
+    private func priceViews() -> [NSView] {
+        var views: [NSView] = []
+        if let fixtureNote {
+            views.append(ItemCheckStyle.label(fixtureNote, font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
+        }
         switch pricePhase {
         case .idle:
-            views.append(ItemCheckStyle.label("尚未開始查價。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+            views.append(ItemCheckStyle.label("尚未查價。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
         case .loading(let message):
             views.append(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.goldSoft, wrap: true))
         case .failed(let failure):
             views.append(ItemCheckStyle.label(failure.title, font: .systemFont(ofSize: 13, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
             views.append(ItemCheckStyle.label(failure.detail, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
-            if failure.needsLogin {
-                views.append(textButton("登入交易市集", action: #selector(loginTrade)))
-            }
-            views.append(textButton("重新查價", action: #selector(research)))
-            if !filters.isEmpty {
-                views.append(sectionLabel("詞綴篩選"))
-                for filter in filters {
-                    views.append(filterButton(filter))
-                }
-            }
+            views.append(matchModeRow())
         case .currency(let quote):
             views.append(ItemCheckStyle.label(
                 "\(PriceFormat.amount(quote.unitExalted)) 崇高石",
-                font: ItemCheckStyle.serif(22),
+                font: ItemCheckStyle.serif(20),
                 color: ItemCheckStyle.gold
             ))
-            views.append(ItemCheckStyle.label("每 1 個 · \(quote.league)", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+            views.append(ItemCheckStyle.label("\(quote.league) · \(quote.source)", font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             if quote.stackCount > 1 {
                 let total = quote.unitExalted * Double(quote.stackCount)
                 views.append(ItemCheckStyle.label(
-                    "這疊 \(quote.stackCount) 個約 \(PriceFormat.amount(total)) 崇高石",
+                    "\(quote.stackCount) 個約 \(PriceFormat.amount(total)) 崇高石",
                     font: .systemFont(ofSize: 12),
                     color: ItemCheckStyle.text,
                     wrap: true
@@ -319,164 +373,256 @@ final class ItemCheckView: NSView {
                     wrap: true
                 ))
             }
-            views.append(ItemCheckStyle.label("來源：\(quote.source)", font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             if let note = quote.note {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             }
         case .listings(let result):
-            views.append(ItemCheckStyle.label(
-                result.total == 0 ? "沒有符合的掛單" : "找到 \(result.total) 筆掛單",
-                font: .systemFont(ofSize: 13, weight: .medium),
-                color: result.total == 0 ? ItemCheckStyle.negative : ItemCheckStyle.text,
-                wrap: true
-            ))
-            views.append(ItemCheckStyle.label(result.league, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint))
+            views.append(matchModeRow())
             if let suggestion = result.suggestion {
                 views.append(ItemCheckStyle.label(
-                    "建議下限 \(PriceFormat.amount(suggestion.amount)) \(PriceFormat.currencyName(suggestion.currency))",
-                    font: ItemCheckStyle.serif(18),
+                    "\(PriceFormat.amount(suggestion.amount)) \(PriceFormat.currencyName(suggestion.currency))",
+                    font: ItemCheckStyle.serif(20),
                     color: ItemCheckStyle.gold,
                     wrap: true
                 ))
                 views.append(ItemCheckStyle.label(suggestion.basis, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
-            } else if result.total > 0 {
-                views.append(ItemCheckStyle.label("這些掛單沒有標價，所以沒有建議下限。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+            } else if result.total == 0 {
+                views.append(ItemCheckStyle.label("沒有符合的掛單", font: .systemFont(ofSize: 13, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
+            } else {
+                views.append(ItemCheckStyle.label("找到 \(result.total) 筆，沒有標價。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
             }
+            views.append(ItemCheckStyle.label(result.league, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint))
             if let note = result.note {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             }
-            if result.tradeURL != nil {
-                views.append(textButton("在交易市集開啟這次搜尋", action: #selector(openTrade)))
-            }
-            views.append(textButton("依目前篩選重新搜尋", action: #selector(research)))
-            if !filters.isEmpty {
-                views.append(sectionLabel("詞綴篩選"))
-                for filter in filters {
-                    views.append(filterButton(filter))
+            if !result.listings.isEmpty {
+                views.append(listingHeader())
+                for (index, listing) in result.listings.enumerated() {
+                    views.append(listingRow(listing, index: index))
                 }
-            }
-            for (index, listing) in result.listings.enumerated() {
-                views.append(listingButton(listing, index: index))
-                if selectedListing == index {
-                    views.append(contentsOf: comparisonViews(listing))
-                }
-            }
-        }
-        _ = width
-        return views
-    }
-
-    private func comparisonViews(_ listing: TradeListing) -> [NSView] {
-        var views: [NSView] = [
-            ItemCheckStyle.label("與這筆掛單逐條比較", font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true)
-        ]
-        guard case .item(let item) = presentation else { return views }
-        let lines = listing.mods
-        if lines.isEmpty {
-            views.append(ItemCheckStyle.label("這筆掛單沒有詞綴文字，無法逐條比較。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
-            return views
-        }
-        for modifier in item.modifiers {
-            for stat in modifier.stats {
-                let mine = stat.roll?.value
-                let matched = lines.first { line in matches(stat: stat, line: line) }
-                let theirs = matched.flatMap(firstNumber)
-                let text: String
-                let color: NSColor
-                if let mine, let theirs {
-                    let delta = theirs - mine
-                    let sign = delta > 0 ? "+" : ""
-                    text = "\(ItemCheckStyle.statText(stat))  你 \(PriceFormat.amount(mine)) · 對方 \(PriceFormat.amount(theirs))（\(sign)\(PriceFormat.amount(delta))）"
-                    color = delta > 0 ? ItemCheckStyle.positive : (delta < 0 ? ItemCheckStyle.negative : ItemCheckStyle.muted)
-                } else if matched != nil {
-                    text = "\(ItemCheckStyle.statText(stat))  對方有這條，但沒有可比的數值。"
-                    color = ItemCheckStyle.muted
-                } else {
-                    text = "\(ItemCheckStyle.statText(stat))  對方沒有對上這條。"
-                    color = ItemCheckStyle.faint
-                }
-                views.append(ItemCheckStyle.label(text, font: .systemFont(ofSize: 11), color: color, wrap: true))
             }
         }
         return views
     }
 
-    private func matches(stat: ParsedStatLine, line: String) -> Bool {
-        let matcher = englishMatcher(for: stat) ?? stat.matcher
-        let pattern = NSRegularExpression.escapedPattern(for: matcher)
-            .replacingOccurrences(of: "#", with: "[+-]?\\d+(?:\\.\\d+)?")
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
-        let range = NSRange(line.startIndex..<line.endIndex, in: line)
-        return regex.firstMatch(in: line, range: range) != nil
+    private func matchModeRow() -> NSView {
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.spacing = 6
+        for mode in [PriceMatchMode.quick, .exact, .loose] {
+            let button = NSButton(title: mode.title, target: self, action: #selector(chooseMatchMode(_:)))
+            button.isBordered = false
+            button.font = .systemFont(ofSize: 11, weight: mode == matchMode ? .semibold : .regular)
+            button.contentTintColor = mode == matchMode ? ItemCheckStyle.gold : ItemCheckStyle.muted
+            button.toolTip = mode.tooltip
+            button.setAccessibilityLabel(mode.tooltip)
+            button.identifier = NSUserInterfaceItemIdentifier(mode.rawValue)
+            row.addArrangedSubview(button)
+        }
+        return row
     }
 
-    private func englishMatcher(for stat: ParsedStatLine) -> String? {
-        guard let data = try? ParserDataStore.shared.languageData("en"),
-              let record = data.stat(ref: stat.ref) else { return nil }
-        return record.matchers.first?.string
+    private func listingHeader() -> NSView {
+        let price = ItemCheckStyle.label("價格", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        let level = ItemCheckStyle.label("等級", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        let account = ItemCheckStyle.label("帳戶", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        price.widthAnchor.constraint(equalToConstant: 88).isActive = true
+        level.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        let row = NSStackView(views: [price, level, account])
+        row.orientation = .horizontal
+        row.spacing = 8
+        return row
     }
 
-    private func firstNumber(_ text: String) -> Double? {
-        guard let regex = try? NSRegularExpression(pattern: #"[+-]?\d+(?:\.\d+)?"#),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)),
-              let range = Range(match.range, in: text) else { return nil }
-        return Double(text[range])
-    }
-
-    private func filterButton(_ filter: PriceFilterRow) -> NSButton {
-        let minText = filter.searchMin.map { " ≥ \(PriceFormat.amount($0))" } ?? ""
-        let mark = filter.enabled ? "☑" : "☐"
-        let button = textButton("\(mark) \(filter.title)\(minText)", action: #selector(toggleFilter(_:)))
-        button.identifier = NSUserInterfaceItemIdentifier(filter.id)
-        button.contentTintColor = filter.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint
-        return button
-    }
-
-    private func listingButton(_ listing: TradeListing, index: Int) -> NSButton {
-        let price: String
+    private func listingRow(_ listing: TradeListing, index: Int) -> NSView {
+        let priceText: String
         if let listingPrice = listing.price {
-            price = "\(PriceFormat.amount(listingPrice.amount)) \(PriceFormat.currencyName(listingPrice.currency))"
+            priceText = "\(PriceFormat.amount(listingPrice.amount)) \(PriceFormat.currencyName(listingPrice.currency))"
         } else {
-            price = "沒有標價"
+            priceText = "—"
         }
-        let button = textButton("\(price)  \(listing.name)", action: #selector(chooseListing(_:)))
-        button.tag = index
-        return button
+        let price = ItemCheckStyle.label(priceText, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
+        let level = ItemCheckStyle.label(listing.itemLevel.map(String.init) ?? "—", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
+        let account = ItemCheckStyle.label(listing.account ?? listing.name, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
+        price.widthAnchor.constraint(equalToConstant: 88).isActive = true
+        level.widthAnchor.constraint(equalToConstant: 36).isActive = true
+        account.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let row = ClickRow(views: [price, level, account])
+        row.orientation = .horizontal
+        row.spacing = 8
+        row.toolTip = listing.name
+        row.setAccessibilityLabel("查看掛單 \(listing.name)")
+        row.selected = selectedListing == index
+        row.onClick = { [weak self] in
+            self?.onSelectListing?(index)
+        }
+        return row
+    }
+
+    private func attributeRow(
+        modifier: ParsedModifierLine,
+        stat: ParsedStatLine,
+        modifierIndex: Int,
+        statIndex: Int
+    ) -> NSView {
+        let filter = filter(forModifier: modifierIndex, statIndex: statIndex)
+        let enabled = filter?.enabled ?? false
+        let tier = ItemCheckStyle.label(ItemCheckStyle.tierLabel(modifier), font: .systemFont(ofSize: 11, weight: .semibold), color: enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        tier.alignment = .center
+        tier.widthAnchor.constraint(equalToConstant: 28).isActive = true
+
+        let text = ItemCheckStyle.label(ItemCheckStyle.statText(stat), font: .systemFont(ofSize: 12), color: enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let rangeText: String
+        if let roll = stat.roll, let range = ItemCheckStyle.rangeText(roll, matcher: stat.matcher) {
+            rangeText = range
+        } else if let roll = stat.roll {
+            rangeText = ItemCheckStyle.format(ItemCheckStyle.displayValue(roll.value, matcher: stat.matcher))
+        } else {
+            rangeText = ""
+        }
+        let range = ItemCheckStyle.label(rangeText, font: .systemFont(ofSize: 11), color: ItemCheckStyle.muted)
+        range.alignment = .right
+        range.lineBreakMode = .byClipping
+        range.widthAnchor.constraint(equalToConstant: 86).isActive = true
+
+        let bound = ItemCheckStyle.label(boundText(filter), font: .systemFont(ofSize: 11), color: enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        bound.alignment = .right
+        bound.widthAnchor.constraint(equalToConstant: 62).isActive = true
+
+        let row = ClickRow(views: [tier, text, range, bound])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.enabledLook = enabled
+        let ids = toggleIds(forModifier: modifierIndex, statIndex: statIndex)
+        row.toolTip = ids.isEmpty ? ItemCheckStyle.statText(stat) : (enabled ? "點一下關閉這條篩選" : "點一下開啟這條篩選")
+        row.setAccessibilityLabel("\(ItemCheckStyle.tierLabel(modifier)) \(ItemCheckStyle.statText(stat))")
+        if !ids.isEmpty {
+            row.onClick = { [weak self] in
+                self?.onToggleFilters?(ids)
+            }
+        }
+        return row
+    }
+
+    private func filter(forModifier modifierIndex: Int, statIndex: Int) -> PriceFilterRow? {
+        if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail != "已併入總抗性" }) {
+            return direct
+        }
+        if filters.contains(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail == "已併入總抗性" }) {
+            return filters.first(where: { $0.id == "pseudo.pseudo_total_resistance" })
+        }
+        return nil
+    }
+
+    private func toggleIds(forModifier modifierIndex: Int, statIndex: Int) -> [String] {
+        if filters.contains(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail == "已併入總抗性" }) {
+            return ["pseudo.pseudo_total_resistance"]
+        }
+        if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex }) {
+            return [direct.id]
+        }
+        return []
+    }
+
+    private func boundText(_ filter: PriceFilterRow?) -> String {
+        guard let filter else { return "" }
+        if let max = filter.searchMax {
+            if max < 0 {
+                return "≥ \(PriceFormat.amount(abs(max)))"
+            }
+            return "≤ \(PriceFormat.amount(max))"
+        }
+        if let min = filter.searchMin {
+            return "≥ \(PriceFormat.amount(min))"
+        }
+        return filter.enabled ? "有" : ""
+    }
+
+    private func modifierFallback(_ modifier: ParsedModifierLine) -> NSView {
+        ItemCheckStyle.label(
+            "\(ItemCheckStyle.tierLabel(modifier))  \(ItemCheckStyle.modifierKind(modifier))",
+            font: .systemFont(ofSize: 12),
+            color: ItemCheckStyle.muted,
+            wrap: true
+        )
     }
 
     private func historyButton(_ entry: PriceHistoryEntry) -> NSButton {
-        let button = textButton("\(entry.title)  \(entry.summary)", action: #selector(openHistory(_:)))
-        button.identifier = NSUserInterfaceItemIdentifier(entry.id)
-        return button
-    }
-
-    private func textButton(_ title: String, action: Selector) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
+        let button = NSButton(title: "\(entry.title)  \(entry.summary)", target: self, action: #selector(openHistory(_:)))
         button.isBordered = false
         button.font = .systemFont(ofSize: 12)
         button.contentTintColor = ItemCheckStyle.goldSoft
         button.alignment = .left
+        button.identifier = NSUserInterfaceItemIdentifier(entry.id)
+        button.toolTip = entry.title
+        button.setAccessibilityLabel("開啟 \(entry.title)")
         return button
     }
 
-    @objc private func toggleFilter(_ sender: NSButton) {
-        guard let id = sender.identifier?.rawValue else { return }
-        onToggleFilter?(id)
+    private func iconButton(_ symbol: String, label: String, action: Selector) -> NSButton {
+        let button = NSButton(title: "", target: self, action: action)
+        button.isBordered = false
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        button.imagePosition = .imageOnly
+        button.contentTintColor = ItemCheckStyle.goldSoft
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        return button
     }
 
     @objc private func research() { onResearch?() }
     @objc private func toggleQuick() { onToggleQuickMode?() }
     @objc private func openTrade() { onOpenTrade?() }
     @objc private func loginTrade() { onLogin?() }
+    @objc private func closeListing() { onSelectListing?(nil) }
 
-    @objc private func chooseListing(_ sender: NSButton) {
-        onSelectListing?(sender.tag)
+    @objc private func chooseMatchMode(_ sender: NSButton) {
+        guard let raw = sender.identifier?.rawValue, let mode = PriceMatchMode(rawValue: raw) else { return }
+        onMatchMode?(mode)
     }
 
     @objc private func openHistory(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue,
               let entry = history.first(where: { $0.id == id }) else { return }
         onOpenHistory?(entry)
+    }
+
+    private func cardShell() -> NSView {
+        let card = NSView()
+        card.wantsLayer = true
+        card.layer?.backgroundColor = ItemCheckStyle.cardBackground.cgColor
+        card.layer?.cornerRadius = 10
+        card.layer?.borderWidth = 1
+        card.layer?.borderColor = ItemCheckStyle.border.cgColor
+        return card
+    }
+
+    private func cardContent(_ card: NSView) -> NSStackView {
+        let content = NSStackView()
+        content.orientation = .vertical
+        content.alignment = .leading
+        content.spacing = 6
+        content.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+            content.topAnchor.constraint(equalTo: card.topAnchor),
+            content.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+        ])
+        return content
+    }
+
+    private func addFull(_ view: NSView, to content: NSStackView) {
+        content.addArrangedSubview(view)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -24).isActive = true
     }
 
     private func rarityBadge(_ rarity: String?) -> NSView {
@@ -510,55 +656,56 @@ final class ItemCheckView: NSView {
         let left = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
         let right = ItemCheckStyle.label(value, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
         right.alignment = .right
-        let row = NSStackView(views: [left, NSView(), right])
+        left.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let row = NSStackView(views: [left, right])
         row.orientation = .horizontal
         row.spacing = 8
-        stack.addArrangedSubview(row)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        row.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28).isActive = true
+        addFull(row, to: stack)
+    }
+}
+
+private final class ClickRow: NSStackView {
+    var onClick: (() -> Void)?
+    var selected = false {
+        didSet { refreshBackground() }
+    }
+    var enabledLook = true {
+        didSet { refreshBackground() }
     }
 
-    private func modifierBlock(_ modifier: ParsedModifierLine) -> NSView {
-        let block = NSStackView()
-        block.orientation = .vertical
-        block.alignment = .leading
-        block.spacing = 3
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        refreshBackground()
+    }
 
-        let kind = ItemCheckStyle.label(ItemCheckStyle.modifierKind(modifier), font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft)
-        block.addArrangedSubview(kind)
+    convenience init(views: [NSView]) {
+        self.init(frame: .zero)
+        views.forEach { addArrangedSubview($0) }
+    }
 
-        if modifier.stats.isEmpty {
-            let empty = ItemCheckStyle.label("沒有可顯示的數值。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.faint)
-            block.addArrangedSubview(empty)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
+    }
+
+    override func resetCursorRects() {
+        if onClick != nil {
+            addCursorRect(bounds, cursor: .pointingHand)
         }
+    }
 
-        for stat in modifier.stats {
-            let text = ItemCheckStyle.label(ItemCheckStyle.statText(stat), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text, wrap: true)
-            text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            let valueText: String
-            if let roll = stat.roll {
-                if let range = ItemCheckStyle.rangeText(roll) {
-                    valueText = range
-                } else if roll.parts.count == 1 {
-                    valueText = ItemCheckStyle.format(roll.parts[0].value)
-                } else {
-                    valueText = roll.parts.map { ItemCheckStyle.format($0.value) }.joined(separator: " / ")
-                }
-            } else {
-                valueText = ""
-            }
-            let value = ItemCheckStyle.label(valueText, font: .systemFont(ofSize: 12, weight: .medium), color: ItemCheckStyle.valueColor(stat.roll))
-            value.alignment = .right
-            value.setContentHuggingPriority(.required, for: .horizontal)
-            let row = NSStackView(views: [text, value])
-            row.orientation = .horizontal
-            row.alignment = .top
-            row.spacing = 10
-            block.addArrangedSubview(row)
-            row.translatesAutoresizingMaskIntoConstraints = false
-            row.widthAnchor.constraint(equalTo: block.widthAnchor).isActive = true
+    private func refreshBackground() {
+        layer?.cornerRadius = 4
+        if selected {
+            layer?.backgroundColor = ItemCheckStyle.gold.withAlphaComponent(0.16).cgColor
+        } else if !enabledLook {
+            layer?.backgroundColor = NSColor.clear.cgColor
+        } else {
+            layer?.backgroundColor = NSColor.clear.cgColor
         }
-
-        return block
     }
 }

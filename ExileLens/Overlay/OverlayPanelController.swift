@@ -13,6 +13,9 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var priceFilters: [PriceFilterRow] = []
     private var pricePhase: PriceCheckPhase = .idle
     private var priceGeneration = 0
+    private var matchMode: PriceMatchMode = .quick
+    private var fixtureNote: String?
+    private var collapsedWidth: CGFloat = 440
     private var mouseInside = false
     private var quickMonitor: Any?
     private var quickGlobalMonitor: Any?
@@ -27,7 +30,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     override init() {
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 392, height: 680),
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 720),
             styleMask: [.borderless, .resizable, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -102,6 +105,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             currentClipboard = text
             filterOverrides = [:]
             priceFilters = []
+            fixtureNote = nil
             itemView.show(item: item)
             startPriceCheck()
         case .failure(let error):
@@ -122,7 +126,40 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     func showEmpty() {
         currentItem = nil
         priceGeneration += 1
+        fixtureNote = nil
         itemView.showEmpty()
+        resizePanel(expanded: false)
+    }
+
+    func showFixtureListings(_ text: String, select index: Int?) {
+        switch ItemParser.parseClipboard(text) {
+        case .success(let item):
+            currentItem = item
+            currentClipboard = text
+            filterOverrides = [:]
+            priceGeneration += 1
+            fixtureNote = "示範資料，不是即時掛單。"
+            let filters = TradeQueryBuilder.filterRows(for: item, matchMode: matchMode)
+            priceFilters = filters
+            pricePhase = .listings(PriceFixture.maceListings())
+            itemView.show(item: item)
+            refreshPriceView()
+            var frame = panel.frame
+            frame.size.height = max(frame.height, 860)
+            frame.size.width = max(frame.width, 470)
+            panel.setFrame(frame, display: true)
+            if let index {
+                itemView.selectListing(index)
+                resizePanel(expanded: true)
+            }
+        case .failure(let error):
+            currentItem = nil
+            let message: String
+            switch error {
+            case .message(let detail): message = detail
+            }
+            itemView.showError(message, detail: nil)
+        }
     }
 
     func priceCheckFinished() -> Bool {
@@ -172,13 +209,35 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     private func wirePriceActions() {
-        itemView.onToggleFilter = { [weak self] id in
+        itemView.onToggleFilters = { [weak self] ids in
             guard let self else { return }
-            let current = self.priceFilters.first(where: { $0.id == id })?.enabled ?? true
-            self.filterOverrides[id] = !current
+            let turningOff = ids.contains { id in
+                self.priceFilters.first(where: { $0.id == id })?.enabled ?? true
+            }
+            for id in ids {
+                self.filterOverrides[id] = !turningOff
+            }
+            if self.fixtureNote != nil, let item = self.currentItem {
+                self.priceFilters = TradeQueryBuilder.build(item: item, overrides: self.filterOverrides, weightedMode: "client", matchMode: self.matchMode).filters
+                self.refreshPriceView()
+                return
+            }
             self.startPriceCheck()
         }
-        itemView.onResearch = { [weak self] in self?.startPriceCheck() }
+        itemView.onResearch = { [weak self] in
+            guard let self, self.fixtureNote == nil else { return }
+            self.startPriceCheck()
+        }
+        itemView.onMatchMode = { [weak self] mode in
+            guard let self else { return }
+            self.matchMode = mode
+            if self.fixtureNote != nil, let item = self.currentItem {
+                self.priceFilters = TradeQueryBuilder.build(item: item, overrides: self.filterOverrides, weightedMode: "client", matchMode: mode).filters
+                self.refreshPriceView()
+                return
+            }
+            self.startPriceCheck()
+        }
         itemView.onToggleQuickMode = { [weak self] in
             AppSettings.shared.priceCheckQuickMode.toggle()
             self?.refreshPriceView()
@@ -190,6 +249,13 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         itemView.onLogin = { [weak self] in self?.onLogin?() }
         itemView.onSelectListing = { [weak self] index in
             self?.itemView.selectListing(index)
+            self?.resizePanel(expanded: index != nil)
+        }
+        itemView.onPreferredWidth = { [weak self] width in
+            guard let self else { return }
+            if width > 600 {
+                self.resizePanel(expanded: true)
+            }
         }
         itemView.onOpenHistory = { [weak self] entry in
             self?.showParseResult(entry.clipboard)
@@ -205,7 +271,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         let overrides = filterOverrides
         Task { [weak self] in
             guard let self else { return }
-            let outcome = await self.priceService.check(item: item, overrides: overrides)
+            let outcome = await self.priceService.check(item: item, overrides: overrides, matchMode: self.matchMode)
             await MainActor.run {
                 guard generation == self.priceGeneration else { return }
                 self.pricePhase = outcome.0
@@ -254,7 +320,26 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     private func refreshPriceView() {
-        itemView.showPrice(pricePhase, filters: priceFilters, quickMode: AppSettings.shared.priceCheckQuickMode)
+        itemView.showPrice(
+            pricePhase,
+            filters: priceFilters,
+            quickMode: AppSettings.shared.priceCheckQuickMode,
+            matchMode: matchMode,
+            fixtureNote: fixtureNote
+        )
+    }
+
+    private func resizePanel(expanded: Bool) {
+        var frame = panel.frame
+        if expanded {
+            if frame.width < 800 {
+                collapsedWidth = frame.width
+            }
+            frame.size.width = max(frame.width, 840)
+        } else if frame.width > collapsedWidth + 20 {
+            frame.size.width = collapsedWidth
+        }
+        panel.setFrame(frame, display: true)
     }
 
     private func configurePanel() {
@@ -266,7 +351,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
-        panel.minSize = NSSize(width: 340, height: 520)
+        panel.minSize = NSSize(width: 340, height: 560)
         panel.isMovableByWindowBackground = true
         panel.isMovable = true
         panel.isOpaque = false
