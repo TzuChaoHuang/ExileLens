@@ -1,0 +1,263 @@
+import Foundation
+
+enum DisplayLanguage: String {
+    case zhHant = "cmn-Hant"
+    case english = "en"
+
+    static let current: DisplayLanguage = .zhHant
+
+    var parserLanguage: String { rawValue }
+}
+
+enum UIStrings {
+    static func text(_ key: Key) -> String {
+        switch DisplayLanguage.current {
+        case .zhHant:
+            return key.zhHant
+        case .english:
+            return key.english
+        }
+    }
+
+    enum Key {
+        case appName
+        case rarity
+        case itemLevel
+        case requiredLevel
+        case strength
+        case dexterity
+        case intelligence
+        case quality
+        case stack
+        case price
+        case level
+        case account
+        case noModifiers
+        case listingMissingModifiers
+        case closeListing
+        case refresh
+        case login
+        case openTrade
+        case stay
+        case quickHide
+        case enableFilter
+        case disableFilter
+        case leftBetter
+        case rightBetter
+        case fixtureNote
+        case unnamedListing
+        case emptyTitle
+        case emptyHint
+        case recent
+        case parseFailed
+        case permissionNote
+        case priceIdle
+        case priceLoading
+        case noListings
+        case unpricedListings
+        case matchQuick
+        case matchExact
+        case matchLoose
+        case matchQuickTip
+        case matchExactTip
+        case matchLooseTip
+        case tier
+        case description
+        case value
+        case range
+        case present
+        case rarityNormal
+        case rarityMagic
+        case rarityRare
+        case rarityUnique
+        case rarityCurrency
+        case rarityCard
+        case rarityGem
+        case rarityItem
+        case kindImplicit
+        case kindRune
+        case kindCrafted
+        case kindFractured
+        case kindDesecrated
+        case kindEnchant
+        case kindPrefix
+        case kindSuffix
+        case kindModifier
+        case markImplicit
+        case markRune
+        case exalted
+        case divine
+        case chaos
+        case regal
+        case annul
+        case fixtureMedian
+        case suggestedPrice
+        case listingCount
+        case noListingSummary
+        case openHistory
+
+        var zhHant: String {
+            switch self {
+            case .appName: return "ExileLens"
+            case .rarity: return "稀有度"
+            case .itemLevel: return "物品等級"
+            case .requiredLevel: return "需求等級"
+            case .strength: return "力量"
+            case .dexterity: return "敏捷"
+            case .intelligence: return "智慧"
+            case .quality: return "品質"
+            case .stack: return "堆疊"
+            case .price: return "價格"
+            case .level: return "等級"
+            case .account: return "帳戶"
+            case .noModifiers: return "沒有詞綴。"
+            case .listingMissingModifiers: return "這筆掛單沒有詞綴文字。"
+            case .closeListing: return "關閉掛單"
+            case .refresh: return "重新搜尋"
+            case .login: return "登入交易市集"
+            case .openTrade: return "開啟交易搜尋"
+            case .stay: return "改為停留"
+            case .quickHide: return "改為快速隱藏"
+            case .enableFilter: return "點一下開啟這條篩選"
+            case .disableFilter: return "點一下關閉這條篩選"
+            case .leftBetter: return "左側數值較佳"
+            case .rightBetter: return "右側數值較佳"
+            case .fixtureNote: return "示範資料，不是即時掛單。"
+            case .unnamedListing: return "未命名掛單"
+            case .emptyTitle: return "尚未複製物品。"
+            case .emptyHint: return "把游標移到物品上，再按複製快速鍵。"
+            case .recent: return "最近"
+            case .parseFailed: return "無法解析這件物品。"
+            case .permissionNote: return "模擬複製需要輔助使用權限。可從選單列要求權限。"
+            case .priceIdle: return "尚未查價。"
+            case .priceLoading: return "正在查價…"
+            case .noListings: return "沒有符合的掛單"
+            case .unpricedListings: return "找到 %d 筆，沒有標價。"
+            case .matchQuick: return "估價"
+            case .matchExact: return "完全"
+            case .matchLoose: return "寬鬆"
+            case .matchQuickTip: return "快速估價，搜尋範圍放寬 15%"
+            case .matchExactTip: return "完全匹配目前數值"
+            case .matchLooseTip: return "寬鬆搜尋，範圍放寬 10%"
+            case .tier: return "符"
+            case .description: return "說明"
+            case .value: return "數值"
+            case .range: return "範圍"
+            case .present: return "有"
+            case .rarityNormal: return "普通"
+            case .rarityMagic: return "魔法"
+            case .rarityRare: return "稀有"
+            case .rarityUnique: return "傳奇"
+            case .rarityCurrency: return "通貨"
+            case .rarityCard: return "命運卡"
+            case .rarityGem: return "寶石"
+            case .rarityItem: return "物品"
+            case .kindImplicit: return "固定"
+            case .kindRune: return "符文"
+            case .kindCrafted: return "工藝"
+            case .kindFractured: return "破裂"
+            case .kindDesecrated: return "褻瀆"
+            case .kindEnchant: return "附魔"
+            case .kindPrefix: return "前綴"
+            case .kindSuffix: return "後綴"
+            case .kindModifier: return "詞綴"
+            case .markImplicit: return "固"
+            case .markRune: return "符"
+            case .exalted: return "崇高石"
+            case .divine: return "神聖石"
+            case .chaos: return "混沌石"
+            case .regal: return "富豪石"
+            case .annul: return "無效石"
+            case .fixtureMedian: return "示範資料的中位價，不是即時行情。"
+            case .suggestedPrice: return "建議 %@ %@"
+            case .listingCount: return "%d 筆掛單"
+            case .noListingSummary: return "沒有掛單"
+            case .openHistory: return "開啟 %@"
+            }
+        }
+
+        var english: String {
+            switch self {
+            case .appName: return "ExileLens"
+            case .rarity: return "Rarity"
+            case .itemLevel: return "Item Level"
+            case .requiredLevel: return "Required Level"
+            case .strength: return "Strength"
+            case .dexterity: return "Dexterity"
+            case .intelligence: return "Intelligence"
+            case .quality: return "Quality"
+            case .stack: return "Stack"
+            case .price: return "Price"
+            case .level: return "Level"
+            case .account: return "Account"
+            case .noModifiers: return "No modifiers."
+            case .listingMissingModifiers: return "This listing has no modifier text."
+            case .closeListing: return "Close listing"
+            case .refresh: return "Search again"
+            case .login: return "Log in to trade"
+            case .openTrade: return "Open trade search"
+            case .stay: return "Keep the panel open"
+            case .quickHide: return "Hide when the pointer leaves"
+            case .enableFilter: return "Click to include this filter"
+            case .disableFilter: return "Click to exclude this filter"
+            case .leftBetter: return "Left value is better"
+            case .rightBetter: return "Right value is better"
+            case .fixtureNote: return "Fixture data, not a live listing."
+            case .unnamedListing: return "Unnamed listing"
+            case .emptyTitle: return "No item copied yet."
+            case .emptyHint: return "Point at an item, then press the copy hotkey."
+            case .recent: return "Recent"
+            case .parseFailed: return "This item could not be parsed."
+            case .permissionNote: return "Simulated copy needs Accessibility permission. Request it from the menu bar."
+            case .priceIdle: return "No price check yet."
+            case .priceLoading: return "Checking price…"
+            case .noListings: return "No matching listings"
+            case .unpricedListings: return "Found %d listings with no price."
+            case .matchQuick: return "Estimate"
+            case .matchExact: return "Exact"
+            case .matchLoose: return "Loose"
+            case .matchQuickTip: return "Quick estimate, search range widened by 15%"
+            case .matchExactTip: return "Match the current values exactly"
+            case .matchLooseTip: return "Loose search, range widened by 10%"
+            case .tier: return "Tier"
+            case .description: return "Description"
+            case .value: return "Value"
+            case .range: return "Range"
+            case .present: return "Yes"
+            case .rarityNormal: return "Normal"
+            case .rarityMagic: return "Magic"
+            case .rarityRare: return "Rare"
+            case .rarityUnique: return "Unique"
+            case .rarityCurrency: return "Currency"
+            case .rarityCard: return "Divination Card"
+            case .rarityGem: return "Gem"
+            case .rarityItem: return "Item"
+            case .kindImplicit: return "Implicit"
+            case .kindRune: return "Rune"
+            case .kindCrafted: return "Crafted"
+            case .kindFractured: return "Fractured"
+            case .kindDesecrated: return "Desecrated"
+            case .kindEnchant: return "Enchant"
+            case .kindPrefix: return "Prefix"
+            case .kindSuffix: return "Suffix"
+            case .kindModifier: return "Modifier"
+            case .markImplicit: return "I"
+            case .markRune: return "R"
+            case .exalted: return "Exalted Orb"
+            case .divine: return "Divine Orb"
+            case .chaos: return "Chaos Orb"
+            case .regal: return "Regal Orb"
+            case .annul: return "Orb of Annulment"
+            case .fixtureMedian: return "Fixture median, not a live price."
+            case .suggestedPrice: return "Suggested %@ %@"
+            case .listingCount: return "%d listings"
+            case .noListingSummary: return "No listings"
+            case .openHistory: return "Open %@"
+            }
+        }
+    }
+
+    static func format(_ key: Key, _ arguments: CVarArg...) -> String {
+        String(format: text(key), arguments: arguments)
+    }
+}

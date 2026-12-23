@@ -70,31 +70,31 @@ enum ItemCheckStyle {
 
     static func rarityTitle(_ rarity: String?) -> String {
         switch rarity {
-        case "Normal": return "普通"
-        case "Magic": return "魔法"
-        case "Rare": return "稀有"
-        case "Unique": return "傳奇"
-        case "Currency": return "通貨"
-        case "Divination Card": return "命運卡"
-        case "Gem": return "寶石"
-        default: return rarity ?? "物品"
+        case "Normal": return UIStrings.text(.rarityNormal)
+        case "Magic": return UIStrings.text(.rarityMagic)
+        case "Rare": return UIStrings.text(.rarityRare)
+        case "Unique": return UIStrings.text(.rarityUnique)
+        case "Currency": return UIStrings.text(.rarityCurrency)
+        case "Divination Card": return UIStrings.text(.rarityCard)
+        case "Gem": return UIStrings.text(.rarityGem)
+        default: return rarity ?? UIStrings.text(.rarityItem)
         }
     }
 
     static func modifierKind(_ modifier: ParsedModifierLine) -> String {
         let type: String
         switch modifier.type {
-        case "implicit": type = "固定"
-        case "rune", "added-rune": type = "符文"
-        case "crafted": type = "工藝"
-        case "fractured": type = "破裂"
-        case "desecrated": type = "褻瀆"
-        case "enchant": type = "附魔"
+        case "implicit": type = UIStrings.text(.kindImplicit)
+        case "rune", "added-rune": type = UIStrings.text(.kindRune)
+        case "crafted": type = UIStrings.text(.kindCrafted)
+        case "fractured": type = UIStrings.text(.kindFractured)
+        case "desecrated": type = UIStrings.text(.kindDesecrated)
+        case "enchant": type = UIStrings.text(.kindEnchant)
         case "explicit":
             switch modifier.generation {
-            case "prefix": type = "前綴"
-            case "suffix": type = "後綴"
-            default: type = "詞綴"
+            case "prefix": type = UIStrings.text(.kindPrefix)
+            case "suffix": type = UIStrings.text(.kindSuffix)
+            default: type = UIStrings.text(.kindModifier)
             }
         default:
             type = modifier.type
@@ -114,10 +114,10 @@ enum ItemCheckStyle {
             return tier.isEmpty ? "S" : "S\(tier)"
         default:
             if modifier.type == "implicit" {
-                return tier.isEmpty ? "固" : "T\(tier)"
+                return tier.isEmpty ? UIStrings.text(.markImplicit) : "T\(tier)"
             }
             if modifier.type == "rune" || modifier.type == "added-rune" {
-                return "符"
+                return UIStrings.text(.markRune)
             }
             return tier.isEmpty ? "" : "T\(tier)"
         }

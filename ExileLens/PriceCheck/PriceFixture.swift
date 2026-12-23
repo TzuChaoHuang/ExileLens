@@ -9,7 +9,7 @@ enum PriceFixture {
             total: listings.count,
             listings: listings,
             suggestion: suggestion(listings),
-            note: "示範資料，不是即時掛單。",
+            note: UIStrings.text(.fixtureNote),
             tradeURL: nil
         )
     }
@@ -42,9 +42,9 @@ enum PriceFixture {
                 "ilvl": 81,
                 "properties": [
                     ["name": "Physical Damage", "values": [["132-168", 1]]],
-                    ["name": "Cold Damage", "values": [["48-60", 4]]],
                     ["name": "Critical Hit Chance", "values": [["7.00%", 0]]],
                     ["name": "Attacks per Second", "values": [["1.40", 0]]],
+                    ["name": "Fire Damage", "values": [["10-20", 4]]],
                 ],
                 "requirements": [
                     ["name": "Level", "values": [["78", 0]]],
@@ -58,11 +58,10 @@ enum PriceFixture {
                 ],
                 "explicitMods": [
                     ["description": "Adds 16 to 34 Physical Damage", "hash": "stat.explicit.stat_1940865751"],
-                    ["description": "Adds 48 to 60 Cold Damage", "hash": "stat.explicit.stat_1037193709"],
                     ["description": "Gain 14% of Damage as Extra Physical Damage", "hash": "stat.crafted.stat_4019237939"],
-                    ["description": "+3 to Level of all Melee Skills", "hash": "stat.explicit.stat_melee"],
+                    ["description": "+3 to Level of all Melee Skills", "hash": "stat.explicit.stat_9187492"],
                     ["description": "25% reduced Attribute Requirements", "hash": "stat.explicit.stat_3639275092"],
-                    ["description": "Skills which create Fissures have a 20% chance to create an additional Fissure", "hash": "stat.desecrated.stat_2544540062"],
+                    ["description": "+112 to Accuracy Rating", "hash": "stat.explicit.stat_803737631"],
                 ],
             ],
             "listing": [
@@ -102,7 +101,7 @@ enum PriceFixture {
         return PriceSuggestion(
             amount: amounts[amounts.count / 2],
             currency: "exalted",
-            basis: "示範資料的中位價，不是即時行情。"
+            basis: UIStrings.text(.fixtureMedian)
         )
     }
 }

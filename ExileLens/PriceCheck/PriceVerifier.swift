@@ -32,7 +32,7 @@ enum PriceVerifier {
 
         let markup = TradeListingParser.modLines([
             ["description": "Adds 2 to 152 [Lightning|Lightning] Damage"],
-        ])
+        ]).map(\.text)
         record("markup", markup == ["Adds 2 to 152 Lightning Damage"], markup.joined(separator: " | "))
 
         guard let sample = Phase3Verifier.loadSample("zh-real-rare-mace") else {
@@ -79,7 +79,31 @@ enum PriceVerifier {
             let listing = objectMods.first
             if let listing {
                 let hits = ListingMatch.hits(for: item, listing: listing)
-                record("match-count", hits.count == 8, "hits=\(hits.count)")
+                record("match-count", hits.count == 6, "hits=\(hits.count)")
+                let title = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
+                record("translate-title", title == "Amber Strike 鬥爭鎬", title)
+                let translated = listing.modLines.map(ItemTranslator.modifierText)
+                record("translate-physical", translated.contains("附加16至34物理傷害"), translated.joined(separator: " | "))
+                record("translate-reduced", translated.contains("減少25%能力值需求"), translated.joined(separator: " | "))
+                record("translate-grouped", translated.contains(where: { $0.contains("命中值") && $0.contains("112") }), translated.joined(separator: " | "))
+                record("keep-rare-name", listing.name.contains("Amber Strike") && ItemTranslator.translatedItemName("Amber Strike") == nil, listing.name)
+                let rows = ItemCompare.rows(item: item, listing: listing, filters: built.filters)
+                let leftBlank = rows.contains { $0.left == nil && $0.right != nil }
+                let rightBlank = rows.contains { $0.left != nil && $0.right == nil }
+                record("blank-rows", leftBlank && rightBlank, "leftBlank=\(leftBlank) rightBlank=\(rightBlank)")
+                let reduced = rows.first { $0.left?.text == "減少30%能力值需求" }
+                record("reduced-arrow", reduced?.direction == .leftBetter, "direction=\(String(describing: reduced?.direction))")
+                let crit = rows.first { $0.identity == "crit" }
+                record("equal-no-arrow", crit?.direction == nil && crit?.left?.numeric == crit?.right?.numeric, "crit=\(String(describing: crit?.direction))")
+                let priceArrow = rows.contains { $0.identity == "price" }
+                record("no-price-arrow", !priceArrow, "price row absent")
+                let physical = rows.first { $0.identity == "physical" }
+                record(
+                    "physical-arrow",
+                    physical?.direction == .rightBetter,
+                    "left=\(physical?.left?.numeric.map { String($0) } ?? "nil") right=\(physical?.right?.numeric.map { String($0) } ?? "nil") direction=\(String(describing: physical?.direction))"
+                )
+                record("req-level-label", rows.first { $0.identity == "req.level" }?.right?.text == "需求等級", rows.first { $0.identity == "req.level" }?.right?.text ?? "missing")
                 let indexes = hits.values.map(\.lineIndex)
                 record("match-unique-lines", Set(indexes).count == indexes.count, "lines=\(indexes)")
             } else {
@@ -88,10 +112,15 @@ enum PriceVerifier {
 
             let rangeValue = ListingMatch.comparableValue(in: "Adds 2 to 152 Lightning Damage")
             record("range-average", rangeValue == 77, "value=\(rangeValue.map { String($0) } ?? "nil")")
+            let hyphenRange = ListingMatch.comparableValue(in: "132-168")
+            record("hyphen-range", hyphenRange == 150, "value=\(hyphenRange.map { String($0) } ?? "nil")")
+            let negativeRoll = ListingMatch.numbers(in: "-30")
+            record("negative-roll", negativeRoll == [-30], "values=\(negativeRoll)")
 
             let duplicateListing = TradeListing(
                 id: "dup",
                 name: "dup",
+                itemName: "dup",
                 baseType: nil,
                 rarity: nil,
                 itemLevel: nil,
@@ -100,7 +129,7 @@ enum PriceVerifier {
                 listed: nil,
                 properties: [],
                 requirements: [],
-                mods: ["Adds 16 to 34 Physical Damage"]
+                modLines: [TradeListingMod(text: "Adds 16 to 34 Physical Damage", hash: nil, tradeId: nil)]
             )
             var doubled = item
             if let physical = item.modifiers.first(where: { modifier in

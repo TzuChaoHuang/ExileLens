@@ -40,15 +40,16 @@ enum TradeListingParser {
         } else if !typeLine.isEmpty {
             displayName = typeLine
         } else {
-            displayName = "未命名掛單"
+            displayName = UIStrings.text(.unnamedListing)
         }
-        var mods: [String] = []
+        var mods: [TradeListingMod] = []
         for key in modKeys {
             mods.append(contentsOf: modLines(item[key]))
         }
         return TradeListing(
             id: id,
             name: displayName,
+            itemName: itemName,
             baseType: baseType.isEmpty ? nil : baseType,
             rarity: item["rarity"] as? String,
             itemLevel: PriceJSON.int(item["ilvl"]),
@@ -57,23 +58,33 @@ enum TradeListingParser {
             listed: listing["indexed"] as? String,
             properties: facts(item["properties"]),
             requirements: facts(item["requirements"]),
-            mods: mods
+            modLines: mods
         )
     }
 
-    static func modLines(_ raw: Any?) -> [String] {
+    static func modLines(_ raw: Any?) -> [TradeListingMod] {
         guard let array = raw as? [Any] else { return [] }
         return array.compactMap { entry in
             if let text = entry as? String {
                 let cleaned = plain(text)
-                return cleaned.isEmpty ? nil : cleaned
+                return cleaned.isEmpty ? nil : TradeListingMod(text: cleaned, hash: nil, tradeId: nil)
             }
             if let object = entry as? [String: Any], let description = object["description"] as? String {
                 let cleaned = plain(description)
-                return cleaned.isEmpty ? nil : cleaned
+                guard !cleaned.isEmpty else { return nil }
+                let hash = object["hash"] as? String
+                return TradeListingMod(text: cleaned, hash: hash, tradeId: tradeId(from: hash))
             }
             return nil
         }
+    }
+
+    static func tradeId(from hash: String?) -> String? {
+        guard var hash, !hash.isEmpty else { return nil }
+        if hash.hasPrefix("stat.") {
+            hash.removeFirst(5)
+        }
+        return hash
     }
 
     static func plain(_ text: String) -> String {

@@ -34,9 +34,16 @@ struct TradeListingFact: Equatable {
     var value: String
 }
 
+struct TradeListingMod: Equatable {
+    var text: String
+    var hash: String?
+    var tradeId: String?
+}
+
 struct TradeListing: Equatable {
     var id: String
     var name: String
+    var itemName: String
     var baseType: String?
     var rarity: String?
     var itemLevel: Int?
@@ -45,7 +52,9 @@ struct TradeListing: Equatable {
     var listed: String?
     var properties: [TradeListingFact]
     var requirements: [TradeListingFact]
-    var mods: [String]
+    var modLines: [TradeListingMod]
+
+    var mods: [String] { modLines.map(\.text) }
 }
 
 enum PriceMatchMode: String, Equatable {
@@ -63,17 +72,17 @@ enum PriceMatchMode: String, Equatable {
 
     var title: String {
         switch self {
-        case .quick: return "估價"
-        case .exact: return "完全"
-        case .loose: return "寬鬆"
+        case .quick: return UIStrings.text(.matchQuick)
+        case .exact: return UIStrings.text(.matchExact)
+        case .loose: return UIStrings.text(.matchLoose)
         }
     }
 
     var tooltip: String {
         switch self {
-        case .quick: return "快速估價，搜尋範圍放寬 15%"
-        case .exact: return "完全匹配目前數值"
-        case .loose: return "寬鬆搜尋，範圍放寬 10%"
+        case .quick: return UIStrings.text(.matchQuickTip)
+        case .exact: return UIStrings.text(.matchExactTip)
+        case .loose: return UIStrings.text(.matchLooseTip)
         }
     }
 }
@@ -147,11 +156,11 @@ enum PriceFormat {
 
     static func currencyName(_ id: String) -> String {
         switch id {
-        case "exalted", "exalted-orb": return "崇高石"
-        case "divine", "divine-orb": return "神聖石"
-        case "chaos", "chaos-orb": return "混沌石"
-        case "regal": return "富豪石"
-        case "annul": return "無效石"
+        case "exalted", "exalted-orb": return UIStrings.text(.exalted)
+        case "divine", "divine-orb": return UIStrings.text(.divine)
+        case "chaos", "chaos-orb": return UIStrings.text(.chaos)
+        case "regal": return UIStrings.text(.regal)
+        case "annul": return UIStrings.text(.annul)
         default: return id
         }
     }

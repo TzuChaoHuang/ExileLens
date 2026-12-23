@@ -66,7 +66,7 @@ final class ItemCheckView: NSView {
     }
 
     func updatePermission(trusted: Bool) {
-        let note = trusted ? nil : "模擬複製需要輔助使用權限。可從選單列要求權限。"
+        let note = trusted ? nil : UIStrings.text(.permissionNote)
         guard permissionNote != note else { return }
         permissionNote = note
         render()
@@ -94,7 +94,7 @@ final class ItemCheckView: NSView {
 
     func show(item: ParsedItemResult) {
         presentation = .item(item)
-        pricePhase = .loading("正在查價…")
+        pricePhase = .loading(UIStrings.text(.priceLoading))
         filters = []
         selectedListing = nil
         fixtureNote = nil
@@ -128,10 +128,10 @@ final class ItemCheckView: NSView {
         switch presentation {
         case .empty:
             rebuild {
-                addBody(ItemCheckStyle.label("尚未複製物品。", font: .systemFont(ofSize: 13), color: ItemCheckStyle.muted, wrap: true))
-                addBody(ItemCheckStyle.label("把游標移到物品上，再按複製快速鍵。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.faint, wrap: true))
+                addBody(ItemCheckStyle.label(UIStrings.text(.emptyTitle), font: .systemFont(ofSize: 13), color: ItemCheckStyle.muted, wrap: true))
+                addBody(ItemCheckStyle.label(UIStrings.text(.emptyHint), font: .systemFont(ofSize: 12), color: ItemCheckStyle.faint, wrap: true))
                 if !history.isEmpty {
-                    addBody(sectionLabel("最近"))
+                    addBody(sectionLabel(UIStrings.text(.recent)))
                     for entry in history.prefix(6) {
                         addBody(historyButton(entry))
                     }
@@ -145,7 +145,7 @@ final class ItemCheckView: NSView {
             onPreferredWidth?(420)
         case .error(let message, let detail):
             rebuild {
-                addBody(ItemCheckStyle.label("無法解析這件物品。", font: .systemFont(ofSize: 14, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
+                addBody(ItemCheckStyle.label(UIStrings.text(.parseFailed), font: .systemFont(ofSize: 14, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
                 addBody(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
                 if let detail, !detail.isEmpty {
                     addBody(ItemCheckStyle.label(detail, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
@@ -159,20 +159,14 @@ final class ItemCheckView: NSView {
                 columns.alignment = .top
                 columns.spacing = 10
                 columns.translatesAutoresizingMaskIntoConstraints = false
-                let left = itemCard(item)
+                let left = itemCard(item, listing: selectedListingValue())
                 columns.addArrangedSubview(left)
                 left.translatesAutoresizingMaskIntoConstraints = false
-                left.widthAnchor.constraint(equalToConstant: 430).isActive = true
-                if let listing = selectedListingValue() {
-                    let right = listingCard(listing, checked: item)
-                    columns.addArrangedSubview(right)
-                    right.translatesAutoresizingMaskIntoConstraints = false
-                    right.widthAnchor.constraint(equalToConstant: 380).isActive = true
-                }
+                left.widthAnchor.constraint(equalToConstant: selectedListingValue() == nil ? 430 : 860).isActive = true
                 stack.addArrangedSubview(columns)
                 pinWidth(columns)
             }
-            onPreferredWidth?(selectedListing == nil ? 470 : 870)
+            onPreferredWidth?(selectedListing == nil ? 470 : 900)
         }
     }
 
@@ -193,18 +187,18 @@ final class ItemCheckView: NSView {
         header.orientation = .horizontal
         header.alignment = .centerY
         header.spacing = 8
-        let title = ItemCheckStyle.label("ExileLens", font: ItemCheckStyle.serif(18), color: ItemCheckStyle.text)
+        let title = ItemCheckStyle.label(UIStrings.text(.appName), font: ItemCheckStyle.serif(18), color: ItemCheckStyle.text)
         header.addArrangedSubview(title)
         header.addArrangedSubview(NSView())
         if case .item = presentation {
-            header.addArrangedSubview(iconButton("arrow.clockwise", label: "重新搜尋", action: #selector(research)))
+            header.addArrangedSubview(iconButton("arrow.clockwise", label: UIStrings.text(.refresh), action: #selector(research)))
             if case .failed(let failure) = pricePhase, failure.needsLogin {
-                header.addArrangedSubview(iconButton("person.crop.circle", label: "登入交易市集", action: #selector(loginTrade)))
+                header.addArrangedSubview(iconButton("person.crop.circle", label: UIStrings.text(.login), action: #selector(loginTrade)))
             }
             if case .listings(let result) = pricePhase, result.tradeURL != nil {
-                header.addArrangedSubview(iconButton("arrow.up.right.square", label: "開啟交易搜尋", action: #selector(openTrade)))
+                header.addArrangedSubview(iconButton("arrow.up.right.square", label: UIStrings.text(.openTrade), action: #selector(openTrade)))
             }
-            let stay = iconButton(quickMode ? "pin" : "pin.slash", label: quickMode ? "改為停留" : "改為快速隱藏", action: #selector(toggleQuick))
+            let stay = iconButton(quickMode ? "pin" : "pin.slash", label: UIStrings.text(quickMode ? .stay : .quickHide), action: #selector(toggleQuick))
             header.addArrangedSubview(stay)
         }
         stack.addArrangedSubview(header)
@@ -233,54 +227,68 @@ final class ItemCheckView: NSView {
         view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28).isActive = true
     }
 
-    private func itemCard(_ item: ParsedItemResult) -> NSView {
+    private func itemCard(_ item: ParsedItemResult, listing: TradeListing?) -> NSView {
         let card = cardShell()
         let content = cardContent(card)
 
-        let name = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
-        let badge = rarityBadge(item.rarity)
-        let header = NSStackView(views: [name, NSView(), badge])
-        header.orientation = .horizontal
-        header.alignment = .top
-        header.spacing = 8
-        addFull(header, to: content)
-        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        let base = item.baseType ?? item.infoName
-        if base != item.name {
-            addFull(ItemCheckStyle.label(base, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+        if let fixtureNote {
+            addFull(ItemCheckStyle.label(fixtureNote, font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true), to: content)
         }
-
-        addFact("稀有度", ItemCheckStyle.rarityTitle(item.rarity), to: content)
-        if let itemLevel = item.itemLevel { addFact("物品等級", String(itemLevel), to: content) }
-        if let requires = item.requires {
-            addFact("需求等級", String(requires.level), to: content)
-            if requires.str > 0 { addFact("力量", String(requires.str), to: content) }
-            if requires.dex > 0 { addFact("敏捷", String(requires.dex), to: content) }
-            if requires.int > 0 { addFact("智慧", String(requires.int), to: content) }
-        }
-        for property in ItemClipboardFacts.rows(from: item.rawText) where property.label != "物品等級" && property.label != "Item Level" && property.label != "品質" && property.label != "Quality" {
-            addFact(property.label, property.value, to: content)
-        }
-        if let quality = item.quality { addFact("品質", "\(quality)%", to: content) }
-        if let stackSize = item.stackSize { addFact("堆疊", "\(stackSize.value) / \(stackSize.max)", to: content) }
-
-        if item.modifiers.isEmpty {
-            addFull(ItemCheckStyle.label("沒有詞綴。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted), to: content)
+        if let listing {
+            addFull(compareHeader(item: item, listing: listing), to: content)
+            if let price = listing.price {
+                let priceRow = comparePriceRow(price)
+                addFull(priceRow, to: content)
+            }
+            for row in ItemCompare.rows(item: item, listing: listing, filters: filters) {
+                addFull(compareRow(row), to: content)
+            }
         } else {
-            for (modifierIndex, modifier) in item.modifiers.enumerated() {
-                if modifier.stats.isEmpty {
-                    addFull(modifierFallback(modifier), to: content)
-                }
-                for (statIndex, stat) in modifier.stats.enumerated() {
-                    addFull(attributeRow(modifier: modifier, stat: stat, modifierIndex: modifierIndex, statIndex: statIndex), to: content)
+            let name = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
+            let badge = rarityBadge(item.rarity)
+            let header = NSStackView(views: [name, NSView(), badge])
+            header.orientation = .horizontal
+            header.alignment = .top
+            header.spacing = 8
+            addFull(header, to: content)
+            name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+            let base = item.baseType ?? item.infoName
+            if base != item.name {
+                addFull(ItemCheckStyle.label(base, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+            }
+
+            addFact(UIStrings.text(.rarity), ItemCheckStyle.rarityTitle(item.rarity), to: content)
+            if let itemLevel = item.itemLevel { addFact(UIStrings.text(.itemLevel), String(itemLevel), to: content) }
+            if let requires = item.requires {
+                addFact(UIStrings.text(.requiredLevel), String(requires.level), to: content)
+                if requires.str > 0 { addFact(UIStrings.text(.strength), String(requires.str), to: content) }
+                if requires.dex > 0 { addFact(UIStrings.text(.dexterity), String(requires.dex), to: content) }
+                if requires.int > 0 { addFact(UIStrings.text(.intelligence), String(requires.int), to: content) }
+            }
+            for property in ItemClipboardFacts.rows(from: item.rawText) where property.label != "物品等級" && property.label != "Item Level" && property.label != "品質" && property.label != "Quality" {
+                addFact(property.label, property.value, to: content)
+            }
+            if let quality = item.quality { addFact(UIStrings.text(.quality), "\(quality)%", to: content) }
+            if let stackSize = item.stackSize { addFact(UIStrings.text(.stack), "\(stackSize.value) / \(stackSize.max)", to: content) }
+
+            if item.modifiers.isEmpty {
+                addFull(ItemCheckStyle.label(UIStrings.text(.noModifiers), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted), to: content)
+            } else {
+                for (modifierIndex, modifier) in item.modifiers.enumerated() {
+                    if modifier.stats.isEmpty {
+                        addFull(modifierFallback(modifier), to: content)
+                    }
+                    for (statIndex, stat) in modifier.stats.enumerated() {
+                        addFull(attributeRow(modifier: modifier, stat: stat, modifierIndex: modifierIndex, statIndex: statIndex), to: content)
+                    }
                 }
             }
-        }
 
-        if !item.unknownModifiers.isEmpty {
-            for unknown in item.unknownModifiers {
-                addFull(ItemCheckStyle.label(unknown.text, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+            if !item.unknownModifiers.isEmpty {
+                for unknown in item.unknownModifiers {
+                    addFull(ItemCheckStyle.label(unknown.text, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+                }
             }
         }
 
@@ -290,59 +298,114 @@ final class ItemCheckView: NSView {
         return card
     }
 
-    private func listingCard(_ listing: TradeListing, checked: ParsedItemResult) -> NSView {
-        let card = cardShell()
-        let content = cardContent(card)
-        let hits = ListingMatch.hits(for: checked, listing: listing)
-        let matchedIndexes = Set(hits.values.map(\.lineIndex))
+    private func compareHeader(item: ParsedItemResult, listing: TradeListing) -> NSView {
+        let leftName = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
+        let rightTitle = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
+        let rightName = ItemCheckStyle.label(rightTitle, font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
+        let close = iconButton("xmark", label: UIStrings.text(.closeListing), action: #selector(closeListing))
+        let left = NSStackView(views: [leftName, NSView(), rarityBadge(item.rarity)])
+        let right = NSStackView(views: [rightName, NSView(), close])
+        left.orientation = .horizontal
+        right.orientation = .horizontal
+        left.alignment = .centerY
+        right.alignment = .centerY
+        leftName.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        rightName.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return pairedRow(left: left, arrow: nil, right: right)
+    }
 
-        let header = NSStackView()
-        header.orientation = .horizontal
-        header.alignment = .centerY
-        let name = ItemCheckStyle.label(listing.name, font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
-        header.addArrangedSubview(name)
-        header.addArrangedSubview(NSView())
-        header.addArrangedSubview(iconButton("xmark", label: "關閉掛單", action: #selector(closeListing)))
-        addFull(header, to: content)
-        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    private func comparePriceRow(_ price: TradeListingPrice) -> NSView {
+        let blank = NSView()
+        let label = ItemCheckStyle.label(
+            "\(PriceFormat.amount(price.amount)) \(PriceFormat.currencyName(price.currency))",
+            font: .systemFont(ofSize: 12),
+            color: ItemCheckStyle.gold
+        )
+        label.alignment = .right
+        let right = NSStackView(views: [ItemCheckStyle.label(UIStrings.text(.price), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted), NSView(), label])
+        right.orientation = .horizontal
+        return pairedRow(left: blank, arrow: nil, right: right)
+    }
 
-        if let rarity = listing.rarity {
-            addFact("稀有度", ItemCheckStyle.rarityTitle(rarity) == rarity ? rarity : ItemCheckStyle.rarityTitle(rarity), to: content)
-        }
-        if let itemLevel = listing.itemLevel { addFact("物品等級", String(itemLevel), to: content) }
-        if let price = listing.price {
-            addFact("價格", "\(PriceFormat.amount(price.amount)) \(PriceFormat.currencyName(price.currency))", to: content)
-        }
-        for fact in listing.requirements {
-            addFact(fact.label.isEmpty ? "需求" : fact.label, fact.value, to: content)
-        }
-        for fact in listing.properties {
-            addFact(fact.label, fact.value, to: content)
-        }
+    private func compareRow(_ row: CompareRow) -> NSView {
+        let left = row.left.map { sideView($0, showsBound: true) } ?? blankSide()
+        let right = row.right.map { sideView($0, showsBound: false) } ?? blankSide()
+        return pairedRow(left: left, arrow: row.direction, right: right)
+    }
 
-        if listing.mods.isEmpty {
-            addFull(ItemCheckStyle.label("這筆掛單沒有詞綴文字。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+    private func pairedRow(left: NSView, arrow: CompareDirection?, right: NSView) -> NSView {
+        let arrowView: NSView
+        if let arrow {
+            let up = arrow == .leftBetter
+            let button = NSImageView()
+            button.image = NSImage(systemSymbolName: up ? "arrow.up" : "arrow.down", accessibilityDescription: UIStrings.text(up ? .leftBetter : .rightBetter))
+            button.contentTintColor = up ? ItemCheckStyle.positive : ItemCheckStyle.goldSoft
+            button.toolTip = UIStrings.text(up ? .leftBetter : .rightBetter)
+            button.setAccessibilityLabel(UIStrings.text(up ? .leftBetter : .rightBetter))
+            arrowView = button
         } else {
-            for (index, line) in listing.mods.enumerated() {
-                let matched = matchedIndexes.contains(index)
-                let label = ItemCheckStyle.label(line, font: .systemFont(ofSize: 12), color: matched ? ItemCheckStyle.text : ItemCheckStyle.muted, wrap: true)
-                addFull(label, to: content)
+            arrowView = NSView()
+        }
+        arrowView.translatesAutoresizingMaskIntoConstraints = false
+        arrowView.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        left.translatesAutoresizingMaskIntoConstraints = false
+        right.translatesAutoresizingMaskIntoConstraints = false
+        left.widthAnchor.constraint(equalToConstant: 400).isActive = true
+        right.widthAnchor.constraint(equalToConstant: 360).isActive = true
+        let row = NSStackView(views: [left, arrowView, right])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 22).isActive = true
+        return row
+    }
+
+    private func sideView(_ side: CompareSide, showsBound: Bool) -> NSView {
+        let tier = ItemCheckStyle.label(side.tier, font: .systemFont(ofSize: 11, weight: .semibold), color: side.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        tier.alignment = .center
+        tier.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        let text = ItemCheckStyle.label(side.text, font: .systemFont(ofSize: 12), color: side.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        text.alignment = .center
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        text.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let value = ItemCheckStyle.label(side.value, font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: ItemCheckStyle.muted)
+        value.alignment = .right
+        value.widthAnchor.constraint(equalToConstant: 78).isActive = true
+        value.setContentHuggingPriority(.required, for: .horizontal)
+        var views: [NSView] = [tier, text, value]
+        if showsBound {
+            let bound = ItemCheckStyle.label(side.bound, font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: side.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+            bound.alignment = .right
+            bound.widthAnchor.constraint(equalToConstant: 58).isActive = true
+            views.append(bound)
+        }
+        let row = ClickRow(views: views)
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.distribution = .fill
+        row.enabledLook = side.enabled
+        if !side.filterIds.isEmpty {
+            row.toolTip = side.enabled ? UIStrings.text(.disableFilter) : UIStrings.text(.enableFilter)
+            row.setAccessibilityLabel(side.text)
+            row.onClick = { [weak self] in
+                self?.onToggleFilters?(side.filterIds)
             }
         }
-        if hits.isEmpty, !listing.mods.isEmpty {
-            addFull(ItemCheckStyle.label("沒有對上已勾選物品的詞綴。", font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true), to: content)
-        }
-        return card
+        return row
+    }
+
+    private func blankSide() -> NSView {
+        let blank = NSView()
+        blank.heightAnchor.constraint(greaterThanOrEqualToConstant: 22).isActive = true
+        return blank
     }
 
     private func priceViews() -> [NSView] {
         var views: [NSView] = []
-        if let fixtureNote {
-            views.append(ItemCheckStyle.label(fixtureNote, font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
-        }
         switch pricePhase {
         case .idle:
-            views.append(ItemCheckStyle.label("尚未查價。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+            views.append(ItemCheckStyle.label(UIStrings.text(.priceIdle), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
         case .loading(let message):
             views.append(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.goldSoft, wrap: true))
         case .failed(let failure):
@@ -351,7 +414,7 @@ final class ItemCheckView: NSView {
             views.append(matchModeRow())
         case .currency(let quote):
             views.append(ItemCheckStyle.label(
-                "\(PriceFormat.amount(quote.unitExalted)) 崇高石",
+                "\(PriceFormat.amount(quote.unitExalted)) \(UIStrings.text(.exalted))",
                 font: ItemCheckStyle.serif(20),
                 color: ItemCheckStyle.gold
             ))
@@ -359,7 +422,7 @@ final class ItemCheckView: NSView {
             if quote.stackCount > 1 {
                 let total = quote.unitExalted * Double(quote.stackCount)
                 views.append(ItemCheckStyle.label(
-                    "\(quote.stackCount) 個約 \(PriceFormat.amount(total)) 崇高石",
+                    "\(quote.stackCount) 個約 \(PriceFormat.amount(total)) \(UIStrings.text(.exalted))",
                     font: .systemFont(ofSize: 12),
                     color: ItemCheckStyle.text,
                     wrap: true
@@ -367,7 +430,7 @@ final class ItemCheckView: NSView {
             }
             if let divine = quote.divineExalted, divine > 0 {
                 views.append(ItemCheckStyle.label(
-                    "約 \(PriceFormat.amount(quote.unitExalted / divine)) 神聖石",
+                    "約 \(PriceFormat.amount(quote.unitExalted / divine)) \(UIStrings.text(.divine))",
                     font: .systemFont(ofSize: 12),
                     color: ItemCheckStyle.text,
                     wrap: true
@@ -387,9 +450,9 @@ final class ItemCheckView: NSView {
                 ))
                 views.append(ItemCheckStyle.label(suggestion.basis, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             } else if result.total == 0 {
-                views.append(ItemCheckStyle.label("沒有符合的掛單", font: .systemFont(ofSize: 13, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
+                views.append(ItemCheckStyle.label(UIStrings.text(.noListings), font: .systemFont(ofSize: 13, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
             } else {
-                views.append(ItemCheckStyle.label("找到 \(result.total) 筆，沒有標價。", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+                views.append(ItemCheckStyle.label(UIStrings.format(.unpricedListings, result.total), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
             }
             views.append(ItemCheckStyle.label(result.league, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint))
             if let note = result.note {
@@ -423,9 +486,9 @@ final class ItemCheckView: NSView {
     }
 
     private func listingHeader() -> NSView {
-        let price = ItemCheckStyle.label("價格", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
-        let level = ItemCheckStyle.label("等級", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
-        let account = ItemCheckStyle.label("帳戶", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        let price = ItemCheckStyle.label(UIStrings.text(.price), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        let level = ItemCheckStyle.label(UIStrings.text(.level), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        let account = ItemCheckStyle.label(UIStrings.text(.account), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
         price.widthAnchor.constraint(equalToConstant: 88).isActive = true
         level.widthAnchor.constraint(equalToConstant: 36).isActive = true
         let row = NSStackView(views: [price, level, account])
@@ -450,8 +513,9 @@ final class ItemCheckView: NSView {
         let row = ClickRow(views: [price, level, account])
         row.orientation = .horizontal
         row.spacing = 8
-        row.toolTip = listing.name
-        row.setAccessibilityLabel("查看掛單 \(listing.name)")
+        let title = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
+        row.toolTip = title
+        row.setAccessibilityLabel(title)
         row.selected = selectedListing == index
         row.onClick = { [weak self] in
             self?.onSelectListing?(index)
@@ -472,6 +536,7 @@ final class ItemCheckView: NSView {
         tier.widthAnchor.constraint(equalToConstant: 28).isActive = true
 
         let text = ItemCheckStyle.label(ItemCheckStyle.statText(stat), font: .systemFont(ofSize: 12), color: enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        text.alignment = .center
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let rangeText: String
@@ -482,22 +547,26 @@ final class ItemCheckView: NSView {
         } else {
             rangeText = ""
         }
-        let range = ItemCheckStyle.label(rangeText, font: .systemFont(ofSize: 11), color: ItemCheckStyle.muted)
+        let range = ItemCheckStyle.label(rangeText, font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: ItemCheckStyle.muted)
         range.alignment = .right
         range.lineBreakMode = .byClipping
         range.widthAnchor.constraint(equalToConstant: 86).isActive = true
 
-        let bound = ItemCheckStyle.label(boundText(filter), font: .systemFont(ofSize: 11), color: enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        let bound = ItemCheckStyle.label(boundText(filter), font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
         bound.alignment = .right
         bound.widthAnchor.constraint(equalToConstant: 62).isActive = true
 
+        text.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        range.setContentHuggingPriority(.required, for: .horizontal)
+        bound.setContentHuggingPriority(.required, for: .horizontal)
         let row = ClickRow(views: [tier, text, range, bound])
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 6
+        row.distribution = .fill
         row.enabledLook = enabled
         let ids = toggleIds(forModifier: modifierIndex, statIndex: statIndex)
-        row.toolTip = ids.isEmpty ? ItemCheckStyle.statText(stat) : (enabled ? "點一下關閉這條篩選" : "點一下開啟這條篩選")
+        row.toolTip = ids.isEmpty ? ItemCheckStyle.statText(stat) : UIStrings.text(enabled ? .disableFilter : .enableFilter)
         row.setAccessibilityLabel("\(ItemCheckStyle.tierLabel(modifier)) \(ItemCheckStyle.statText(stat))")
         if !ids.isEmpty {
             row.onClick = { [weak self] in
@@ -538,7 +607,7 @@ final class ItemCheckView: NSView {
         if let min = filter.searchMin {
             return "≥ \(PriceFormat.amount(min))"
         }
-        return filter.enabled ? "有" : ""
+        return filter.enabled ? UIStrings.text(.present) : ""
     }
 
     private func modifierFallback(_ modifier: ParsedModifierLine) -> NSView {
@@ -558,7 +627,7 @@ final class ItemCheckView: NSView {
         button.alignment = .left
         button.identifier = NSUserInterfaceItemIdentifier(entry.id)
         button.toolTip = entry.title
-        button.setAccessibilityLabel("開啟 \(entry.title)")
+        button.setAccessibilityLabel(UIStrings.format(.openHistory, entry.title))
         return button
     }
 
@@ -654,12 +723,22 @@ final class ItemCheckView: NSView {
     private func addFact(_ title: String, _ value: String?, to stack: NSStackView) {
         guard let value, !value.isEmpty else { return }
         let left = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
-        let right = ItemCheckStyle.label(value, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
+        let right = ItemCheckStyle.label(value, font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular), color: ItemCheckStyle.text)
         right.alignment = .right
-        left.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let row = NSStackView(views: [left, right])
-        row.orientation = .horizontal
-        row.spacing = 8
+        let row = NSView()
+        left.translatesAutoresizingMaskIntoConstraints = false
+        right.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(left)
+        row.addSubview(right)
+        NSLayoutConstraint.activate([
+            left.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+            left.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            right.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+            right.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            right.widthAnchor.constraint(equalToConstant: 108),
+            left.trailingAnchor.constraint(lessThanOrEqualTo: right.leadingAnchor, constant: -8),
+            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 18),
+        ])
         addFull(row, to: stack)
     }
 }

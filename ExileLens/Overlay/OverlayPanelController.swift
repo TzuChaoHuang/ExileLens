@@ -138,7 +138,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             currentClipboard = text
             filterOverrides = [:]
             priceGeneration += 1
-            fixtureNote = "示範資料，不是即時掛單。"
+            fixtureNote = UIStrings.text(.fixtureNote)
             let filters = TradeQueryBuilder.filterRows(for: item, matchMode: matchMode)
             priceFilters = filters
             pricePhase = .listings(PriceFixture.maceListings())
@@ -266,7 +266,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         guard let item = currentItem else { return }
         priceGeneration += 1
         let generation = priceGeneration
-        pricePhase = .loading("正在查價…")
+        pricePhase = .loading(UIStrings.text(.priceLoading))
         refreshPriceView()
         let overrides = filterOverrides
         Task { [weak self] in
@@ -287,14 +287,14 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         let summary: String
         switch phase {
         case .currency(let quote):
-            summary = "\(PriceFormat.amount(quote.unitExalted)) 崇高石"
+            summary = "\(PriceFormat.amount(quote.unitExalted)) \(UIStrings.text(.exalted))"
         case .listings(let result):
             if let suggestion = result.suggestion {
-                summary = "建議 \(PriceFormat.amount(suggestion.amount)) \(PriceFormat.currencyName(suggestion.currency))"
+                summary = UIStrings.format(.suggestedPrice, PriceFormat.amount(suggestion.amount), PriceFormat.currencyName(suggestion.currency))
             } else if result.total == 0 {
-                summary = "沒有掛單"
+                summary = UIStrings.text(.noListingSummary)
             } else {
-                summary = "\(result.total) 筆掛單"
+                summary = UIStrings.format(.listingCount, result.total)
             }
         case .failed(let failure):
             summary = failure.title
@@ -335,7 +335,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             if frame.width < 800 {
                 collapsedWidth = frame.width
             }
-            frame.size.width = max(frame.width, 840)
+            frame.size.width = max(frame.width, 900)
         } else if frame.width > collapsedWidth + 20 {
             frame.size.width = collapsedWidth
         }

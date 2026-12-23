@@ -110,7 +110,9 @@ final class ParserLanguageData {
     private let itemsByName: [String: [ItemRecord]]
     private let itemsByRef: [String: [ItemRecord]]
     private let statsByMatch: [String: StatLookup]
-    private let statsByRef: [String: StatLookup]
+    private let statsByRef: [String: StatRecord]
+    private let statsByTradeId: [String: StatRecord]
+    let allStats: [StatRecord]
 
     init(language: String, strings: ClientStrings, referenceStrings: ClientStrings, items: [ItemRecord], stats: [(StatLookup, [String], String?)]) {
         self.language = language
@@ -125,15 +127,34 @@ final class ParserLanguageData {
         itemsByName = byName
         itemsByRef = byRef
         var match: [String: StatLookup] = [:]
-        var refs: [String: StatLookup] = [:]
-        for (lookup, matchers, ref) in stats {
-            if let ref, refs[ref] == nil { refs[ref] = lookup }
+        var refs: [String: StatRecord] = [:]
+        var trade: [String: StatRecord] = [:]
+        var collected: [StatRecord] = []
+        for (lookup, matchers, _) in stats {
+            let records: [StatRecord]
+            switch lookup {
+            case .stat(let stat):
+                records = [stat]
+            case .group(let group):
+                records = group.stats
+            }
+            for stat in records {
+                collected.append(stat)
+                if refs[stat.ref] == nil { refs[stat.ref] = stat }
+                for ids in stat.tradeIds.values {
+                    for id in ids where trade[id] == nil {
+                        trade[id] = stat
+                    }
+                }
+            }
             for matcher in matchers where match[matcher] == nil {
                 match[matcher] = lookup
             }
         }
         statsByMatch = match
         statsByRef = refs
+        statsByTradeId = trade
+        allStats = collected
     }
 
     func items(namespace: String, name: String, translated: Bool) -> [ItemRecord]? {
@@ -147,14 +168,11 @@ final class ParserLanguageData {
     }
 
     func stat(ref: String) -> StatRecord? {
-        switch statsByRef[ref] {
-        case .stat(let stat):
-            return stat.ref == ref ? stat : nil
-        case .group(let group):
-            return group.stats.first { $0.ref == ref }
-        case nil:
-            return nil
-        }
+        statsByRef[ref]
+    }
+
+    func stat(tradeId: String) -> StatRecord? {
+        statsByTradeId[tradeId]
     }
 }
 

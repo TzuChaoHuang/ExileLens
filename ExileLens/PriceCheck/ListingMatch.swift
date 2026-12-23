@@ -5,29 +5,57 @@ enum ListingMatch {
         var lineIndex: Int
         var line: String
         var value: Double?
+        var ref: String?
     }
 
     static func hits(for item: ParsedItemResult, listing: TradeListing) -> [String: Hit] {
         var used = Set<Int>()
         var found: [String: Hit] = [:]
+        let resolved = listing.modLines.map { mod -> (mod: TradeListingMod, ref: String?) in
+            (mod, ItemTranslator.resolve(mod)?.ref)
+        }
         for (modifierIndex, modifier) in item.modifiers.enumerated() {
             for (statIndex, stat) in modifier.stats.enumerated() {
                 let key = "\(modifierIndex).\(statIndex)"
-                guard let index = listing.mods.indices.first(where: { !used.contains($0) && matches(stat: stat, line: listing.mods[$0]) }) else {
-                    continue
-                }
+                guard let index = resolved.indices.first(where: { index in
+                    guard !used.contains(index) else { return false }
+                    if let ref = resolved[index].ref {
+                        return ref == stat.ref && tradeCompatible(stat: stat, mod: resolved[index].mod)
+                    }
+                    return matcherMatches(stat: stat, line: resolved[index].mod.text)
+                }) else { continue }
                 used.insert(index)
-                let line = listing.mods[index]
-                found[key] = Hit(lineIndex: index, line: line, value: comparableValue(in: line))
+                let line = resolved[index].mod.text
+                found[key] = Hit(
+                    lineIndex: index,
+                    line: line,
+                    value: canonicalValue(in: line, ref: stat.ref),
+                    ref: stat.ref
+                )
             }
         }
         return found
     }
 
-    static func matches(stat: ParsedStatLine, line: String) -> Bool {
+    static func matcherMatches(_ matcher: String, line: String) -> Bool {
+        let pattern = #"^\+?"# + NSRegularExpression.escapedPattern(for: matcher)
+            .replacingOccurrences(of: "#", with: #"[+-]?\d+(?:\.\d+)?"#) + "$"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let range = NSRange(line.startIndex..<line.endIndex, in: line)
+        return regex.firstMatch(in: line, range: range) != nil
+    }
+
+    static func matcherMatches(stat: ParsedStatLine, line: String) -> Bool {
         let cleaned = TradeListingParser.plain(line)
-        for matcher in matchers(for: stat) {
-            if matches(matcher: matcher, line: cleaned) { return true }
+        if matcherMatches(stat.matcher, line: cleaned) { return true }
+        for language in ["en", "cmn-Hant"] {
+            guard let data = try? ParserDataStore.shared.languageData(language) else { continue }
+            let records = data.allStats.filter { $0.ref == stat.ref }
+            for record in records {
+                if record.matchers.contains(where: { matcherMatches($0.string, line: cleaned) }) {
+                    return true
+                }
+            }
         }
         return false
     }
@@ -37,48 +65,39 @@ enum ListingMatch {
         let withoutRanges = cleaned.replacingOccurrences(of: #"\([^)]*\)"#, with: "", options: .regularExpression)
         let numbers = numbers(in: withoutRanges)
         guard !numbers.isEmpty else { return nil }
-        let ranged = withoutRanges.range(of: #"\d(?:\.\d+)?\s*(?:to|至|到)\s*[+-]?\d"#, options: .regularExpression) != nil
+        let ranged = withoutRanges.range(of: #"\d(?:\.\d+)?\s*(?:to|至|到|-)\s*[+-]?\d"#, options: .regularExpression) != nil
         if ranged, numbers.count >= 2 {
             return (numbers[0] + numbers[1]) / 2
         }
         return numbers[0]
     }
 
+    static func canonicalValue(in line: String, ref: String) -> Double? {
+        guard let value = comparableValue(in: line) else { return nil }
+        guard let english = try? ParserDataStore.shared.languageData("en"),
+              let record = english.stat(ref: ref) else { return value }
+        let cleaned = TradeListingParser.plain(line)
+        if record.matchers.contains(where: { $0.negate && matcherMatches($0.string, line: cleaned) }) {
+            return -abs(value)
+        }
+        if let localized = try? ParserDataStore.shared.languageData("cmn-Hant") {
+            let localizedRecords = localized.allStats.filter { $0.ref == ref }
+            if localizedRecords.contains(where: { record in
+                record.matchers.contains(where: { $0.negate && matcherMatches($0.string, line: cleaned) })
+            }) {
+                return -abs(value)
+            }
+        }
+        return value
+    }
+
     static func checkedValue(_ stat: ParsedStatLine) -> Double? {
-        guard let roll = stat.roll else { return nil }
-        if roll.value < 0, isReducedForm(stat.matcher) {
-            return abs(roll.value)
-        }
-        return roll.value
+        stat.roll?.value
     }
 
-    private static func matchers(for stat: ParsedStatLine) -> [String] {
-        var result = [stat.matcher]
-        if let data = try? ParserDataStore.shared.languageData("en"),
-           let record = data.stat(ref: stat.ref) {
-            for matcher in record.matchers where !result.contains(matcher.string) {
-                result.append(matcher.string)
-            }
-        }
-        if let data = try? ParserDataStore.shared.languageData("cmn-Hant"),
-           let record = data.stat(ref: stat.ref) {
-            for matcher in record.matchers where !result.contains(matcher.string) {
-                result.append(matcher.string)
-            }
-        }
-        return result
-    }
-
-    private static func matches(matcher: String, line: String) -> Bool {
-        let pattern = NSRegularExpression.escapedPattern(for: matcher)
-            .replacingOccurrences(of: "#", with: #"[+-]?\d+(?:\.\d+)?"#)
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
-        let range = NSRange(line.startIndex..<line.endIndex, in: line)
-        return regex.firstMatch(in: line, range: range) != nil
-    }
-
-    private static func numbers(in text: String) -> [Double] {
-        guard let regex = try? NSRegularExpression(pattern: #"[+-]?\d+(?:\.\d+)?"#) else { return [] }
+    static func numbers(in text: String) -> [Double] {
+        // A hyphen between digits is a range separator, as in 132-168, not a minus sign.
+        guard let regex = try? NSRegularExpression(pattern: #"(?<![\d.])[+-]?\d+(?:\.\d+)?"#) else { return [] }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         return regex.matches(in: text, range: range).compactMap { match in
             guard let swiftRange = Range(match.range, in: text) else { return nil }
@@ -86,7 +105,10 @@ enum ListingMatch {
         }
     }
 
-    private static func isReducedForm(_ matcher: String) -> Bool {
-        matcher.contains("減少") || matcher.localizedCaseInsensitiveContains("reduced")
+    private static func tradeCompatible(stat: ParsedStatLine, mod: TradeListingMod) -> Bool {
+        guard let tradeId = mod.tradeId else { return true }
+        let ids = stat.tradeIds.values.flatMap { $0 }
+        if ids.isEmpty { return true }
+        return ids.contains(tradeId)
     }
 }
