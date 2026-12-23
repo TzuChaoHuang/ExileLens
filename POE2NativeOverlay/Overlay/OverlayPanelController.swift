@@ -84,6 +84,21 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    func showParseResult(_ text: String) {
+        switch ItemParser.parseClipboard(text) {
+        case .success(let item):
+            copyLabel.stringValue = "已解析物品。"
+            copyView.string = item.displayText() + "\n\n" + text
+        case .failure(let error):
+            let message: String
+            switch error {
+            case .message(let detail): message = detail
+            }
+            copyLabel.stringValue = "解析失敗：\(message)"
+            copyView.string = text.isEmpty ? "（剪貼簿沒有物品文字）" : text
+        }
+    }
+
     func showCopyError(_ message: String) {
         copyLabel.stringValue = message
     }

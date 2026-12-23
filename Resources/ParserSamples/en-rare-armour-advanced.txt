@@ -1,0 +1,19 @@
+Item Class: Body Armours
+Rarity: Rare
+Doom Shell
+Adherent's Raiment
+--------
+Quality: +20% (augmented)
+--------
+Energy Shield: 160
+--------
+Requires: Level 65, 100 Int
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Healthy" (Tier: 3) — Life }
++45(40-49) to maximum Life
+{ Suffix Modifier "of the Furnace" (Tier: 4) — Elemental, Fire, Resistance }
++30(26-30)% to Fire Resistance
+{ Prefix Modifier "Shining" (Tier: 2) — Defence, Energy Shield }
++18(15-19)% increased Energy Shield

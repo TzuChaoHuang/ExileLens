@@ -1,0 +1,10 @@
+Item Class: Rings
+Rarity: Magic
+Healthy Gold Ring of the Furnace
+--------
+Item Level: 40
+--------
+{ Prefix Modifier "Healthy" (Tier: 5) — Life }
++20(20-24) to maximum Life
+{ Suffix Modifier "of the Furnace" (Tier: 6) — Elemental, Fire, Resistance }
++12(12-15)% to Fire Resistance

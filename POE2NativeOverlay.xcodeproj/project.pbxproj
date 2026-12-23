@@ -9,12 +9,15 @@
 /* Begin PBXBuildFile section */
 		0F800183C7CA97A267C3FE59 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D14AC43A3911DE9C6B425A /* HotkeyManager.swift */; };
 		18E46E5B30CDAB5E9AD370AC /* HTTPSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84FB3E79020236085E92295E /* HTTPSupport.swift */; };
+		1AB65F3312BFB86389C19CFB /* ParserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 454FF2ED5518D08E7ED5C3C4 /* ParserData.swift */; };
 		1B4A3182F8FA62CD2A0F20E5 /* FrontmostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5796B70E33EC1206F0ACFF69 /* FrontmostApp.swift */; };
 		2E9F64B535B47675C1E9C7E5 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901DDD6DED60BEBC1DAFE9DD /* ClipboardService.swift */; };
 		2F4388FDE66207C20BC1D8C4 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E43C11A6AF74E3301AEFF346 /* main.swift */; };
 		45007D3DB7E40D89D43A61D0 /* TradeRateLimiter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0CA2045E0D2C87C0F342145 /* TradeRateLimiter.swift */; };
 		4B62898CD43002987AF9CAFF /* Phase2Verifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB9E701D261E1E0DC3725F4 /* Phase2Verifier.swift */; };
+		515D2834725A52718C641B4D /* ItemParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9997ECB232342F73D9A4B36E /* ItemParser.swift */; };
 		652B2E6DA9467D1178B6B884 /* OverlayPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1698282C3CEA2B340CEBC6 /* OverlayPanelController.swift */; };
+		6E399E95CB303E0F63130027 /* Phase3Verifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35DDDF08EBEDAF8257262008 /* Phase3Verifier.swift */; };
 		71AB23EF28137B2B93098353 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B9185FC5E70D0DD7CBC269 /* AppDelegate.swift */; };
 		76A3C8EE4275AA4747468084 /* NetworkCheckWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F84F1BD683E215475B4167 /* NetworkCheckWindowController.swift */; };
 		770123283AE35CF9C5C822E1 /* KeystrokeSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9411C1B28D87246A09B8D947 /* KeystrokeSender.swift */; };
@@ -22,6 +25,7 @@
 		7AD4F661FABFD470C32E326B /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C9F2F16E0653B16E2F1CBB8 /* SettingsWindowController.swift */; };
 		8FEAFC2415A8AE78445445D7 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85DB5AC47F458983F2CA098 /* AppSettings.swift */; };
 		91BFBB4938B0F2DA2D47973A /* ItemCopyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B34E6C70526414A12FF8F5BB /* ItemCopyService.swift */; };
+		9A109DA6BCA030C4F52DA992 /* ParserSamples in Resources */ = {isa = PBXBuildFile; fileRef = 35FD16A3367CB574697136E3 /* ParserSamples */; };
 		A2F1CC279BB336517469C922 /* AccessibilityPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = D98B134905F0BC02E9C8DA76 /* AccessibilityPermission.swift */; };
 		B8566BC09BCA75291629EC2D /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 961E4DE21D3A16C48FF3B9E3 /* AppLog.swift */; };
 		B8BE47A8C6C4507D7E3121FC /* BundledDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81DEC37D07B0D9F4B3DE262B /* BundledDataStore.swift */; };
@@ -37,7 +41,10 @@
 /* Begin PBXFileReference section */
 		0C5DAEF62B34DCAD1103370E /* TradeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeSession.swift; sourceTree = "<group>"; };
 		1807673BD5092E3DEF33C0AF /* HotkeyChord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyChord.swift; sourceTree = "<group>"; };
+		35DDDF08EBEDAF8257262008 /* Phase3Verifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase3Verifier.swift; sourceTree = "<group>"; };
+		35FD16A3367CB574697136E3 /* ParserSamples */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ParserSamples; path = Resources/ParserSamples; sourceTree = SOURCE_ROOT; };
 		3C9F2F16E0653B16E2F1CBB8 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		454FF2ED5518D08E7ED5C3C4 /* ParserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParserData.swift; sourceTree = "<group>"; };
 		49F84F1BD683E215475B4167 /* NetworkCheckWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkCheckWindowController.swift; sourceTree = "<group>"; };
 		526DB92E263137C16E5CCA40 /* TradeLoginWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeLoginWindowController.swift; sourceTree = "<group>"; };
 		5796B70E33EC1206F0ACFF69 /* FrontmostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrontmostApp.swift; sourceTree = "<group>"; };
@@ -49,6 +56,7 @@
 		92B9185FC5E70D0DD7CBC269 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		9411C1B28D87246A09B8D947 /* KeystrokeSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeystrokeSender.swift; sourceTree = "<group>"; };
 		961E4DE21D3A16C48FF3B9E3 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		9997ECB232342F73D9A4B36E /* ItemParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemParser.swift; sourceTree = "<group>"; };
 		9C3D1BE5F21C48F05C667DFC /* ScoutClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutClient.swift; sourceTree = "<group>"; };
 		AC8C28C057587B7F6CD0A2B8 /* Trade2Client.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trade2Client.swift; sourceTree = "<group>"; };
 		B34E6C70526414A12FF8F5BB /* ItemCopyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemCopyService.swift; sourceTree = "<group>"; };
@@ -101,6 +109,7 @@
 		4A70CB87984ADB7776BEB781 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				35FD16A3367CB574697136E3 /* ParserSamples */,
 				7457CD9A9BF9987F9532734E /* UpstreamData */,
 			);
 			path = Resources;
@@ -115,11 +124,22 @@
 				7C3A9BD8F480F43A5ED2E6F1 /* Hotkeys */,
 				11977448C83E4109FF9F07D5 /* Network */,
 				CA9090F9BC6387D71B7A2B87 /* Overlay */,
+				683389E5E42BECABA5700EF6 /* Parser */,
 				A4A4D864D519C9DE1DED3C50 /* Platform */,
 				237E323302E31EAC5CAB4C2D /* Settings */,
 				74F43343A221F2E2185255C2 /* Support */,
 			);
 			path = POE2NativeOverlay;
+			sourceTree = "<group>";
+		};
+		683389E5E42BECABA5700EF6 /* Parser */ = {
+			isa = PBXGroup;
+			children = (
+				9997ECB232342F73D9A4B36E /* ItemParser.swift */,
+				454FF2ED5518D08E7ED5C3C4 /* ParserData.swift */,
+				35DDDF08EBEDAF8257262008 /* Phase3Verifier.swift */,
+			);
+			path = Parser;
 			sourceTree = "<group>";
 		};
 		74F43343A221F2E2185255C2 /* Support */ = {
@@ -232,6 +252,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9A109DA6BCA030C4F52DA992 /* ParserSamples in Resources */,
 				F170EA7A58A1C30C8C18888F /* UpstreamData in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -255,10 +276,13 @@
 				BF4C0298514BD90508A3ADF6 /* HotkeyChord.swift in Sources */,
 				0F800183C7CA97A267C3FE59 /* HotkeyManager.swift in Sources */,
 				91BFBB4938B0F2DA2D47973A /* ItemCopyService.swift in Sources */,
+				515D2834725A52718C641B4D /* ItemParser.swift in Sources */,
 				770123283AE35CF9C5C822E1 /* KeystrokeSender.swift in Sources */,
 				76A3C8EE4275AA4747468084 /* NetworkCheckWindowController.swift in Sources */,
 				652B2E6DA9467D1178B6B884 /* OverlayPanelController.swift in Sources */,
+				1AB65F3312BFB86389C19CFB /* ParserData.swift in Sources */,
 				4B62898CD43002987AF9CAFF /* Phase2Verifier.swift in Sources */,
+				6E399E95CB303E0F63130027 /* Phase3Verifier.swift in Sources */,
 				D328DE2761FCADEB67780B11 /* ScoutClient.swift in Sources */,
 				7AD4F661FABFD470C32E326B /* SettingsWindowController.swift in Sources */,
 				E0D9D500D957F70EB603115F /* Trade2Client.swift in Sources */,

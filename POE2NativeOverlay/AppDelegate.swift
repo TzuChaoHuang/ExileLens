@@ -30,6 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        if CommandLine.arguments.contains("--verify-parser") {
+            AppLog.shared.write("phase3 parser verification launch")
+            _ = Phase3Verifier.run()
+            NSApp.terminate(nil)
+            return
+        }
         applySettings()
         registerHotkeys()
         overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
@@ -128,6 +134,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .success(let copy):
                 if self.overlay.isVisible {
                     self.overlay.showCopyResult(copy)
+                    if copy.changed {
+                        self.overlay.showParseResult(copy.text)
+                    }
                 }
                 AppLog.shared.write("copy result changed=\(copy.changed) overlayVisible=\(self.overlay.isVisible)")
             case .failure(let error):
@@ -246,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         menu.addItem(withTitle: "測試複製物品", action: #selector(copyFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: "資料與網路檢查…", action: #selector(openNetworkCheckFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "解析剪貼簿物品", action: #selector(parseClipboardFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: "登入交易市集…", action: #selector(openTradeLoginFromMenu), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: "要求輔助使用權限", action: #selector(requestPermissionFromMenu), keyEquivalent: "")
@@ -288,6 +298,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func openSettingsFromMenu() { openSettings() }
     @objc private func copyFromMenu() { runCopyTest() }
     @objc private func openNetworkCheckFromMenu() { networkCheckWindow.showAndFocus() }
+    @objc private func parseClipboardFromMenu() {
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        overlay.show(reason: "parse-clipboard")
+        registerEscapeHotkeyIfNeeded()
+        overlay.showParseResult(text)
+    }
     @objc private func openTradeLoginFromMenu() { tradeLoginWindow.showAndLoad() }
     @objc private func requestPermissionFromMenu() { requestPermission() }
     @objc private func openAccessibilityFromMenu() { AccessibilityPermission.openSystemSettings() }

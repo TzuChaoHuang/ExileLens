@@ -1,0 +1,16 @@
+Item Class: Body Armours
+Rarity: Rare
+Doom Shell
+Adherent's Raiment
+--------
+Quality: +20%
+--------
+Energy Shield: 160
+--------
+Requires: Level 65, 100 Int
+--------
+Item Level: 80
+--------
++45 to maximum Life
++30% to Fire Resistance
++18% increased Energy Shield

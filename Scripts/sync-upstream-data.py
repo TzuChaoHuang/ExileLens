@@ -82,6 +82,22 @@ fs.writeFileSync(process.argv[2], JSON.stringify(value));
     json.loads(dest.read_text(encoding="utf-8"))
 
 
+def restore_client_string_regexes(source: Path, dest: Path) -> None:
+    """JSON conversion drops RegExp values. Keep the original pattern for the Swift parser."""
+    import re
+
+    text = source.read_text(encoding="utf-8")
+    extracted = {}
+    for match in re.finditer(r"^\s*([A-Z0-9_]+):\s*/(.+)/([a-z]*)\s*,?\s*$", text, re.M):
+        extracted[match.group(1)] = {"$regex": match.group(2), "$flags": match.group(3)}
+    data = json.loads(dest.read_text(encoding="utf-8"))
+    missing = [key for key, value in data.items() if value == {} and key not in extracted]
+    if missing:
+        raise RuntimeError(f"client string regexes missing for {dest}: {missing}")
+    data.update(extracted)
+    dest.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
 def ndjson_lines(path: Path) -> list[tuple[int, dict]]:
     rows = []
     with path.open(encoding="utf-8") as handle:
@@ -164,6 +180,7 @@ def main() -> int:
         for name in EE2_LANG_FILES:
             write_bytes(lang_dir / name, fetch(f"{EE2_RAW}/renderer/public/data/{lang}/{name}"))
         convert_js(lang_dir / "client_strings.js", lang_dir / "client_strings.json")
+        restore_client_string_regexes(lang_dir / "client_strings.js", lang_dir / "client_strings.json")
         (lang_dir / "client_strings.js").unlink()
         json.loads((lang_dir / "app_i18n.json").read_text(encoding="utf-8"))
         lang_stats[lang] = build_indexes(lang_dir)
