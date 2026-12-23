@@ -71,6 +71,8 @@ enum PriceVerifier {
             record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
 
             record("mace-query", true, "filters=\(built.filters.count)")
+            verifyGearQueries(record: record)
+            verifyAutocomplete(record: record)
 
             if let reduced = item.modifiers.flatMap(\.stats).first(where: { $0.ref == "#% increased Attribute Requirements" }) {
                 let text = ItemCheckStyle.statText(reduced)
@@ -193,6 +195,143 @@ enum PriceVerifier {
     { Prefix Modifier "Burning" (Tier: 2) — Damage, Fire, Attack }
     Adds 4 to 8 Fire damage to Attacks
     """
+
+    private static func verifyGearQueries(record: (String, Bool, String) -> Void) {
+        verifyAmulet(record: record)
+        verifyShield(record: record)
+        verifyMappedCategory(sample: "zh-real-rare-shield", category: "Targe", tradeCategory: "armour.targe", record: record)
+        verifyMappedCategory(sample: "zh-real-rare-shield", category: "CrestShield", tradeCategory: "armour.crestshield", record: record)
+        verifyMappedCategory(sample: "zh-real-rare-mace", category: "TrapTool", tradeCategory: "weapon.trap", record: record)
+        verifyClipboardLabels(record: record)
+    }
+
+    private static func verifyAmulet(record: (String, Bool, String) -> Void) {
+        guard let item = parsedSample("zh-real-rare-amulet", label: "amulet", record: record) else { return }
+        record(
+            "amulet-parse",
+            item.category == "Amulet" && item.infoRef == "Gold Amulet" && item.itemLevel == 81,
+            "category=\(item.category ?? "nil") base=\(item.infoRef) ilvl=\(item.itemLevel.map(String.init) ?? "nil")"
+        )
+        let quick = queryObject(item, mode: .quick)
+        let loose = queryObject(item, mode: .loose)
+        let exact = queryObject(item, mode: .exact)
+        record("amulet-quick-omits-base", quick["type"] == nil, "type=\(quick["type"] ?? "nil")")
+        record("amulet-loose-omits-base", loose["type"] == nil, "type=\(loose["type"] ?? "nil")")
+        record("amulet-exact-keeps-base", exact["type"] as? String == "Gold Amulet", "type=\(exact["type"] ?? "nil")")
+        record("amulet-category", categoryOption(quick) == "accessory.amulet", "category=\(categoryOption(quick) ?? "nil")")
+        record("amulet-quick-omits-ilvl", typeFilter(quick, "ilvl") == nil, "ilvl=\(typeFilter(quick, "ilvl") ?? "nil")")
+        record("amulet-exact-keeps-ilvl", typeFilter(exact, "ilvl") != nil, "ilvl=\(typeFilter(exact, "ilvl") ?? "nil")")
+        let enabled = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick).filters.filter(\.enabled)
+        record("amulet-quick-query", true, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
+    }
+
+    private static func verifyShield(record: (String, Bool, String) -> Void) {
+        guard let item = parsedSample("zh-real-rare-shield", label: "shield", record: record) else { return }
+        record(
+            "shield-parse",
+            item.category == "Shield" && item.infoRef == "Tawhoan Tower Shield" && item.armourAR == 1647,
+            "category=\(item.category ?? "nil") base=\(item.infoRef) ar=\(item.armourAR.map(String.init) ?? "nil")"
+        )
+        let facts = ItemClipboardFacts.rows(from: item.rawText)
+        let labels = Set(facts.map(\.label))
+        record("shield-facts-armour", labels.contains("護甲值"), facts.map { "\($0.label)=\($0.value)" }.joined(separator: ","))
+        record("shield-facts-block", labels.contains("格擋機率"), facts.map { "\($0.label)=\($0.value)" }.joined(separator: ","))
+        let quick = queryObject(item, mode: .quick)
+        record("shield-quick-omits-base", quick["type"] == nil, "type=\(quick["type"] ?? "nil")")
+        record("shield-category", categoryOption(quick) == "armour.shield", "category=\(categoryOption(quick) ?? "nil")")
+        record("shield-quality-20-omitted", typeFilter(quick, "quality") == nil, "quality=\(typeFilter(quick, "quality") ?? "nil")")
+    }
+
+    private static func verifyMappedCategory(sample: String, category: String, tradeCategory: String, record: (String, Bool, String) -> Void) {
+        guard var item = parsedSample(sample, label: category, record: record) else { return }
+        item.category = category
+        let quick = queryObject(item, mode: .quick)
+        record("\(category)-omits-base", quick["type"] == nil, "type=\(quick["type"] ?? "nil")")
+        record("\(category)-category", categoryOption(quick) == tradeCategory, "category=\(categoryOption(quick) ?? "nil")")
+    }
+
+    private static func verifyClipboardLabels(record: (String, Bool, String) -> Void) {
+        let english = """
+        Armour: 1647
+        Block chance: 26%
+        Evasion Rating: 12
+        Energy Shield: 20
+        Runic Ward: 8
+        Physical Damage: 10-20
+        Critical Hit Chance: 5%
+        Attacks per Second: 1.20
+        """
+        let labels = Set(ItemClipboardFacts.rows(from: english).map(\.label))
+        let needed = ["Armour", "Block chance", "Evasion Rating", "Energy Shield", "Runic Ward", "Physical Damage", "Critical Hit Chance", "Attacks per Second"]
+        record("english-defence-labels", needed.allSatisfy(labels.contains), labels.sorted().joined(separator: ","))
+        let chinese = """
+        護甲值: 1647
+        格擋機率: 26%
+        閃避值: 12
+        能量護盾: 20
+        保護: 8
+        物理傷害: 10 到 20
+        暴擊率: 5%
+        每秒攻擊次數: 1.20
+        """
+        let zhLabels = Set(ItemClipboardFacts.rows(from: chinese).map(\.label))
+        let zhNeeded = ["護甲值", "格擋機率", "閃避值", "能量護盾", "保護", "物理傷害", "暴擊率", "每秒攻擊次數"]
+        record("chinese-defence-labels", zhNeeded.allSatisfy(zhLabels.contains), zhLabels.sorted().joined(separator: ","))
+    }
+
+    private static func verifyAutocomplete(record: (String, Bool, String) -> Void) {
+        let chinese = ItemNameIndex.shared.suggest("帝金")
+        record("autocomplete-zh", chinese.contains(where: { $0.enName == "Gold Amulet" && $0.zhName == "帝金護身符" }), chinese.map(\.displayTitle).joined(separator: " | "))
+        let english = ItemNameIndex.shared.suggest("Gold Amu")
+        record("autocomplete-en", english.contains(where: { $0.enName == "Gold Amulet" }), english.map(\.enName).joined(separator: " | "))
+        let shield = ItemNameIndex.shared.suggest("塔赫亞塔")
+        record("autocomplete-shield", shield.contains(where: { $0.enName == "Tawhoan Tower Shield" }), shield.map(\.displayTitle).joined(separator: " | "))
+        record("autocomplete-partial-unresolved", ItemNameIndex.shared.resolvedSelection(text: "Gold Amu", selected: nil) == nil, "partial Gold Amu")
+        if let selected = ItemNameIndex.shared.exactMatch("帝金護身符") {
+            let body = ItemSearchQuery.body(selection: selected, filters: ItemSearchFilters())
+            record("search-uses-exact-english", ItemSearchQuery.tradeName(in: body) == "Gold Amulet", ItemSearchQuery.tradeName(in: body) ?? "nil")
+            let query = body["query"] as? [String: Any] ?? [:]
+            record("search-does-not-send-partial", query["type"] as? String != "帝金" && query["type"] as? String != "Gold Amu", "type=\(query["type"] ?? "nil")")
+        } else {
+            record("search-uses-exact-english", false, "exact Gold Amulet missing")
+        }
+    }
+
+    private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {
+        guard let text = Phase3Verifier.loadSample(sample) else {
+            record("\(label)-sample", false, "missing \(sample)")
+            return nil
+        }
+        switch ItemParser.parseClipboard(text) {
+        case .failure(let error):
+            let detail: String
+            switch error {
+            case .message(let message): detail = message
+            }
+            record("\(label)-parse", false, detail)
+            return nil
+        case .success(let item):
+            return item
+        }
+    }
+
+    private static func queryObject(_ item: ParsedItemResult, mode: PriceMatchMode) -> [String: Any] {
+        (TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: mode).body["query"] as? [String: Any]) ?? [:]
+    }
+
+    private static func categoryOption(_ query: [String: Any]) -> String? {
+        (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?["category"].flatMap { ($0 as? [String: Any])?["option"] as? String }
+    }
+
+    private static func typeFilter(_ query: [String: Any], _ key: String) -> String? {
+        guard let value = (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?[key] else { return nil }
+        return String(describing: value)
+    }
+
+    private static func jsonText(_ object: [String: Any]) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
+        return String(data: data, encoding: .utf8) ?? ""
+    }
 
     private static func weightedMinimum(_ body: [String: Any]) -> Int? {
         guard let query = body["query"] as? [String: Any],

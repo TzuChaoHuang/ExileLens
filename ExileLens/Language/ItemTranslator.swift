@@ -183,6 +183,7 @@ enum PropertyIdentity {
         ("armour", ["Armour", "護甲", "護甲值"]),
         ("evasion", ["Evasion Rating", "Evasion", "閃避值", "閃避"]),
         ("energyShield", ["Energy Shield", "能量護盾"]),
+        ("ward", ["Runic Ward", "保護"]),
         ("quality", ["Quality", "品質"]),
         ("itemLevel", ["Item Level", "物品等級"]),
         ("block", ["Chance to Block", "Block chance", "格擋率", "格擋機率"]),

@@ -107,6 +107,7 @@ final class ParserLanguageData {
     let language: String
     let strings: ClientStrings
     let referenceStrings: ClientStrings
+    let items: [ItemRecord]
     private let itemsByName: [String: [ItemRecord]]
     private let itemsByRef: [String: [ItemRecord]]
     private let statsByMatch: [String: StatLookup]
@@ -118,6 +119,7 @@ final class ParserLanguageData {
         self.language = language
         self.strings = strings
         self.referenceStrings = referenceStrings
+        self.items = items
         var byName: [String: [ItemRecord]] = [:]
         var byRef: [String: [ItemRecord]] = [:]
         for item in items {

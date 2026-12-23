@@ -18,6 +18,8 @@ enum Phase3Verifier {
         "zh-real-regal-orb",
         "zh-real-rare-mace",
         "zh-real-rare-ring",
+        "zh-real-rare-amulet",
+        "zh-real-rare-shield",
     ]
 
     static let expectations: [String: [String: String]] = [
@@ -50,6 +52,22 @@ enum Phase3Verifier {
             "rarity": "Rare",
             "category": "Ring",
             "itemClass": "戒指",
+        ],
+        "zh-real-rare-amulet": [
+            "name": "疫源 護心符",
+            "baseType": "帝金護身符",
+            "infoRef": "Gold Amulet",
+            "rarity": "Rare",
+            "category": "Amulet",
+            "itemClass": "項鍊",
+        ],
+        "zh-real-rare-shield": [
+            "name": "心靈 榮耀之紋",
+            "baseType": "塔赫亞塔盾",
+            "infoRef": "Tawhoan Tower Shield",
+            "rarity": "Rare",
+            "category": "Shield",
+            "itemClass": "塔盾",
         ],
     ]
 

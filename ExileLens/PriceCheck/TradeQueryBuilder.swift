@@ -23,6 +23,8 @@ enum TradeQueryBuilder {
         "Helmet": "armour.helmet",
         "Quiver": "armour.quiver",
         "Shield": "armour.shield",
+        "Targe": "armour.targe",
+        "CrestShield": "armour.crestshield",
         "Focus": "armour.focus",
         "Buckler": "armour.buckler",
         "Bow": "weapon.bow",
@@ -43,6 +45,7 @@ enum TradeQueryBuilder {
         "Spear": "weapon.spear",
         "Flail": "weapon.flail",
         "Talisman": "weapon.talisman",
+        "TrapTool": "weapon.trap",
         "Fishing Rod": "weapon.rod",
         "Jewel": "jewel",
         "Flask": "flask",
@@ -142,10 +145,10 @@ enum TradeQueryBuilder {
         if let rarity = tradeRarity(item.rarity) {
             typeFilters["rarity"] = ["option": rarity]
         }
-        if let itemLevel = item.itemLevel {
+        if matchMode == .exact, let itemLevel = item.itemLevel {
             typeFilters["ilvl"] = ["min": itemLevel]
         }
-        if let quality = item.quality, quality > 0 {
+        if let quality = item.quality, quality > 20 {
             typeFilters["quality"] = ["min": quality]
         }
 
@@ -263,7 +266,8 @@ enum TradeQueryBuilder {
                 }
                 let grants = stat.ref.hasPrefix("Grants Skill")
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
-                let enabled = !grants && !rune
+                let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
+                let enabled = !grants && !rune && (matchMode == .exact || highTier)
                 let id = ids.count > 1 ? "count:" + ids.joined(separator: ",") : primary
                 let damageMin: Double?
                 if flatDamage[primary] != nil {

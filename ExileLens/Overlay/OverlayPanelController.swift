@@ -21,6 +21,15 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var mouseInside = false
     private var quickMonitor: Any?
     private var quickGlobalMonitor: Any?
+    private var edgeMonitor: Any?
+    private var resizingEdges: ResizeEdges = []
+    private var resizeStartFrame = NSRect.zero
+    private var resizeStartMouse = NSPoint.zero
+    private var movingWindow = false
+    private var moveStartFrame = NSRect.zero
+    private var moveStartMouse = NSPoint.zero
+    private var searchedOverrides: [String: Bool] = [:]
+    private var searchedMode: PriceMatchMode = .quick
 
     var onOpenSettings: (() -> Void)?
     var onRequestPermission: (() -> Void)?
@@ -40,7 +49,9 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         super.init()
         configurePanel()
         panel.contentView = makeResizeContainer()
-        if let frame = AppSettings.shared.overlayFrame {
+        if var frame = AppSettings.shared.overlayFrame {
+            frame.size.width = max(frame.width, 460)
+            frame.size.height = max(frame.height, 360)
             panel.setFrame(frame, display: false)
         } else {
             panel.center()
@@ -57,6 +68,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         mouseInside = panel.frame.contains(NSEvent.mouseLocation)
         installQuickModeMonitor()
+        installEdgeMonitor()
         AppLog.shared.write("overlay show reason=\(reason) visible=\(panel.isVisible)")
         onShow?()
     }
@@ -64,6 +76,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     func hide(reason: String) {
         persistFrame()
         removeQuickModeMonitor()
+        removeEdgeMonitor()
         panel.orderOut(nil)
         AppLog.shared.write("overlay hide reason=\(reason) visible=\(panel.isVisible)")
     }
@@ -173,7 +186,11 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     func persistFrame() {
-        AppSettings.shared.overlayFrame = panel.frame
+        var stored = panel.frame
+        if comparisonWidened {
+            stored.size.width = collapsedWidth
+        }
+        AppSettings.shared.overlayFrame = stored
         onFrameChanged?(panel.frame)
     }
 
@@ -209,8 +226,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         ])
         let chrome = OverlayResizeView(scrollView: scroll)
         chrome.onResizeEnded = { [weak self] in
-            self?.comparisonWidened = false
-            self?.persistFrame()
+            self?.finishResize()
         }
         return chrome
     }
@@ -230,6 +246,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
         itemView.onResearch = { [weak self] in
             guard let self else { return }
+            if case .loading = self.pricePhase { return }
             if self.fixtureNote != nil {
                 self.resultsStale = false
                 self.refreshPriceView()
@@ -238,7 +255,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             self.startPriceCheck()
         }
         itemView.onMatchMode = { [weak self] mode in
-            guard let self else { return }
+            guard let self, mode != self.matchMode else { return }
             self.matchMode = mode
             self.rebuildDisplayedFilters()
             self.resultsStale = self.pricePhaseHasResult()
@@ -276,13 +293,23 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         pricePhase = .loading(UIStrings.text(.priceLoading))
         refreshPriceView()
         let overrides = filterOverrides
+        let mode = matchMode
+        searchedOverrides = overrides
+        searchedMode = mode
         Task { [weak self] in
             guard let self else { return }
-            let outcome = await self.priceService.check(item: item, overrides: overrides, matchMode: self.matchMode)
+            let outcome = await self.priceService.check(item: item, overrides: overrides, matchMode: mode)
             await MainActor.run {
                 guard generation == self.priceGeneration else { return }
                 self.pricePhase = outcome.0
-                self.priceFilters = outcome.1
+                let edited = self.filterOverrides != self.searchedOverrides || self.matchMode != self.searchedMode
+                if edited {
+                    self.rebuildDisplayedFilters()
+                    self.resultsStale = self.pricePhaseHasResult()
+                } else {
+                    self.priceFilters = outcome.1
+                    self.resultsStale = false
+                }
                 self.rememberHistory(item: item, phase: outcome.0)
                 self.refreshPriceView()
                 AppLog.shared.write("price check finished \(self.priceSummary(outcome.0))")
@@ -360,19 +387,28 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         var frame = panel.frame
         let height = frame.height
         if expanded {
-            if !comparisonWidened, frame.width < 800 {
+            if !comparisonWidened {
                 collapsedWidth = frame.width
+                comparisonWidened = true
             }
             if frame.width < 900 {
                 frame.size.width = 900
-                comparisonWidened = true
             }
+            panel.minSize = NSSize(width: 900, height: 360)
         } else if comparisonWidened {
             frame.size.width = collapsedWidth
             comparisonWidened = false
+            panel.minSize = NSSize(width: 460, height: 360)
         }
         frame.size.height = height
         panel.setFrame(frame, display: true)
+        persistFrame()
+    }
+
+    private func finishResize() {
+        if !comparisonWidened {
+            collapsedWidth = panel.frame.width
+        }
         persistFrame()
     }
 
@@ -385,7 +421,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
-        panel.minSize = NSSize(width: 340, height: 360)
+        panel.minSize = NSSize(width: 460, height: 360)
         panel.maxSize = NSSize(width: 2400, height: 1800)
         panel.isMovableByWindowBackground = true
         panel.isMovable = true
@@ -415,6 +451,132 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             NSEvent.removeMonitor(quickGlobalMonitor)
             self.quickGlobalMonitor = nil
         }
+    }
+
+    private func installEdgeMonitor() {
+        removeEdgeMonitor()
+        edgeMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            self?.handleEdgeResize(event) ?? event
+        }
+    }
+
+    private func removeEdgeMonitor() {
+        if let edgeMonitor {
+            NSEvent.removeMonitor(edgeMonitor)
+            self.edgeMonitor = nil
+        }
+        resizingEdges = []
+        movingWindow = false
+    }
+
+    private func handleEdgeResize(_ event: NSEvent) -> NSEvent? {
+        guard panel.isVisible, !AppSettings.shared.clickThrough else { return event }
+        switch event.type {
+        case .leftMouseDown:
+            guard event.window === panel else { return event }
+            let edges = panelEdges(at: NSEvent.mouseLocation)
+            if !edges.isEmpty {
+                resizingEdges = edges
+                resizeStartFrame = panel.frame
+                resizeStartMouse = NSEvent.mouseLocation
+                panel.isMovableByWindowBackground = false
+                return nil
+            }
+            if interactiveHit(event) {
+                return event
+            }
+            movingWindow = true
+            moveStartFrame = panel.frame
+            moveStartMouse = NSEvent.mouseLocation
+            return nil
+        case .leftMouseDragged:
+            if !resizingEdges.isEmpty {
+                applyEdgeResize()
+                return nil
+            }
+            if movingWindow {
+                applyWindowMove()
+                return nil
+            }
+            return event
+        case .leftMouseUp:
+            if !resizingEdges.isEmpty {
+                applyEdgeResize()
+                resizingEdges = []
+                panel.isMovableByWindowBackground = true
+                finishResize()
+                return nil
+            }
+            if movingWindow {
+                applyWindowMove()
+                movingWindow = false
+                persistFrame()
+                return nil
+            }
+            return event
+        default:
+            return event
+        }
+    }
+
+    private func applyEdgeResize() {
+        let mouse = NSEvent.mouseLocation
+        let dx = mouse.x - resizeStartMouse.x
+        let dy = mouse.y - resizeStartMouse.y
+        var frame = resizeStartFrame
+        let minSize = panel.minSize
+        let maxSize = panel.maxSize
+        if resizingEdges.contains(.right) {
+            frame.size.width = min(maxSize.width, max(minSize.width, resizeStartFrame.width + dx))
+        }
+        if resizingEdges.contains(.left) {
+            let width = min(maxSize.width, max(minSize.width, resizeStartFrame.width - dx))
+            frame.origin.x = resizeStartFrame.maxX - width
+            frame.size.width = width
+        }
+        if resizingEdges.contains(.top) {
+            frame.size.height = min(maxSize.height, max(minSize.height, resizeStartFrame.height + dy))
+        }
+        if resizingEdges.contains(.bottom) {
+            let height = min(maxSize.height, max(minSize.height, resizeStartFrame.height - dy))
+            frame.origin.y = resizeStartFrame.maxY - height
+            frame.size.height = height
+        }
+        panel.setFrame(frame, display: true)
+    }
+
+    private func applyWindowMove() {
+        let mouse = NSEvent.mouseLocation
+        var frame = moveStartFrame
+        frame.origin.x += mouse.x - moveStartMouse.x
+        frame.origin.y += mouse.y - moveStartMouse.y
+        panel.setFrame(frame, display: true)
+    }
+
+    private func interactiveHit(_ event: NSEvent) -> Bool {
+        var view = panel.contentView?.hitTest(event.locationInWindow)
+        while let current = view {
+            if current is NSButton || current is NSScroller || current is NSSlider {
+                return true
+            }
+            if let row = current as? ClickRow, row.onClick != nil {
+                return true
+            }
+            view = current.superview
+        }
+        return false
+    }
+
+    private func panelEdges(at screenPoint: NSPoint) -> ResizeEdges {
+        let frame = panel.frame
+        let margin: CGFloat = 14
+        guard frame.insetBy(dx: -2, dy: -2).contains(screenPoint) else { return [] }
+        var edges: ResizeEdges = []
+        if screenPoint.x <= frame.minX + margin { edges.insert(.left) }
+        if screenPoint.x >= frame.maxX - margin { edges.insert(.right) }
+        if screenPoint.y <= frame.minY + margin { edges.insert(.bottom) }
+        if screenPoint.y >= frame.maxY - margin { edges.insert(.top) }
+        return edges
     }
 
     private func handleQuickModeMouse() {
@@ -447,7 +609,7 @@ private struct ResizeEdges: OptionSet {
 private final class OverlayResizeView: NSView {
     var onResizeEnded: (() -> Void)?
     private let scrollView: NSScrollView
-    private let margin: CGFloat = 8
+    private let margin: CGFloat = 14
     private var activeEdges: ResizeEdges = []
     private var startFrame = NSRect.zero
     private var startMouse = NSPoint.zero
@@ -469,6 +631,10 @@ private final class OverlayResizeView: NSView {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)

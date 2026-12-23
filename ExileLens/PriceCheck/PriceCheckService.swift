@@ -28,6 +28,19 @@ final class PriceCheckService {
         return await search(item: item, overrides: overrides, matchMode: matchMode)
     }
 
+    func search(body: [String: Any]) async -> PriceCheckPhase {
+        do {
+            let league = try await currency.currentLeague()
+            return await listings(league: league, body: body, note: nil)
+        } catch {
+            return .failed(PriceCheckFailure(
+                title: "查價失敗",
+                detail: error.localizedDescription,
+                needsLogin: false
+            ))
+        }
+    }
+
     func search(
         item: ParsedItemResult,
         overrides: [String: Bool],
@@ -37,68 +50,89 @@ final class PriceCheckService {
         do {
             let league = try await currency.currentLeague()
             var built = preview
-            var response: HTTPResponse
             if builtUsesDamage(item: item, overrides: overrides, matchMode: matchMode) {
                 let weighted = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "server", matchMode: matchMode)
                 let weightedResponse = try await trade.search(league: league, query: weighted.body)
                 if weightedResponse.status == 200 {
                     built = weighted
-                    response = weightedResponse
                 } else if isComplexQuery(weightedResponse) || weightedResponse.status == 400 {
-                    response = try await trade.search(league: league, query: built.body)
+                    built = preview
                 } else {
                     built = weighted
-                    response = weightedResponse
+                    let phase = await listings(league: league, response: weightedResponse, note: built.note)
+                    return (phase, built.filters)
                 }
-            } else {
-                response = try await trade.search(league: league, query: built.body)
             }
-            if let failure = failure(from: response) {
-                return (.failed(failure), built.filters)
-            }
-            guard let object = response.json as? [String: Any],
-                  let queryId = object["id"] as? String else {
-                return (.failed(PriceCheckFailure(
-                    title: "交易搜尋沒有結果編號",
-                    detail: "伺服器回應無法用來讀取掛單。",
-                    needsLogin: false
-                )), built.filters)
-            }
-            let total = PriceJSON.int(object["total"]) ?? 0
-            let ids = (object["result"] as? [String]) ?? []
-            if total == 0 || ids.isEmpty {
-                let url = tradeURL(league: league, queryId: queryId)
-                return (.listings(TradePriceResult(
-                    league: league,
-                    queryId: queryId,
-                    total: 0,
-                    listings: [],
-                    suggestion: nil,
-                    note: built.note,
-                    tradeURL: url
-                )), built.filters)
-            }
-            let fetch = try await trade.fetch(ids: Array(ids.prefix(10)), queryId: queryId)
-            if let failure = failure(from: fetch) {
-                return (.failed(failure), built.filters)
-            }
-            let listings = TradeListingParser.parse(fetch.json)
-            let suggestion = suggest(listings)
-            return (.listings(TradePriceResult(
-                league: league,
-                queryId: queryId,
-                total: total,
-                listings: listings,
-                suggestion: suggestion,
-                note: built.note,
-                tradeURL: tradeURL(league: league, queryId: queryId)
-            )), built.filters)
+            let phase = await listings(league: league, body: built.body, note: built.note)
+            return (phase, built.filters)
         } catch {
             return (.failed(PriceCheckFailure(
                 title: "查價失敗",
                 detail: error.localizedDescription,
                 needsLogin: false
             )), preview.filters)
+        }
+    }
+
+    private func listings(league: String, body: [String: Any], note: String?) async -> PriceCheckPhase {
+        do {
+            let response = try await trade.search(league: league, query: body)
+            return await listings(league: league, response: response, note: note)
+        } catch {
+            return .failed(PriceCheckFailure(
+                title: "查價失敗",
+                detail: error.localizedDescription,
+                needsLogin: false
+            ))
+        }
+    }
+
+    private func listings(league: String, response: HTTPResponse, note: String?) async -> PriceCheckPhase {
+        if let failure = failure(from: response) {
+            return .failed(failure)
+        }
+        guard let object = response.json as? [String: Any],
+              let queryId = object["id"] as? String else {
+            return .failed(PriceCheckFailure(
+                title: "交易搜尋沒有結果編號",
+                detail: "伺服器回應無法用來讀取掛單。",
+                needsLogin: false
+            ))
+        }
+        let total = PriceJSON.int(object["total"]) ?? 0
+        let ids = (object["result"] as? [String]) ?? []
+        if total == 0 || ids.isEmpty {
+            return .listings(TradePriceResult(
+                league: league,
+                queryId: queryId,
+                total: 0,
+                listings: [],
+                suggestion: nil,
+                note: note,
+                tradeURL: tradeURL(league: league, queryId: queryId)
+            ))
+        }
+        do {
+            let fetch = try await trade.fetch(ids: Array(ids.prefix(10)), queryId: queryId)
+            if let failure = failure(from: fetch) {
+                return .failed(failure)
+            }
+            let listings = TradeListingParser.parse(fetch.json)
+            return .listings(TradePriceResult(
+                league: league,
+                queryId: queryId,
+                total: total,
+                listings: listings,
+                suggestion: suggest(listings),
+                note: note,
+                tradeURL: tradeURL(league: league, queryId: queryId)
+            ))
+        } catch {
+            return .failed(PriceCheckFailure(
+                title: "查價失敗",
+                detail: error.localizedDescription,
+                needsLogin: false
+            ))
         }
     }
 

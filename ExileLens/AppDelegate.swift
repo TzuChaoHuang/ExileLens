@@ -3,6 +3,7 @@ import Carbon
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let overlay = OverlayPanelController()
+    private let searchWindow = ItemSearchWindowController()
     private let settingsWindow = SettingsWindowController()
     private let networkCheckWindow = NetworkCheckWindowController()
     private let tradeLoginWindow = TradeLoginWindowController()
@@ -45,6 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let preview = previewRequest() {
             applySettings()
+            if case .search(let query) = preview {
+                searchWindow.showPreview(query: query)
+                return
+            }
             overlay.show(reason: "preview")
             switch preview {
             case .empty:
@@ -53,6 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.showParseResult(text)
             case .fixture(let text, let listing):
                 overlay.showFixtureListings(text, select: listing)
+            case .search:
+                break
             }
             return
         }
@@ -286,6 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "顯示覆蓋視窗", action: #selector(showOverlayFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: "隱藏覆蓋視窗", action: #selector(hideOverlayFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: "搜尋物品…", action: #selector(openSearchFromMenu), keyEquivalent: "f")
         let clickItem = NSMenuItem(title: "切換滑鼠穿透", action: #selector(toggleClickThroughFromMenu), keyEquivalent: "")
         menu.addItem(clickItem)
         clickThroughMenuItem = clickItem
@@ -314,6 +322,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(withTitle: "關於 ExileLens", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         appMenu.items.last?.target = self
+        appMenu.addItem(withTitle: "搜尋物品…", action: #selector(openSearchFromMenu), keyEquivalent: "f")
+        appMenu.items.last?.target = self
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "結束 ExileLens", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
@@ -329,6 +339,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func hideOverlayFromMenu() {
         overlay.hide(reason: "menu-hide")
         unregisterEscapeHotkey()
+    }
+
+    @objc private func openSearchFromMenu() {
+        searchWindow.show()
     }
 
     @objc private func toggleClickThroughFromMenu() { toggleClickThrough(reason: "menu") }
@@ -350,12 +364,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case empty
         case sample(String)
         case fixture(String, Int?)
+        case search(String)
     }
 
     private func previewRequest() -> PreviewRequest? {
         let args = CommandLine.arguments
         if args.contains("--preview-empty") {
             return .empty
+        }
+        if let index = args.firstIndex(of: "--preview-search") {
+            let query = args.indices.contains(index + 1) ? args[index + 1] : "帝金"
+            return .search(query)
         }
         if args.contains("--preview-fixture-listings") {
             let text = Phase3Verifier.loadSample("zh-real-rare-mace") ?? ""

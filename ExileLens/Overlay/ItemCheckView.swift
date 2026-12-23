@@ -54,7 +54,7 @@ final class ItemCheckView: NSView {
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
             heightAnchor.constraint(greaterThanOrEqualTo: stack.heightAnchor),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: 340),
+            widthAnchor.constraint(greaterThanOrEqualToConstant: 430),
         ])
         showEmpty()
     }
@@ -199,6 +199,9 @@ final class ItemCheckView: NSView {
         header.addArrangedSubview(NSView())
         if case .item = presentation {
             let search = iconButton("magnifyingglass", label: UIStrings.text(.search), action: #selector(research))
+            if case .loading = pricePhase {
+                search.isEnabled = false
+            }
             if resultsStale {
                 search.contentTintColor = ItemCheckStyle.gold
             }
@@ -669,6 +672,7 @@ final class ItemCheckView: NSView {
 
     @objc private func chooseMatchMode(_ sender: NSButton) {
         guard let raw = sender.identifier?.rawValue, let mode = PriceMatchMode(rawValue: raw) else { return }
+        guard mode != matchMode else { return }
         onMatchMode?(mode)
     }
 
@@ -760,7 +764,7 @@ final class ItemCheckView: NSView {
     }
 }
 
-private final class ClickRow: NSStackView {
+final class ClickRow: NSStackView {
     var onClick: (() -> Void)?
     var selected = false {
         didSet { refreshBackground() }
