@@ -50,6 +50,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 searchWindow.showPreview(query: query)
                 return
             }
+            if case .searchSelected(let name) = preview {
+                searchWindow.showPreviewSelection(name: name)
+                return
+            }
+            if case .searchFilters = preview {
+                searchWindow.showPreviewFilters()
+                return
+            }
             overlay.show(reason: "preview")
             switch preview {
             case .empty:
@@ -58,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.showParseResult(text)
             case .fixture(let text, let listing):
                 overlay.showFixtureListings(text, select: listing)
-            case .search:
+            case .search, .searchSelected, .searchFilters:
                 break
             }
             return
@@ -365,12 +373,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case sample(String)
         case fixture(String, Int?)
         case search(String)
+        case searchSelected(String)
+        case searchFilters
     }
 
     private func previewRequest() -> PreviewRequest? {
         let args = CommandLine.arguments
         if args.contains("--preview-empty") {
             return .empty
+        }
+        if args.contains("--preview-search-filters") {
+            return .searchFilters
+        }
+        if let index = args.firstIndex(of: "--preview-search-selected") {
+            let name = args.indices.contains(index + 1) ? args[index + 1] : "帝金護身符"
+            return .searchSelected(name)
         }
         if let index = args.firstIndex(of: "--preview-search") {
             let query = args.indices.contains(index + 1) ? args[index + 1] : "帝金"

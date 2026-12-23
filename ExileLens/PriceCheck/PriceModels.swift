@@ -64,9 +64,9 @@ enum PriceMatchMode: String, Equatable {
 
     var lowerPercent: Double {
         switch self {
-        case .quick: return 15
+        case .quick: return 10
         case .exact: return 0
-        case .loose: return 10
+        case .loose: return 15
         }
     }
 
@@ -105,6 +105,7 @@ struct TradePriceResult: Equatable {
 
 struct PriceFilterRow: Equatable {
     var id: String
+    var rowId: String
     var title: String
     var searchMin: Double?
     var searchMax: Double?
@@ -112,6 +113,28 @@ struct PriceFilterRow: Equatable {
     var detail: String
     var modifierIndex: Int?
     var statIndex: Int?
+
+    init(
+        id: String,
+        rowId: String? = nil,
+        title: String,
+        searchMin: Double?,
+        searchMax: Double?,
+        enabled: Bool,
+        detail: String,
+        modifierIndex: Int?,
+        statIndex: Int?
+    ) {
+        self.id = id
+        self.rowId = rowId ?? id
+        self.title = title
+        self.searchMin = searchMin
+        self.searchMax = searchMax
+        self.enabled = enabled
+        self.detail = detail
+        self.modifierIndex = modifierIndex
+        self.statIndex = statIndex
+    }
 }
 
 struct PriceHistoryEntry: Codable, Equatable {

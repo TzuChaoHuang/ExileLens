@@ -8,7 +8,7 @@ struct BuiltTradeQuery {
 }
 
 enum TradeQueryBuilder {
-    static let defaultLowerPercent = 15.0
+    static let defaultLowerPercent = 10.0
 
     private static let categoryMap: [String: String] = [
         "Map": "map",
@@ -80,6 +80,10 @@ enum TradeQueryBuilder {
         "explicit.stat_674553446": 1,
     ]
 
+    static func categoryId(for category: String) -> String? {
+        categoryMap[category]
+    }
+
     static func tradeTag(for item: ParsedItemResult) -> String? {
         record(for: item)?.raw["tradeTag"] as? String
     }
@@ -117,11 +121,12 @@ enum TradeQueryBuilder {
         item: ParsedItemResult,
         overrides: [String: Bool],
         weightedMode: String,
-        matchMode: PriceMatchMode = .quick
+        matchMode: PriceMatchMode = .quick,
+        highTierOnly: Bool = false
     ) -> BuiltTradeQuery {
-        var rows = filterRows(for: item, matchMode: matchMode)
+        var rows = filterRows(for: item, matchMode: matchMode, highTierOnly: highTierOnly)
         for index in rows.indices {
-            if let enabled = overrides[rows[index].id] {
+            if let enabled = overrides[rows[index].rowId] {
                 rows[index].enabled = enabled
             }
         }
@@ -145,17 +150,18 @@ enum TradeQueryBuilder {
         if let rarity = tradeRarity(item.rarity) {
             typeFilters["rarity"] = ["option": rarity]
         }
-        if matchMode == .exact, let itemLevel = item.itemLevel {
-            typeFilters["ilvl"] = ["min": itemLevel]
-        }
-        if let quality = item.quality, quality > 20 {
-            typeFilters["quality"] = ["min": quality]
-        }
-
         var equipment: [String: Any] = [:]
-        if let armour = item.armourAR, armour > 0 { equipment["ar"] = ["min": armour] }
-        if let evasion = item.armourEV, evasion > 0 { equipment["ev"] = ["min": evasion] }
-        if let shield = item.armourES, shield > 0 { equipment["es"] = ["min": shield] }
+        for row in rows where row.enabled {
+            if row.id == "type.ilvl", let min = row.searchMin {
+                typeFilters["ilvl"] = ["min": min]
+            }
+            if row.id == "type.quality", let min = row.searchMin {
+                typeFilters["quality"] = ["min": min]
+            }
+            if row.id.hasPrefix("equipment."), let key = row.id.split(separator: ".").last, let min = row.searchMin {
+                equipment[String(key)] = ["min": min]
+            }
+        }
 
         var filters: [String: Any] = [:]
         if !typeFilters.isEmpty { filters["type_filters"] = ["filters": typeFilters] }
@@ -166,12 +172,13 @@ enum TradeQueryBuilder {
         var andFilters: [[String: Any]] = []
         var damageFilters: [[String: Any]] = []
         var damageWeight = 0.0
+        var grouped: [String: PriceFilterRow] = [:]
+        var groupedOrder: [String] = []
         for row in rows where row.enabled {
+            if row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") { continue }
             if flatDamage[row.id] != nil {
-                damageFilters.append(["id": row.id])
-                if let value = row.searchMin, let weight = flatDamage[row.id] {
-                    damageWeight += value * weight
-                }
+                if grouped[row.id] == nil { groupedOrder.append(row.id) }
+                grouped[row.id] = stricter(grouped[row.id], row)
                 continue
             }
             if row.id.hasPrefix("count:") {
@@ -187,7 +194,19 @@ enum TradeQueryBuilder {
                 }
                 continue
             }
-            var filter: [String: Any] = ["id": row.id]
+            if grouped[row.id] == nil { groupedOrder.append(row.id) }
+            grouped[row.id] = stricter(grouped[row.id], row)
+        }
+        for id in groupedOrder {
+            guard let row = grouped[id] else { continue }
+            if flatDamage[id] != nil {
+                damageFilters.append(["id": id])
+                if let value = row.searchMin, let weight = flatDamage[id] {
+                    damageWeight += value * weight
+                }
+                continue
+            }
+            var filter: [String: Any] = ["id": id]
             if let value = boundValue(row) {
                 filter["value"] = value
             }
@@ -235,8 +254,8 @@ enum TradeQueryBuilder {
         )
     }
 
-    static func filterRows(for item: ParsedItemResult, matchMode: PriceMatchMode = .quick) -> [PriceFilterRow] {
-        var rows: [PriceFilterRow] = []
+    static func filterRows(for item: ParsedItemResult, matchMode: PriceMatchMode = .quick, highTierOnly: Bool = false) -> [PriceFilterRow] {
+        var rows: [PriceFilterRow] = conditionRows(for: item, matchMode: matchMode)
         var resistanceTotal = 0.0
         var sawChaos = false
         var resistanceRows: [PriceFilterRow] = []
@@ -254,6 +273,7 @@ enum TradeQueryBuilder {
                     if rule.chaos { sawChaos = true }
                     resistanceRows.append(PriceFilterRow(
                         id: primary,
+                        rowId: "mod.\(modifierIndex).\(statIndex)",
                         title: title,
                         searchMin: bound.min,
                         searchMax: bound.max,
@@ -267,8 +287,18 @@ enum TradeQueryBuilder {
                 let grants = stat.ref.hasPrefix("Grants Skill")
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
                 let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
-                let enabled = !grants && !rune && (matchMode == .exact || highTier)
+                let enabled = !grants && !rune && (!highTierOnly || highTier)
                 let id = ids.count > 1 ? "count:" + ids.joined(separator: ",") : primary
+                let excludedDetail: String
+                if rune {
+                    excludedDetail = "符文預設不搜尋"
+                } else if grants {
+                    excludedDetail = "技能詞綴預設不搜尋"
+                } else if highTierOnly && !highTier {
+                    excludedDetail = "未納入高階預設"
+                } else {
+                    excludedDetail = "搜尋範圍"
+                }
                 let damageMin: Double?
                 if flatDamage[primary] != nil {
                     damageMin = value.map { lowered(abs($0), percent: matchMode.lowerPercent) }
@@ -277,11 +307,12 @@ enum TradeQueryBuilder {
                 }
                 rows.append(PriceFilterRow(
                     id: id,
+                    rowId: "mod.\(modifierIndex).\(statIndex)",
                     title: title,
                     searchMin: damageMin,
                     searchMax: flatDamage[primary] != nil ? nil : bound.max,
                     enabled: enabled,
-                    detail: rune ? "符文預設不搜尋" : (grants ? "技能詞綴預設不搜尋" : "搜尋範圍"),
+                    detail: excludedDetail,
                     modifierIndex: modifierIndex,
                     statIndex: statIndex
                 ))
@@ -292,6 +323,7 @@ enum TradeQueryBuilder {
             let total = resistanceTotal.rounded()
             rows.append(PriceFilterRow(
                 id: "pseudo.pseudo_total_resistance",
+                rowId: "pseudo.pseudo_total_resistance",
                 title: "總抗性 \(PriceFormat.amount(total))%",
                 searchMin: lowered(total, percent: matchMode.lowerPercent),
                 searchMax: nil,
@@ -303,6 +335,7 @@ enum TradeQueryBuilder {
             if sawChaos {
                 rows.append(PriceFilterRow(
                     id: "pseudo.pseudo_total_chaos_resistance",
+                    rowId: "pseudo.pseudo_total_chaos_resistance",
                     title: "混沌抗性需存在",
                     searchMin: nil,
                     searchMax: nil,
@@ -319,6 +352,72 @@ enum TradeQueryBuilder {
 
     static func better(for stat: ParsedStatLine) -> Int {
         (try? ParserDataStore.shared.languageData("en"))?.stat(ref: stat.ref)?.better ?? 1
+    }
+
+    private static func conditionRows(for item: ParsedItemResult, matchMode: PriceMatchMode) -> [PriceFilterRow] {
+        var rows: [PriceFilterRow] = []
+        if let itemLevel = item.itemLevel {
+            rows.append(PriceFilterRow(
+                id: "type.ilvl",
+                rowId: "type.ilvl",
+                title: "物品等級 \(itemLevel)",
+                searchMin: Double(itemLevel),
+                searchMax: nil,
+                enabled: matchMode == .exact,
+                detail: matchMode == .exact ? "完全匹配物品等級" : "估價與寬鬆預設不限制物品等級",
+                modifierIndex: nil,
+                statIndex: nil
+            ))
+        }
+        if let quality = item.quality, quality > 0 {
+            let enabled = matchMode == .exact || quality > 20
+            rows.append(PriceFilterRow(
+                id: "type.quality",
+                rowId: "type.quality",
+                title: "品質 \(quality)%",
+                searchMin: Double(quality),
+                searchMax: nil,
+                enabled: enabled,
+                detail: enabled ? "品質下限" : "品質未達 21%，預設不限制",
+                modifierIndex: nil,
+                statIndex: nil
+            ))
+        }
+        if let armour = item.armourAR, armour > 0 {
+            rows.append(equipmentRow(id: "ar", title: "護甲值 \(armour)", value: armour))
+        }
+        if let evasion = item.armourEV, evasion > 0 {
+            rows.append(equipmentRow(id: "ev", title: "閃避值 \(evasion)", value: evasion))
+        }
+        if let shield = item.armourES, shield > 0 {
+            rows.append(equipmentRow(id: "es", title: "能量護盾 \(shield)", value: shield))
+        }
+        return rows
+    }
+
+    private static func equipmentRow(id: String, title: String, value: Int) -> PriceFilterRow {
+        PriceFilterRow(
+            id: "equipment.\(id)",
+            rowId: "equipment.\(id)",
+            title: title,
+            searchMin: Double(value),
+            searchMax: nil,
+            enabled: true,
+            detail: "裝備數值",
+            modifierIndex: nil,
+            statIndex: nil
+        )
+    }
+
+    private static func stricter(_ current: PriceFilterRow?, _ next: PriceFilterRow) -> PriceFilterRow {
+        guard var current else { return next }
+        if let nextMin = next.searchMin {
+            current.searchMin = max(current.searchMin ?? nextMin, nextMin)
+        }
+        if let nextMax = next.searchMax {
+            current.searchMax = min(current.searchMax ?? nextMax, nextMax)
+        }
+        return current
     }
 
     private static func boundValue(_ row: PriceFilterRow) -> [String: Any]? {

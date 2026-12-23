@@ -17,16 +17,21 @@ struct ItemSuggestion: Equatable {
 
     var usesNameQuery: Bool { namespace == "UNIQUE" }
 
-    var displayTitle: String {
-        zhName == enName ? zhName : "\(zhName)    \(enName)"
+    var displayName: String {
+        switch DisplayLanguage.current {
+        case .zhHant: return zhName
+        case .english: return enName
+        }
     }
+
+    var displayTitle: String { displayName }
 
     var kindTitle: String {
         switch kind {
-        case .unique: return "傳奇"
-        case .gem: return "技能"
-        case .base: return "基底"
-        case .other: return "物品"
+        case .unique: return DisplayLanguage.current == .zhHant ? "傳奇" : "Unique"
+        case .gem: return DisplayLanguage.current == .zhHant ? "技能" : "Gem"
+        case .base: return DisplayLanguage.current == .zhHant ? "基底" : "Base"
+        case .other: return DisplayLanguage.current == .zhHant ? "物品" : "Item"
         }
     }
 }
@@ -37,26 +42,19 @@ final class ItemNameIndex {
     private var loaded = false
     private var suggestions: [ItemSuggestion] = []
 
-    func suggest(_ raw: String, limit: Int = 12) -> [ItemSuggestion] {
+    func suggest(_ raw: String, limit: Int = 20) -> [ItemSuggestion] {
         loadIfNeeded()
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return [] }
-        let folded = query.lowercased()
         var ranked: [(Int, Int, ItemSuggestion)] = []
         for item in suggestions {
-            let zh = item.zhName
-            let en = item.enName.lowercased()
-            let rank: Int
-            if zh == query || en == folded {
-                rank = 0
-            } else if zh.hasPrefix(query) || en.hasPrefix(folded) {
-                rank = 1
-            } else if zh.contains(query) || en.contains(folded) {
-                rank = 2
-            } else {
-                continue
-            }
-            ranked.append((rank, item.enName.count, item))
+            let ranks = [
+                FuzzyMatch.rank(query: query, candidate: item.zhName),
+                FuzzyMatch.rank(query: query, candidate: item.enName),
+                FuzzyMatch.rank(query: query, candidate: TradeCategoryCatalog.label(forItemCategory: item.category)),
+            ].compactMap { $0 }
+            guard let rank = ranks.min() else { continue }
+            ranked.append((rank, item.displayName.count, item))
         }
         ranked.sort { left, right in
             if left.0 != right.0 { return left.0 < right.0 }
@@ -79,21 +77,18 @@ final class ItemNameIndex {
         loadIfNeeded()
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
-        let folded = query.lowercased()
-        let matches = suggestions.filter { $0.zhName == query || $0.enName.lowercased() == folded }
+        let folded = FuzzyMatch.normalize(query)
+        let matches = suggestions.filter {
+            FuzzyMatch.normalize($0.zhName) == folded || FuzzyMatch.normalize($0.enName) == folded
+        }
         let uniqueNames = Set(matches.map { "\($0.namespace)::\($0.enName)" })
         guard uniqueNames.count == 1 else { return nil }
         return matches.first
     }
 
     func resolvedSelection(text: String, selected: ItemSuggestion?) -> ItemSuggestion? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let selected {
-            if trimmed == selected.zhName || trimmed.caseInsensitiveCompare(selected.enName) == .orderedSame || trimmed == selected.displayTitle {
-                return selected
-            }
-        }
-        return exactMatch(trimmed)
+        if let selected { return selected }
+        return exactMatch(text)
     }
 
     private func loadIfNeeded() {

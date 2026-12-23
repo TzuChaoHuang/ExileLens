@@ -223,7 +223,7 @@ enum ItemCompare {
             return ["pseudo.pseudo_total_resistance"]
         }
         if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex }) {
-            return [direct.id]
+            return [direct.rowId]
         }
         return []
     }

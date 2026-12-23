@@ -13,11 +13,13 @@ final class ItemCheckView: NSView {
     private var history: [PriceHistoryEntry] = []
     private var fixtureNote: String?
     private var resultsStale = false
+    private var highTierOnly = false
 
     var onToggleFilters: (([String]) -> Void)?
     var onResearch: (() -> Void)?
     var onToggleQuickMode: (() -> Void)?
     var onMatchMode: ((PriceMatchMode) -> Void)?
+    var onToggleHighTier: (() -> Void)?
     var onOpenTrade: (() -> Void)?
     var onLogin: (() -> Void)?
     var onOpenHistory: ((PriceHistoryEntry) -> Void)?
@@ -112,7 +114,8 @@ final class ItemCheckView: NSView {
         quickMode: Bool,
         matchMode: PriceMatchMode,
         fixtureNote: String? = nil,
-        resultsStale: Bool = false
+        resultsStale: Bool = false,
+        highTierOnly: Bool = false
     ) {
         pricePhase = phase
         self.filters = filters
@@ -120,6 +123,7 @@ final class ItemCheckView: NSView {
         self.matchMode = matchMode
         self.fixtureNote = fixtureNote
         self.resultsStale = resultsStale
+        self.highTierOnly = highTierOnly
         if case .listings(let result) = phase, let selectedListing, !result.listings.indices.contains(selectedListing) {
             self.selectedListing = nil
         }
@@ -130,6 +134,8 @@ final class ItemCheckView: NSView {
         selectedListing = index
         render()
     }
+
+    var hasSelectedListing: Bool { selectedListingValue() != nil }
 
     private func render() {
         switch presentation {
@@ -198,14 +204,6 @@ final class ItemCheckView: NSView {
         header.addArrangedSubview(title)
         header.addArrangedSubview(NSView())
         if case .item = presentation {
-            let search = iconButton("magnifyingglass", label: UIStrings.text(.search), action: #selector(research))
-            if case .loading = pricePhase {
-                search.isEnabled = false
-            }
-            if resultsStale {
-                search.contentTintColor = ItemCheckStyle.gold
-            }
-            header.addArrangedSubview(search)
             if case .failed(let failure) = pricePhase, failure.needsLogin {
                 header.addArrangedSubview(iconButton("person.crop.circle", label: UIStrings.text(.login), action: #selector(loginTrade)))
             }
@@ -285,6 +283,9 @@ final class ItemCheckView: NSView {
             }
             if let quality = item.quality { addFact(UIStrings.text(.quality), "\(quality)%", to: content) }
             if let stackSize = item.stackSize { addFact(UIStrings.text(.stack), "\(stackSize.value) / \(stackSize.max)", to: content) }
+            for row in filters where row.modifierIndex == nil && (row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") || row.id.hasPrefix("pseudo.")) {
+                addFull(conditionRow(row), to: content)
+            }
 
             if item.modifiers.isEmpty {
                 addFull(ItemCheckStyle.label(UIStrings.text(.noModifiers), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted), to: content)
@@ -422,6 +423,7 @@ final class ItemCheckView: NSView {
             views.append(ItemCheckStyle.label(UIStrings.text(.priceIdle), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
         case .loading(let message):
             views.append(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.goldSoft, wrap: true))
+            views.append(matchModeRow())
         case .failed(let failure):
             if resultsStale {
                 views.append(ItemCheckStyle.label(UIStrings.text(.staleResult), font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
@@ -456,6 +458,7 @@ final class ItemCheckView: NSView {
             if let note = quote.note {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             }
+            views.append(matchModeRow())
         case .listings(let result):
             views.append(matchModeRow())
             if resultsStale {
@@ -491,6 +494,8 @@ final class ItemCheckView: NSView {
     private func matchModeRow() -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
+        row.alignment = .centerY
+        row.distribution = .fill
         row.spacing = 6
         for mode in [PriceMatchMode.quick, .exact, .loose] {
             let button = NSButton(title: mode.title, target: self, action: #selector(chooseMatchMode(_:)))
@@ -501,6 +506,39 @@ final class ItemCheckView: NSView {
             button.setAccessibilityLabel(mode.tooltip)
             button.identifier = NSUserInterfaceItemIdentifier(mode.rawValue)
             row.addArrangedSubview(button)
+        }
+        let highTier = NSButton(title: "高階", target: self, action: #selector(toggleHighTier))
+        highTier.isBordered = false
+        highTier.font = .systemFont(ofSize: 11, weight: highTierOnly ? .semibold : .regular)
+        highTier.contentTintColor = highTierOnly ? ItemCheckStyle.gold : ItemCheckStyle.muted
+        highTier.toolTip = "只搜尋階層 1 至 2 的詞綴"
+        highTier.setAccessibilityLabel("只搜尋階層 1 至 2 的詞綴")
+        row.addArrangedSubview(highTier)
+        row.addArrangedSubview(NSView())
+        let search = iconButton("magnifyingglass", label: UIStrings.text(.search), action: #selector(research))
+        if case .loading = pricePhase {
+            search.isEnabled = false
+        }
+        if resultsStale {
+            search.contentTintColor = ItemCheckStyle.gold
+        }
+        row.addArrangedSubview(search)
+        return row
+    }
+
+    private func conditionRow(_ filter: PriceFilterRow) -> NSView {
+        let text = ItemCheckStyle.label(filter.title, font: .systemFont(ofSize: 12), color: filter.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        let bound = ItemCheckStyle.label(boundText(filter), font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: filter.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        bound.alignment = .right
+        let row = ClickRow(views: [text, NSView(), bound])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.enabledLook = filter.enabled
+        row.toolTip = filter.enabled ? UIStrings.text(.disableFilter) : UIStrings.text(.enableFilter)
+        row.setAccessibilityLabel(filter.title)
+        row.onClick = { [weak self] in
+            self?.onToggleFilters?([filter.rowId])
         }
         return row
     }
@@ -611,7 +649,7 @@ final class ItemCheckView: NSView {
             return ["pseudo.pseudo_total_resistance"]
         }
         if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex }) {
-            return [direct.id]
+            return [direct.rowId]
         }
         return []
     }
@@ -665,6 +703,7 @@ final class ItemCheckView: NSView {
     }
 
     @objc private func research() { onResearch?() }
+    @objc private func toggleHighTier() { onToggleHighTier?() }
     @objc private func toggleQuick() { onToggleQuickMode?() }
     @objc private func openTrade() { onOpenTrade?() }
     @objc private func loginTrade() { onLogin?() }

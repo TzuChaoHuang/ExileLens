@@ -71,6 +71,11 @@ enum PriceVerifier {
             record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
 
             record("mace-query", true, "filters=\(built.filters.count)")
+            let t3 = built.filters.filter { $0.title.contains("附加") && $0.modifierIndex != nil }
+            record("mace-t3-enabled", !t3.isEmpty && t3.allSatisfy(\.enabled), t3.map { "\($0.title)=\($0.enabled)" }.joined(separator: ","))
+            let highTier = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
+            let highTierT3 = highTier.filters.filter { $0.detail == "未納入高階預設" }
+            record("mace-high-tier-preset", !highTierT3.isEmpty && highTierT3.allSatisfy { !$0.enabled }, highTierT3.map(\.title).joined(separator: ","))
             verifyGearQueries(record: record)
             verifyAutocomplete(record: record)
 
@@ -240,6 +245,25 @@ enum PriceVerifier {
         record("shield-quick-omits-base", quick["type"] == nil, "type=\(quick["type"] ?? "nil")")
         record("shield-category", categoryOption(quick) == "armour.shield", "category=\(categoryOption(quick) ?? "nil")")
         record("shield-quality-20-omitted", typeFilter(quick, "quality") == nil, "quality=\(typeFilter(quick, "quality") ?? "nil")")
+        let exact = queryObject(item, mode: .exact)
+        record("shield-exact-keeps-quality", typeFilter(exact, "quality") != nil, "quality=\(typeFilter(exact, "quality") ?? "nil")")
+        let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
+        let armourRow = built.filters.first(where: { $0.rowId == "equipment.ar" })
+        record("shield-armour-visible", armourRow?.enabled == true && armourRow?.searchMin == 1647, "enabled=\(armourRow?.enabled ?? false) min=\(armourRow?.searchMin.map { String($0) } ?? "nil")")
+        let withoutArmour = TradeQueryBuilder.build(item: item, overrides: ["equipment.ar": false], weightedMode: "client", matchMode: .quick)
+        let armourFilter = (((withoutArmour.body["query"] as? [String: Any])?["filters"] as? [String: Any])?["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any]
+        record("shield-armour-removable", armourFilter?["ar"] == nil, "ar=\(armourFilter?["ar"] ?? "nil")")
+        let stunRows = built.filters.filter { $0.title.contains("暈眩門檻") }
+        let stunIds = Set(stunRows.map(\.rowId))
+        record("shield-stun-row-ids", stunRows.count >= 2 && stunIds.count == stunRows.count, stunRows.map { "\($0.rowId)=\($0.id)" }.joined(separator: ","))
+        if let t3 = stunRows.first(where: { $0.title.contains("201") }), let t2 = stunRows.first(where: { $0.title.contains("85") }) {
+            let toggled = TradeQueryBuilder.build(item: item, overrides: [t3.rowId: false], weightedMode: "client", matchMode: .quick)
+            let t2After = toggled.filters.first(where: { $0.rowId == t2.rowId })
+            let t3After = toggled.filters.first(where: { $0.rowId == t3.rowId })
+            record("shield-stun-toggle-independent", t2After?.enabled == true && t3After?.enabled == false, "t2=\(t2After?.enabled ?? false) t3=\(t3After?.enabled ?? false)")
+        } else {
+            record("shield-stun-toggle-independent", false, "stun rows missing")
+        }
     }
 
     private static func verifyMappedCategory(sample: String, category: String, tradeCategory: String, record: (String, Bool, String) -> Void) {
@@ -287,6 +311,16 @@ enum PriceVerifier {
         let shield = ItemNameIndex.shared.suggest("塔赫亞塔")
         record("autocomplete-shield", shield.contains(where: { $0.enName == "Tawhoan Tower Shield" }), shield.map(\.displayTitle).joined(separator: " | "))
         record("autocomplete-partial-unresolved", ItemNameIndex.shared.resolvedSelection(text: "Gold Amu", selected: nil) == nil, "partial Gold Amu")
+        let short = ItemNameIndex.shared.suggest("項")
+        record("autocomplete-fuzzy-xiang", short.contains(where: { $0.zhName.contains("項鍊") || $0.category == "Amulet" }), short.map(\.displayName).joined(separator: " | "))
+        let variant = ItemNameIndex.shared.suggest("項鏈")
+        record("autocomplete-variant-lian", variant.contains(where: { $0.zhName.contains("項鍊") }), variant.map(\.displayName).joined(separator: " | "))
+        if let gold = ItemNameIndex.shared.exactMatch("帝金護身符") {
+            record("autocomplete-current-language", gold.displayTitle == gold.zhName && !gold.displayTitle.contains(gold.enName), gold.displayTitle)
+            record("autocomplete-locked-selection", ItemNameIndex.shared.resolvedSelection(text: "別的名字", selected: gold)?.enName == "Gold Amulet", "locked")
+        } else {
+            record("autocomplete-current-language", false, "exact Gold Amulet missing")
+        }
         if let selected = ItemNameIndex.shared.exactMatch("帝金護身符") {
             let body = ItemSearchQuery.body(selection: selected, filters: ItemSearchFilters())
             record("search-uses-exact-english", ItemSearchQuery.tradeName(in: body) == "Gold Amulet", ItemSearchQuery.tradeName(in: body) ?? "nil")
@@ -295,6 +329,22 @@ enum PriceVerifier {
         } else {
             record("search-uses-exact-english", false, "exact Gold Amulet missing")
         }
+        record("search-category-list", TradeCategoryCatalog.options.contains(where: { $0.id == "weapon.bow" }) && TradeCategoryCatalog.options.contains(where: { $0.id == "weapon.crossbow" }) && TradeCategoryCatalog.options.count >= 60, "count=\(TradeCategoryCatalog.options.count)")
+        if let life = StatNameIndex.shared.suggest("最大生命").first {
+            var filters = ItemSearchFilters()
+            filters.category = "weapon.onemace"
+            filters.armourMin = 200
+            filters.stats = [ItemSearchStatFilter(tradeId: life.tradeId, title: life.displayText, min: 80, max: nil)]
+            let body = ItemSearchQuery.body(filters: filters)
+            let query = body["query"] as? [String: Any] ?? [:]
+            let category = (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?["category"] as? [String: Any]
+            let armour = (((query["filters"] as? [String: Any])?["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any])?["ar"] as? [String: Any]
+            record("search-stat-and-category", category?["option"] as? String == "weapon.onemace" && ItemSearchQuery.statIds(in: body).contains(life.tradeId) && armour?["min"] as? Int == 200, "stat=\(life.tradeId) category=\(category?["option"] ?? "nil")")
+            record("search-stat-current-language", !life.displayText.contains("maximum Life") || DisplayLanguage.current == .english, life.displayText)
+        } else {
+            record("search-stat-and-category", false, "life stat missing")
+        }
+        record("match-mode-widening", PriceMatchMode.quick.lowerPercent == 10 && PriceMatchMode.loose.lowerPercent == 15 && PriceMatchMode.exact.lowerPercent == 0, "quick=\(PriceMatchMode.quick.lowerPercent) loose=\(PriceMatchMode.loose.lowerPercent)")
     }
 
     private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {

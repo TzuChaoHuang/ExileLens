@@ -7,7 +7,8 @@ final class PriceCheckService {
     func check(
         item: ParsedItemResult,
         overrides: [String: Bool],
-        matchMode: PriceMatchMode
+        matchMode: PriceMatchMode,
+        highTierOnly: Bool = false
     ) async -> (PriceCheckPhase, [PriceFilterRow]) {
         if let tag = TradeQueryBuilder.tradeTag(for: item), tag != "exalted" {
             do {
@@ -25,7 +26,7 @@ final class PriceCheckService {
             )), [])
         }
 
-        return await search(item: item, overrides: overrides, matchMode: matchMode)
+        return await search(item: item, overrides: overrides, matchMode: matchMode, highTierOnly: highTierOnly)
     }
 
     func search(body: [String: Any]) async -> PriceCheckPhase {
@@ -44,17 +45,20 @@ final class PriceCheckService {
     func search(
         item: ParsedItemResult,
         overrides: [String: Bool],
-        matchMode: PriceMatchMode
+        matchMode: PriceMatchMode,
+        highTierOnly: Bool = false
     ) async -> (PriceCheckPhase, [PriceFilterRow]) {
-        let preview = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode)
+        let preview = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode, highTierOnly: highTierOnly)
         do {
             let league = try await currency.currentLeague()
             var built = preview
-            if builtUsesDamage(item: item, overrides: overrides, matchMode: matchMode) {
-                let weighted = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "server", matchMode: matchMode)
+            if builtUsesDamage(item: item, overrides: overrides, matchMode: matchMode, highTierOnly: highTierOnly) {
+                let weighted = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "server", matchMode: matchMode, highTierOnly: highTierOnly)
                 let weightedResponse = try await trade.search(league: league, query: weighted.body)
                 if weightedResponse.status == 200 {
                     built = weighted
+                    let phase = await listings(league: league, response: weightedResponse, note: built.note)
+                    return (phase, built.filters)
                 } else if isComplexQuery(weightedResponse) || weightedResponse.status == 400 {
                     built = preview
                 } else {
@@ -136,8 +140,8 @@ final class PriceCheckService {
         }
     }
 
-    private func builtUsesDamage(item: ParsedItemResult, overrides: [String: Bool], matchMode: PriceMatchMode) -> Bool {
-        TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode).filters.contains { row in
+    private func builtUsesDamage(item: ParsedItemResult, overrides: [String: Bool], matchMode: PriceMatchMode, highTierOnly: Bool) -> Bool {
+        TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode, highTierOnly: highTierOnly).filters.contains { row in
             guard row.enabled else { return false }
             let ids = row.id.hasPrefix("count:") ? row.id.dropFirst(6).split(separator: ",").map(String.init) : [row.id]
             return ids.contains { TradeQueryBuilder.flatDamage[$0] != nil }
