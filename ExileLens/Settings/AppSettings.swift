@@ -23,6 +23,7 @@ final class AppSettings {
         static let clickThroughHotkey = "clickThroughHotkey"
         static let copyShortcut = "gameCopyShortcut"
         static let showOnLaunch = "showOverlayOnLaunch"
+        static let quickPriceCheck = "priceCheckQuickMode"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -125,6 +126,14 @@ final class AppSettings {
         }
     }
 
+    var priceCheckQuickMode: Bool {
+        get { defaults.bool(forKey: Key.quickPriceCheck) }
+        set {
+            defaults.set(newValue, forKey: Key.quickPriceCheck)
+            notify()
+        }
+    }
+
     var showOverlayOnLaunch: Bool {
         get { defaults.object(forKey: Key.showOnLaunch) as? Bool ?? true }
         set {
@@ -144,7 +153,8 @@ final class AppSettings {
             Key.opacity: 0.94,
             Key.clickThrough: false,
             Key.copyShortcut: GameCopyShortcut.controlC.rawValue,
-            Key.showOnLaunch: true
+            Key.showOnLaunch: true,
+            Key.quickPriceCheck: false
         ])
     }
 

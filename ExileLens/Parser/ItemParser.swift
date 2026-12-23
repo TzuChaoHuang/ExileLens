@@ -9,6 +9,12 @@ enum ItemParserError: Error {
     case message(String)
 }
 
+struct ParsedRollPart: Equatable {
+    var value: Double
+    var min: Double?
+    var max: Double?
+}
+
 struct ParsedRoll: Equatable {
     var unscalable: Bool
     var legacy: Bool
@@ -18,6 +24,7 @@ struct ParsedRoll: Equatable {
     var max: Double
     var option: Double?
     var hasRange: Bool
+    var parts: [ParsedRollPart]
 }
 
 struct ParsedStatLine {
@@ -1142,6 +1149,13 @@ private final class ParserSession {
             values = [PlaceholderValue(roll: fixed, rollText: String(fixed), decimal: false, bounds: (fixed, fixed))]
         }
         guard !values.isEmpty else { return nil }
+        let parts = values.map { value in
+            ParsedRollPart(
+                value: value.roll,
+                min: clipboardHadRange ? value.bounds?.min : nil,
+                max: clipboardHadRange ? value.bounds?.max : nil
+            )
+        }
         return ParsedRoll(
             unscalable: unscalable,
             legacy: legacy,
@@ -1150,7 +1164,8 @@ private final class ParserSession {
             min: average(values.map { $0.bounds?.min ?? $0.roll }),
             max: average(values.map { $0.bounds?.max ?? $0.roll }),
             option: found.matcher.value,
-            hasRange: clipboardHadRange
+            hasRange: clipboardHadRange,
+            parts: parts
         )
     }
 

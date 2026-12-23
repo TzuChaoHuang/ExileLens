@@ -2,12 +2,20 @@ import AppKit
 
 final class OverlayPanelController: NSObject, NSWindowDelegate {
     let panel: NSPanel
-
-    private let permissionLabel = NSTextField(wrappingLabelWithString: "")
-    private let statusLabel = NSTextField(wrappingLabelWithString: "階段 1：用快速鍵顯示或隱藏這個覆蓋視窗。Esc 可關閉。")
-    private let settingsLabel = NSTextField(wrappingLabelWithString: "")
-    private let copyLabel = NSTextField(wrappingLabelWithString: "尚未測試複製。")
-    private let copyView = NSTextView()
+    private let itemView = ItemCheckView()
+    private let priceService = PriceCheckService()
+    private var copyHotkeyName = "⌃⌥C"
+    private var toggleHotkeyName = "⌃⌥P"
+    private var clickThroughHotkeyName = "⌃⌥T"
+    private var currentItem: ParsedItemResult?
+    private var currentClipboard = ""
+    private var filterOverrides: [String: Bool] = [:]
+    private var priceFilters: [PriceFilterRow] = []
+    private var pricePhase: PriceCheckPhase = .idle
+    private var priceGeneration = 0
+    private var mouseInside = false
+    private var quickMonitor: Any?
+    private var quickGlobalMonitor: Any?
 
     var onOpenSettings: (() -> Void)?
     var onRequestPermission: (() -> Void)?
@@ -15,35 +23,42 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     var onHide: (() -> Void)?
     var onShow: (() -> Void)?
     var onFrameChanged: ((NSRect) -> Void)?
+    var onLogin: (() -> Void)?
 
     override init() {
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 520),
-            styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
+            contentRect: NSRect(x: 0, y: 0, width: 392, height: 680),
+            styleMask: [.borderless, .resizable, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         super.init()
         configurePanel()
-        panel.contentView = buildContent()
+        panel.contentView = makeScrollContainer()
         if let frame = AppSettings.shared.overlayFrame {
             panel.setFrame(frame, display: false)
         } else {
             panel.center()
         }
         apply(settings: AppSettings.shared)
+        refreshHint()
+        wirePriceActions()
+        itemView.showEmpty()
     }
 
     var isVisible: Bool { panel.isVisible }
 
     func show(reason: String) {
         panel.orderFrontRegardless()
+        mouseInside = panel.frame.contains(NSEvent.mouseLocation)
+        installQuickModeMonitor()
         AppLog.shared.write("overlay show reason=\(reason) visible=\(panel.isVisible)")
         onShow?()
     }
 
     func hide(reason: String) {
         persistFrame()
+        removeQuickModeMonitor()
         panel.orderOut(nil)
         AppLog.shared.write("overlay hide reason=\(reason) visible=\(panel.isVisible)")
     }
@@ -59,50 +74,64 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     func apply(settings: AppSettings) {
         panel.alphaValue = CGFloat(settings.overlayOpacity)
         panel.ignoresMouseEvents = settings.clickThrough
-        settingsLabel.stringValue = "透明度 \(Int(settings.overlayOpacity * 100))%　滑鼠穿透：\(settings.clickThrough ? "開" : "關")　複製鍵：\(settings.gameCopyShortcut.rawValue)"
     }
 
     func updatePermission(trusted: Bool) {
-        if trusted {
-            permissionLabel.stringValue = "輔助使用：已授權"
-            permissionLabel.textColor = .systemGreen
-        } else {
-            permissionLabel.stringValue = "輔助使用：尚未授權。模擬複製需要這項權限。"
-            permissionLabel.textColor = .systemOrange
-        }
+        itemView.updatePermission(trusted: trusted)
     }
 
     func updateHotkeys(toggle: HotkeyChord, copy: HotkeyChord, clickThrough: HotkeyChord) {
-        statusLabel.stringValue = "快速鍵 \(toggle.displayName) 顯示或隱藏。Esc 關閉。\(copy.displayName) 測試複製。\(clickThrough.displayName) 切換滑鼠穿透。這些動作都不會自行打開已隱藏的覆蓋視窗。"
+        toggleHotkeyName = toggle.displayName
+        copyHotkeyName = copy.displayName
+        clickThroughHotkeyName = clickThrough.displayName
+        refreshHint()
     }
 
     func showCopyResult(_ result: ItemCopyResult) {
         if result.changed {
-            copyLabel.stringValue = "複製成功，來自 \(result.target.summary)。剪貼簿已還原。"
-            copyView.string = result.text
-        } else {
-            copyLabel.stringValue = result.notes.isEmpty ? "沒有複製到新內容。剪貼簿已還原。" : result.notes + " 剪貼簿已還原。"
-            copyView.string = result.text.isEmpty ? "（沒有新的物品文字）" : result.text
+            return
         }
+        let message = result.notes.isEmpty ? "沒有複製到新的物品文字。" : result.notes
+        itemView.showStatus(message)
     }
 
     func showParseResult(_ text: String) {
         switch ItemParser.parseClipboard(text) {
         case .success(let item):
-            copyLabel.stringValue = "已解析物品。"
-            copyView.string = item.displayText() + "\n\n" + text
+            currentItem = item
+            currentClipboard = text
+            filterOverrides = [:]
+            priceFilters = []
+            itemView.show(item: item)
+            startPriceCheck()
         case .failure(let error):
+            currentItem = nil
+            priceGeneration += 1
             let message: String
             switch error {
             case .message(let detail): message = detail
             }
-            copyLabel.stringValue = "解析失敗：\(message)"
-            copyView.string = text.isEmpty ? "（剪貼簿沒有物品文字）" : text
+            itemView.showError(message, detail: text.isEmpty ? nil : "剪貼簿沒有可顯示的解析結果。")
         }
     }
 
     func showCopyError(_ message: String) {
-        copyLabel.stringValue = message
+        itemView.showStatus(message)
+    }
+
+    func showEmpty() {
+        currentItem = nil
+        priceGeneration += 1
+        itemView.showEmpty()
+    }
+
+    func priceCheckFinished() -> Bool {
+        switch pricePhase {
+        case .loading, .idle:
+            return currentItem == nil
+        default:
+            return true
+        }
     }
 
     func persistFrame() {
@@ -124,6 +153,110 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         persistFrame()
     }
 
+    private func makeScrollContainer() -> NSView {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.documentView = itemView
+        itemView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            itemView.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            itemView.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+            itemView.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            itemView.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+        ])
+        return scroll
+    }
+
+    private func wirePriceActions() {
+        itemView.onToggleFilter = { [weak self] id in
+            guard let self else { return }
+            let current = self.priceFilters.first(where: { $0.id == id })?.enabled ?? true
+            self.filterOverrides[id] = !current
+            self.startPriceCheck()
+        }
+        itemView.onResearch = { [weak self] in self?.startPriceCheck() }
+        itemView.onToggleQuickMode = { [weak self] in
+            AppSettings.shared.priceCheckQuickMode.toggle()
+            self?.refreshPriceView()
+        }
+        itemView.onOpenTrade = { [weak self] in
+            guard case .listings(let result) = self?.pricePhase, let url = result.tradeURL else { return }
+            NSWorkspace.shared.open(url)
+        }
+        itemView.onLogin = { [weak self] in self?.onLogin?() }
+        itemView.onSelectListing = { [weak self] index in
+            self?.itemView.selectListing(index)
+        }
+        itemView.onOpenHistory = { [weak self] entry in
+            self?.showParseResult(entry.clipboard)
+        }
+    }
+
+    private func startPriceCheck() {
+        guard let item = currentItem else { return }
+        priceGeneration += 1
+        let generation = priceGeneration
+        pricePhase = .loading("正在查價…")
+        refreshPriceView()
+        let overrides = filterOverrides
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome = await self.priceService.check(item: item, overrides: overrides)
+            await MainActor.run {
+                guard generation == self.priceGeneration else { return }
+                self.pricePhase = outcome.0
+                self.priceFilters = outcome.1
+                self.rememberHistory(item: item, phase: outcome.0)
+                self.refreshPriceView()
+                AppLog.shared.write("price check finished \(self.priceSummary(outcome.0))")
+            }
+        }
+    }
+
+    private func rememberHistory(item: ParsedItemResult, phase: PriceCheckPhase) {
+        let summary: String
+        switch phase {
+        case .currency(let quote):
+            summary = "\(PriceFormat.amount(quote.unitExalted)) 崇高石"
+        case .listings(let result):
+            if let suggestion = result.suggestion {
+                summary = "建議 \(PriceFormat.amount(suggestion.amount)) \(PriceFormat.currencyName(suggestion.currency))"
+            } else if result.total == 0 {
+                summary = "沒有掛單"
+            } else {
+                summary = "\(result.total) 筆掛單"
+            }
+        case .failed(let failure):
+            summary = failure.title
+        case .idle, .loading:
+            return
+        }
+        PriceHistoryStore.shared.remember(title: item.name, summary: summary, clipboard: currentClipboard)
+    }
+
+    private func priceSummary(_ phase: PriceCheckPhase) -> String {
+        switch phase {
+        case .currency(let quote):
+            return "currency \(quote.apiId) \(quote.unitExalted) \(quote.source)"
+        case .listings(let result):
+            return "listings total=\(result.total) shown=\(result.listings.count)"
+        case .failed(let failure):
+            return "failed \(failure.title)"
+        case .loading(let message):
+            return message
+        case .idle:
+            return "idle"
+        }
+    }
+
+    private func refreshPriceView() {
+        itemView.showPrice(pricePhase, filters: priceFilters, quickMode: AppSettings.shared.priceCheckQuickMode)
+    }
+
     private func configurePanel() {
         panel.title = "ExileLens"
         panel.isFloatingPanel = true
@@ -133,92 +266,51 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
-        panel.minSize = NSSize(width: 400, height: 420)
+        panel.minSize = NSSize(width: 340, height: 520)
         panel.isMovableByWindowBackground = true
         panel.isMovable = true
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.acceptsMouseMovedEvents = true
     }
 
-    private func buildContent() -> NSView {
-        let root = NSView()
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-
-        let title = NSTextField(labelWithString: "ExileLens")
-        title.font = NSFont.boldSystemFont(ofSize: 16)
-
-        let subtitle = NSTextField(wrappingLabelWithString: "這是系統層骨架：覆蓋視窗、快速鍵、設定保存、輔助使用引導，以及模擬複製與剪貼簿還原。")
-        subtitle.font = NSFont.systemFont(ofSize: 12)
-        subtitle.textColor = .secondaryLabelColor
-
-        permissionLabel.font = NSFont.systemFont(ofSize: 13, weight: .medium)
-        statusLabel.font = NSFont.systemFont(ofSize: 12)
-        settingsLabel.font = NSFont.systemFont(ofSize: 12)
-        settingsLabel.textColor = .secondaryLabelColor
-        copyLabel.font = NSFont.systemFont(ofSize: 12)
-
-        configureTextView(copyView)
-        copyView.string = "（尚未測試複製）"
-        let scroll = NSScrollView()
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        scroll.documentView = copyView
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.heightAnchor.constraint(equalToConstant: 180).isActive = true
-
-        let buttons = NSStackView(views: [
-            makeButton("設定…", action: #selector(openSettings)),
-            makeButton("要求輔助使用權限", action: #selector(requestPermission)),
-            makeButton("測試複製", action: #selector(testCopy))
-        ])
-        buttons.spacing = 8
-
-        let hint = NSTextField(wrappingLabelWithString: "拖曳標題列或空白處可移動視窗。透明度在設定中調整。滑鼠穿透可用快速鍵或選單列切換。")
-        hint.font = NSFont.systemFont(ofSize: 11)
-        hint.textColor = .secondaryLabelColor
-
-        let rows: [NSView] = [title, subtitle, permissionLabel, statusLabel, settingsLabel, buttons, hint, copyLabel, scroll]
-        for view in rows {
-            stack.addArrangedSubview(view)
+    func installQuickModeMonitor() {
+        removeQuickModeMonitor()
+        quickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+            self?.handleQuickModeMouse()
+            return event
         }
-
-        root.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: root.topAnchor),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor)
-        ])
-        for view in rows where !(view is NSStackView) {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28).isActive = true
+        quickGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in
+            self?.handleQuickModeMouse()
         }
-        return root
     }
 
-    private func makeButton(_ title: String, action: Selector) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
-        button.bezelStyle = .rounded
-        return button
+    func removeQuickModeMonitor() {
+        if let quickMonitor {
+            NSEvent.removeMonitor(quickMonitor)
+            self.quickMonitor = nil
+        }
+        if let quickGlobalMonitor {
+            NSEvent.removeMonitor(quickGlobalMonitor)
+            self.quickGlobalMonitor = nil
+        }
     }
 
-    private func configureTextView(_ textView: NSTextView) {
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
-        textView.minSize = NSSize(width: 0, height: 0)
-        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        textView.isVerticallyResizable = true
-        textView.isHorizontallyResizable = false
-        textView.autoresizingMask = [.width]
-        textView.textContainer?.widthTracksTextView = true
-        textView.textContainerInset = NSSize(width: 4, height: 6)
+    private func handleQuickModeMouse() {
+        guard AppSettings.shared.priceCheckQuickMode, panel.isVisible, !AppSettings.shared.clickThrough else { return }
+        let inside = panel.frame.contains(NSEvent.mouseLocation)
+        if inside {
+            mouseInside = true
+            return
+        }
+        guard mouseInside else { return }
+        mouseInside = false
+        hide(reason: "quick-price-check")
+        onHide?()
     }
 
-    @objc private func openSettings() { onOpenSettings?() }
-    @objc private func requestPermission() { onRequestPermission?() }
-    @objc private func testCopy() { onTestCopy?() }
+    private func refreshHint() {
+        itemView.updateHotkeyHint("\(copyHotkeyName) 複製物品。\(toggleHotkeyName) 顯示或隱藏。\(clickThroughHotkeyName) 切換穿透。Esc 關閉。")
+    }
 }

@@ -37,6 +37,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if let preview = previewRequest() {
+            applySettings()
+            overlay.show(reason: "preview")
+            switch preview {
+            case .empty:
+                overlay.showEmpty()
+            case .sample(let text):
+                overlay.showParseResult(text)
+            }
+            return
+        }
         applySettings()
         registerHotkeys()
         overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
@@ -83,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.onTestCopy = { [weak self] in self?.runCopyTest() }
         overlay.onHide = { [weak self] in self?.unregisterEscapeHotkey() }
         overlay.onShow = { [weak self] in self?.applyPendingOverlayUpdate() }
+        overlay.onLogin = { [weak self] in self?.tradeLoginWindow.showAndLoad() }
         networkCheckWindow.onLogin = { [weak self] in self?.tradeLoginWindow.showAndLoad() }
 
         settingsWindow.onHotkeysChanged = { [weak self] in
@@ -340,4 +352,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func requestPermissionFromMenu() { requestPermission() }
     @objc private func openAccessibilityFromMenu() { AccessibilityPermission.openSystemSettings() }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
+
+    private enum PreviewRequest {
+        case empty
+        case sample(String)
+    }
+
+    private func previewRequest() -> PreviewRequest? {
+        let args = CommandLine.arguments
+        if args.contains("--preview-empty") {
+            return .empty
+        }
+        guard let index = args.firstIndex(of: "--preview-sample"), args.indices.contains(index + 1) else {
+            return nil
+        }
+        let name = args[index + 1]
+        guard let text = Phase3Verifier.loadSample(name) else {
+            return .sample("")
+        }
+        return .sample(text)
+    }
 }
