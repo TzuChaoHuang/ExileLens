@@ -17,6 +17,7 @@ struct ParsedRoll: Equatable {
     var min: Double
     var max: Double
     var option: Double?
+    var hasRange: Bool
 }
 
 struct ParsedStatLine {
@@ -41,6 +42,7 @@ struct ParsedItemResult {
     var language: String
     var name: String
     var baseType: String?
+    var itemClass: String?
     var rarity: String?
     var category: String?
     var itemLevel: Int?
@@ -81,6 +83,7 @@ struct ParsedItemResult {
                                 "max": roll.max,
                                 "dp": roll.dp,
                                 "unscalable": roll.unscalable,
+                                "hasRange": roll.hasRange,
                             ]
                         }
                         return statRow
@@ -95,6 +98,7 @@ struct ParsedItemResult {
             "unknownModifiers": unknownModifiers.map { ["text": $0.text, "type": $0.type] },
         ]
         if let baseType { object["baseType"] = baseType }
+        if let itemClass { object["itemClass"] = itemClass }
         if let rarity { object["rarity"] = rarity }
         if let category { object["category"] = category }
         if let itemLevel { object["itemLevel"] = itemLevel }
@@ -121,7 +125,8 @@ struct ParsedItemResult {
             "名稱：\(name)",
             "基底：\(baseType ?? infoName)",
             "英文基底：\(infoRef)",
-            "稀有度：\(rarity ?? category ?? "—")",
+            "種類：\(itemClass ?? "—")",
+            "稀有度：\(rarity ?? "—")",
             "分類：\(category ?? "—")",
         ]
         if let itemLevel { lines.append("物品等級：\(itemLevel)") }
@@ -143,7 +148,11 @@ struct ParsedItemResult {
                 lines.append("  \(title)")
                 for stat in mod.stats {
                     if let roll = stat.roll {
-                        lines.append("    \(stat.ref)  \(format(roll.value))（\(format(roll.min))-\(format(roll.max))）")
+                        if roll.hasRange {
+                            lines.append("    \(stat.ref)  \(format(roll.value))（\(format(roll.min))-\(format(roll.max))）")
+                        } else {
+                            lines.append("    \(stat.ref)  \(format(roll.value))")
+                        }
                     } else {
                         lines.append("    \(stat.ref)")
                     }
@@ -165,6 +174,14 @@ struct ParsedItemResult {
 }
 
 enum ItemParser {
+    static func normalizedClipboard(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{200b}", with: "")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
+    }
+
     static func parseClipboard(_ clipboard: String) -> Result<ParsedItemResult, ItemParserError> {
         do {
             return .success(try ParserSession(clipboard: clipboard).parse())
@@ -189,6 +206,7 @@ private final class ParserSession {
     var sections: [[String]]
     var name = ""
     var baseType: String?
+    var itemClass: String?
     var rarity: String?
     var category: String?
     var itemLevel: Int?
@@ -260,6 +278,7 @@ private final class ParserSession {
             language: language,
             name: name,
             baseType: baseType,
+            itemClass: itemClass,
             rarity: rarity,
             category: category,
             itemLevel: itemLevel,
@@ -292,10 +311,8 @@ private final class ParserSession {
     }
 
     private static func splitSections(_ text: String) -> [[String]] {
-        let cleaned = text.replacingOccurrences(of: "\u{200b}", with: "")
-        var lines = cleaned.split(separator: "\n", omittingEmptySubsequences: false).map {
-            $0.hasSuffix("\r") ? String($0.dropLast()) : String($0)
-        }
+        let cleaned = ItemParser.normalizedClipboard(text)
+        var lines = cleaned.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         if lines.last == "" { lines.removeLast() }
         var sections: [[String]] = [[]]
         for line in lines {
@@ -309,8 +326,8 @@ private final class ParserSession {
     }
 
     private static func detectLanguage(_ text: String) -> String? {
-        let cleaned = text.replacingOccurrences(of: "\u{200b}", with: "")
-        for line in cleaned.split(whereSeparator: \.isNewline).map(String.init) {
+        let cleaned = ItemParser.normalizedClipboard(text)
+        for line in cleaned.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
             if line.hasPrefix("物品種類: ") || line.hasPrefix("稀有度: ") { return "cmn-Hant" }
             if line.hasPrefix("Item Class: ") || line.hasPrefix("Rarity: ") { return "en" }
         }
@@ -331,6 +348,7 @@ private final class ParserSession {
                 throw ItemParserError.message("item.parse_error")
             }
         } else {
+            itemClass = String(lines[0].dropFirst(strings.string("ITEM_CLASS").count))
             lines.removeFirst()
         }
         var rarityText: String?
@@ -346,10 +364,13 @@ private final class ParserSession {
         }
         switch rarityText {
         case strings.string("RARITY_CURRENCY"):
+            rarity = "Currency"
             category = "Currency"
         case strings.string("RARITY_DIVCARD"):
+            rarity = "Divination Card"
             category = "Divination Card"
         case strings.string("RARITY_GEM"):
+            rarity = "Gem"
             category = "Gem"
         case strings.string("RARITY_NORMAL"), strings.string("RARITY_QUEST"):
             rarity = "Normal"
@@ -748,8 +769,8 @@ private final class ParserSession {
                 if !modifier.stats.isEmpty {
                     found = true
                     pending.append(modifier)
-                    pendingUnknown.append(contentsOf: newUnknown.map { ($0.text, $0.type) })
                 }
+                pendingUnknown.append(contentsOf: newUnknown.map { ($0.text, $0.type) })
             }
         }
         guard found else { return .skipped }
@@ -1116,6 +1137,7 @@ private final class ParserSession {
             }
             values[index].bounds = bounds
         }
+        let clipboardHadRange = values.contains { $0.bounds != nil }
         if values.isEmpty, let fixed = found.matcher.value {
             values = [PlaceholderValue(roll: fixed, rollText: String(fixed), decimal: false, bounds: (fixed, fixed))]
         }
@@ -1127,7 +1149,8 @@ private final class ParserSession {
             value: average(values.map(\.roll)),
             min: average(values.map { $0.bounds?.min ?? $0.roll }),
             max: average(values.map { $0.bounds?.max ?? $0.roll }),
-            option: found.matcher.value
+            option: found.matcher.value,
+            hasRange: clipboardHadRange
         )
     }
 

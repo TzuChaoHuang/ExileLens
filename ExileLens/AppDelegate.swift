@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissionTimer: Timer?
     private var escapeMonitor: Any?
     private var registeredBindings: [HotkeyAction: HotkeyChord] = [:]
+    private var pendingOverlayUpdate: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = buildMainMenu()
@@ -81,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.onRequestPermission = { [weak self] in self?.requestPermission() }
         overlay.onTestCopy = { [weak self] in self?.runCopyTest() }
         overlay.onHide = { [weak self] in self?.unregisterEscapeHotkey() }
+        overlay.onShow = { [weak self] in self?.applyPendingOverlayUpdate() }
         networkCheckWindow.onLogin = { [weak self] in self?.tradeLoginWindow.showAndLoad() }
 
         settingsWindow.onHotkeysChanged = { [weak self] in
@@ -127,25 +129,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runCopyTest() {
-        overlay.showCopyError("正在模擬 \(AppSettings.shared.gameCopyShortcut.rawValue)…")
+        // Copy must not reopen a hidden overlay, and must not leave the hidden
+        // panel showing the previous result or the in-progress copy message.
+        if overlay.isVisible {
+            overlay.showCopyError("正在模擬 \(AppSettings.shared.gameCopyShortcut.rawValue)…")
+        }
         copyService.copyItem(using: AppSettings.shared.gameCopyShortcut) { [weak self] result in
             guard let self else { return }
             switch result {
             case .success(let copy):
-                if self.overlay.isVisible {
-                    self.overlay.showCopyResult(copy)
-                    if copy.changed {
-                        self.overlay.showParseResult(copy.text)
-                    }
-                }
+                self.presentCopyResult(copy)
                 AppLog.shared.write("copy result changed=\(copy.changed) overlayVisible=\(self.overlay.isVisible)")
             case .failure(let error):
-                if self.overlay.isVisible {
-                    self.overlay.showCopyError(error.localizedDescription)
-                }
+                self.presentCopyError(error.localizedDescription)
                 AppLog.shared.write("copy error \(error.localizedDescription) overlayVisible=\(self.overlay.isVisible)")
             }
         }
+    }
+
+    private func presentCopyResult(_ copy: ItemCopyResult) {
+        let update = { [weak self] in
+            guard let self else { return }
+            self.overlay.showCopyResult(copy)
+            if copy.changed {
+                self.overlay.showParseResult(copy.text)
+            }
+        }
+        if overlay.isVisible {
+            pendingOverlayUpdate = nil
+            update()
+        } else {
+            pendingOverlayUpdate = update
+        }
+    }
+
+    private func presentCopyError(_ message: String) {
+        if overlay.isVisible {
+            pendingOverlayUpdate = nil
+            overlay.showCopyError(message)
+        } else {
+            pendingOverlayUpdate = { [weak self] in
+                self?.overlay.showCopyError(message)
+            }
+        }
+    }
+
+    private func applyPendingOverlayUpdate() {
+        guard let update = pendingOverlayUpdate else { return }
+        pendingOverlayUpdate = nil
+        update()
     }
 
     private func applySettings() {

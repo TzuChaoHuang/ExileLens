@@ -250,8 +250,9 @@ final class ParserDataStore {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
             throw ParserDataError.missing(relativePath)
         }
+        let normalized = ItemParser.normalizedClipboard(text)
         var rows: [[String: Any]] = []
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+        for line in normalized.split(separator: "\n", omittingEmptySubsequences: true) {
             guard let data = line.data(using: .utf8),
                   let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw ParserDataError.missing(relativePath)

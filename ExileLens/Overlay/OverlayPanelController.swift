@@ -13,6 +13,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     var onRequestPermission: (() -> Void)?
     var onTestCopy: (() -> Void)?
     var onHide: (() -> Void)?
+    var onShow: (() -> Void)?
     var onFrameChanged: ((NSRect) -> Void)?
 
     override init() {
@@ -38,6 +39,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     func show(reason: String) {
         panel.orderFrontRegardless()
         AppLog.shared.write("overlay show reason=\(reason) visible=\(panel.isVisible)")
+        onShow?()
     }
 
     func hide(reason: String) {

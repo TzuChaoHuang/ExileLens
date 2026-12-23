@@ -26,7 +26,7 @@ xattr -dr com.apple.quarantine /path/to/ExileLens.app
 open /path/to/ExileLens.app
 ```
 
-版本應為 `0.4.0`。
+版本應為 `0.4.1`。
 
 ---
 
