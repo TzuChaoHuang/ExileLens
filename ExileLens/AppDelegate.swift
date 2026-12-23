@@ -128,8 +128,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 unregisterEscapeHotkey()
             }
         case .copyItem:
-            // Copy must not reopen a hidden overlay. Phase 0 did that, which
-            // made the panel come back after Ctrl+Opt+P.
             AppLog.shared.write("hotkey copy overlayVisible=\(overlay.isVisible)")
             runCopyTest()
         case .hideOverlay:
@@ -149,11 +147,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runCopyTest() {
-        // Copy must not reopen a hidden overlay, and must not leave the hidden
-        // panel showing the previous result or the in-progress copy message.
-        if overlay.isVisible {
-            overlay.showCopyError("正在模擬 \(AppSettings.shared.gameCopyShortcut.rawValue)…")
+        pendingOverlayUpdate = nil
+        if !overlay.isVisible {
+            overlay.show(reason: "copy")
+            registerEscapeHotkeyIfNeeded()
         }
+        overlay.showCopyError("正在模擬 \(AppSettings.shared.gameCopyShortcut.rawValue)…")
         copyService.copyItem(using: AppSettings.shared.gameCopyShortcut) { [weak self] result in
             guard let self else { return }
             switch result {
@@ -168,30 +167,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func presentCopyResult(_ copy: ItemCopyResult) {
-        let update = { [weak self] in
-            guard let self else { return }
-            self.overlay.showCopyResult(copy)
-            if copy.changed {
-                self.overlay.showParseResult(copy.text)
-            }
-        }
-        if overlay.isVisible {
-            pendingOverlayUpdate = nil
-            update()
-        } else {
-            pendingOverlayUpdate = update
+        pendingOverlayUpdate = nil
+        overlay.showCopyResult(copy)
+        if copy.changed {
+            overlay.showParseResult(copy.text)
         }
     }
 
     private func presentCopyError(_ message: String) {
-        if overlay.isVisible {
-            pendingOverlayUpdate = nil
-            overlay.showCopyError(message)
-        } else {
-            pendingOverlayUpdate = { [weak self] in
-                self?.overlay.showCopyError(message)
-            }
-        }
+        pendingOverlayUpdate = nil
+        overlay.showCopyError(message)
     }
 
     private func applyPendingOverlayUpdate() {

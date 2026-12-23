@@ -12,6 +12,7 @@ final class ItemCheckView: NSView {
     private var selectedListing: Int?
     private var history: [PriceHistoryEntry] = []
     private var fixtureNote: String?
+    private var resultsStale = false
 
     var onToggleFilters: (([String]) -> Void)?
     var onResearch: (() -> Void)?
@@ -41,15 +42,18 @@ final class ItemCheckView: NSView {
 
         stack.orientation = .vertical
         stack.alignment = .leading
+        stack.distribution = .gravityAreas
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 12, right: 14)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        stack.setHuggingPriority(.required, for: .vertical)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            heightAnchor.constraint(greaterThanOrEqualTo: stack.heightAnchor),
             widthAnchor.constraint(greaterThanOrEqualToConstant: 340),
         ])
         showEmpty()
@@ -98,6 +102,7 @@ final class ItemCheckView: NSView {
         filters = []
         selectedListing = nil
         fixtureNote = nil
+        resultsStale = false
         render()
     }
 
@@ -106,13 +111,15 @@ final class ItemCheckView: NSView {
         filters: [PriceFilterRow],
         quickMode: Bool,
         matchMode: PriceMatchMode,
-        fixtureNote: String? = nil
+        fixtureNote: String? = nil,
+        resultsStale: Bool = false
     ) {
         pricePhase = phase
         self.filters = filters
         self.quickMode = quickMode
         self.matchMode = matchMode
         self.fixtureNote = fixtureNote
+        self.resultsStale = resultsStale
         if case .listings(let result) = phase, let selectedListing, !result.listings.indices.contains(selectedListing) {
             self.selectedListing = nil
         }
@@ -162,7 +169,7 @@ final class ItemCheckView: NSView {
                 let left = itemCard(item, listing: selectedListingValue())
                 columns.addArrangedSubview(left)
                 left.translatesAutoresizingMaskIntoConstraints = false
-                left.widthAnchor.constraint(equalToConstant: selectedListingValue() == nil ? 430 : 860).isActive = true
+                left.widthAnchor.constraint(greaterThanOrEqualToConstant: selectedListingValue() == nil ? 430 : 860).isActive = true
                 stack.addArrangedSubview(columns)
                 pinWidth(columns)
             }
@@ -191,7 +198,11 @@ final class ItemCheckView: NSView {
         header.addArrangedSubview(title)
         header.addArrangedSubview(NSView())
         if case .item = presentation {
-            header.addArrangedSubview(iconButton("arrow.clockwise", label: UIStrings.text(.refresh), action: #selector(research)))
+            let search = iconButton("magnifyingglass", label: UIStrings.text(.search), action: #selector(research))
+            if resultsStale {
+                search.contentTintColor = ItemCheckStyle.gold
+            }
+            header.addArrangedSubview(search)
             if case .failed(let failure) = pricePhase, failure.needsLogin {
                 header.addArrangedSubview(iconButton("person.crop.circle", label: UIStrings.text(.login), action: #selector(loginTrade)))
             }
@@ -409,6 +420,9 @@ final class ItemCheckView: NSView {
         case .loading(let message):
             views.append(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.goldSoft, wrap: true))
         case .failed(let failure):
+            if resultsStale {
+                views.append(ItemCheckStyle.label(UIStrings.text(.staleResult), font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
+            }
             views.append(ItemCheckStyle.label(failure.title, font: .systemFont(ofSize: 13, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
             views.append(ItemCheckStyle.label(failure.detail, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
             views.append(matchModeRow())
@@ -441,6 +455,9 @@ final class ItemCheckView: NSView {
             }
         case .listings(let result):
             views.append(matchModeRow())
+            if resultsStale {
+                views.append(ItemCheckStyle.label(UIStrings.text(.staleResult), font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
+            }
             if let suggestion = result.suggestion {
                 views.append(ItemCheckStyle.label(
                     "\(PriceFormat.amount(suggestion.amount)) \(PriceFormat.currencyName(suggestion.currency))",

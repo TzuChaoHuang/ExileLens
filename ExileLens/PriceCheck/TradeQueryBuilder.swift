@@ -85,6 +85,19 @@ enum TradeQueryBuilder {
         record(for: item)?.refName ?? item.infoRef
     }
 
+    static func pinsBaseType(item: ParsedItemResult, matchMode: PriceMatchMode, filters: [PriceFilterRow]? = nil) -> Bool {
+        if matchMode == .exact { return true }
+        if item.rarity != "Rare" { return true }
+        if item.isUnidentified { return true }
+        if item.category == "Tablet" || item.category == "Waystone" || item.category == "Map" { return true }
+        guard let category = item.category, categoryMap[category] != nil else { return true }
+        let rows = filters ?? filterRows(for: item, matchMode: matchMode)
+        let searchable = rows.contains { row in
+            row.modifierIndex != nil || row.id.hasPrefix("pseudo.") || row.id.hasPrefix("count:")
+        }
+        return !searchable
+    }
+
     static func englishBase(for item: ParsedItemResult) -> String? {
         if item.infoNamespace == "UNIQUE" {
             if let base = item.baseType,
@@ -116,7 +129,8 @@ enum TradeQueryBuilder {
         if item.rarity == "Unique" {
             query["name"] = englishName(for: item)
         }
-        if let base = englishBase(for: item), !base.isEmpty {
+        if pinsBaseType(item: item, matchMode: matchMode, filters: rows),
+           let base = englishBase(for: item), !base.isEmpty {
             query["type"] = base
         }
 

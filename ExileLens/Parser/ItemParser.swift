@@ -66,6 +66,7 @@ struct ParsedItemResult {
     var modifiers: [ParsedModifierLine]
     var unknownModifiers: [(text: String, type: String)]
     var rawText: String
+    var isUnidentified: Bool = false
 
     func summary() -> [String: Any] {
         var object: [String: Any] = [
@@ -301,7 +302,8 @@ private final class ParserSession {
             infoNamespace: info.namespace,
             modifiers: modifiers,
             unknownModifiers: unknownModifiers,
-            rawText: rawText
+            rawText: rawText,
+            isUnidentified: isUnidentified
         )
     }
 

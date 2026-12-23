@@ -16,6 +16,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var matchMode: PriceMatchMode = .quick
     private var fixtureNote: String?
     private var collapsedWidth: CGFloat = 440
+    private var resultsStale = false
+    private var comparisonWidened = false
     private var mouseInside = false
     private var quickMonitor: Any?
     private var quickGlobalMonitor: Any?
@@ -37,7 +39,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         )
         super.init()
         configurePanel()
-        panel.contentView = makeScrollContainer()
+        panel.contentView = makeResizeContainer()
         if let frame = AppSettings.shared.overlayFrame {
             panel.setFrame(frame, display: false)
         } else {
@@ -106,6 +108,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             filterOverrides = [:]
             priceFilters = []
             fixtureNote = nil
+            resultsStale = false
             itemView.show(item: item)
             startPriceCheck()
         case .failure(let error):
@@ -127,6 +130,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         currentItem = nil
         priceGeneration += 1
         fixtureNote = nil
+        resultsStale = false
         itemView.showEmpty()
         resizePanel(expanded: false)
     }
@@ -142,12 +146,9 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             let filters = TradeQueryBuilder.filterRows(for: item, matchMode: matchMode)
             priceFilters = filters
             pricePhase = .listings(PriceFixture.maceListings())
+            resultsStale = false
             itemView.show(item: item)
             refreshPriceView()
-            var frame = panel.frame
-            frame.size.height = max(frame.height, 860)
-            frame.size.width = max(frame.width, 470)
-            panel.setFrame(frame, display: true)
             if let index {
                 itemView.selectListing(index)
                 resizePanel(expanded: true)
@@ -190,7 +191,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         persistFrame()
     }
 
-    private func makeScrollContainer() -> NSView {
+    private func makeResizeContainer() -> NSView {
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
@@ -204,8 +205,14 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             itemView.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
             itemView.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
             itemView.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            itemView.heightAnchor.constraint(greaterThanOrEqualTo: scroll.contentView.heightAnchor),
         ])
-        return scroll
+        let chrome = OverlayResizeView(scrollView: scroll)
+        chrome.onResizeEnded = { [weak self] in
+            self?.comparisonWidened = false
+            self?.persistFrame()
+        }
+        return chrome
     }
 
     private func wirePriceActions() {
@@ -217,26 +224,25 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             for id in ids {
                 self.filterOverrides[id] = !turningOff
             }
-            if self.fixtureNote != nil, let item = self.currentItem {
-                self.priceFilters = TradeQueryBuilder.build(item: item, overrides: self.filterOverrides, weightedMode: "client", matchMode: self.matchMode).filters
+            self.rebuildDisplayedFilters()
+            self.resultsStale = self.pricePhaseHasResult()
+            self.refreshPriceView()
+        }
+        itemView.onResearch = { [weak self] in
+            guard let self else { return }
+            if self.fixtureNote != nil {
+                self.resultsStale = false
                 self.refreshPriceView()
                 return
             }
-            self.startPriceCheck()
-        }
-        itemView.onResearch = { [weak self] in
-            guard let self, self.fixtureNote == nil else { return }
             self.startPriceCheck()
         }
         itemView.onMatchMode = { [weak self] mode in
             guard let self else { return }
             self.matchMode = mode
-            if self.fixtureNote != nil, let item = self.currentItem {
-                self.priceFilters = TradeQueryBuilder.build(item: item, overrides: self.filterOverrides, weightedMode: "client", matchMode: mode).filters
-                self.refreshPriceView()
-                return
-            }
-            self.startPriceCheck()
+            self.rebuildDisplayedFilters()
+            self.resultsStale = self.pricePhaseHasResult()
+            self.refreshPriceView()
         }
         itemView.onToggleQuickMode = { [weak self] in
             AppSettings.shared.priceCheckQuickMode.toggle()
@@ -266,6 +272,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         guard let item = currentItem else { return }
         priceGeneration += 1
         let generation = priceGeneration
+        resultsStale = false
         pricePhase = .loading(UIStrings.text(.priceLoading))
         refreshPriceView()
         let overrides = filterOverrides
@@ -325,21 +332,48 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             filters: priceFilters,
             quickMode: AppSettings.shared.priceCheckQuickMode,
             matchMode: matchMode,
-            fixtureNote: fixtureNote
+            fixtureNote: fixtureNote,
+            resultsStale: resultsStale
         )
+    }
+
+    private func rebuildDisplayedFilters() {
+        guard let item = currentItem else { return }
+        priceFilters = TradeQueryBuilder.build(
+            item: item,
+            overrides: filterOverrides,
+            weightedMode: "client",
+            matchMode: matchMode
+        ).filters
+    }
+
+    private func pricePhaseHasResult() -> Bool {
+        switch pricePhase {
+        case .listings, .currency, .failed:
+            return true
+        case .idle, .loading:
+            return false
+        }
     }
 
     private func resizePanel(expanded: Bool) {
         var frame = panel.frame
+        let height = frame.height
         if expanded {
-            if frame.width < 800 {
+            if !comparisonWidened, frame.width < 800 {
                 collapsedWidth = frame.width
             }
-            frame.size.width = max(frame.width, 900)
-        } else if frame.width > collapsedWidth + 20 {
+            if frame.width < 900 {
+                frame.size.width = 900
+                comparisonWidened = true
+            }
+        } else if comparisonWidened {
             frame.size.width = collapsedWidth
+            comparisonWidened = false
         }
+        frame.size.height = height
         panel.setFrame(frame, display: true)
+        persistFrame()
     }
 
     private func configurePanel() {
@@ -351,7 +385,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.delegate = self
-        panel.minSize = NSSize(width: 340, height: 560)
+        panel.minSize = NSSize(width: 340, height: 360)
+        panel.maxSize = NSSize(width: 2400, height: 1800)
         panel.isMovableByWindowBackground = true
         panel.isMovable = true
         panel.isOpaque = false
@@ -384,6 +419,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func handleQuickModeMouse() {
         guard AppSettings.shared.priceCheckQuickMode, panel.isVisible, !AppSettings.shared.clickThrough else { return }
+        if NSEvent.pressedMouseButtons != 0 { return }
         let inside = panel.frame.contains(NSEvent.mouseLocation)
         if inside {
             mouseInside = true
@@ -397,5 +433,126 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func refreshHint() {
         itemView.updateHotkeyHint("\(copyHotkeyName) 複製物品。\(toggleHotkeyName) 顯示或隱藏。\(clickThroughHotkeyName) 切換穿透。Esc 關閉。")
+    }
+}
+
+private struct ResizeEdges: OptionSet {
+    let rawValue: Int
+    static let left = ResizeEdges(rawValue: 1 << 0)
+    static let right = ResizeEdges(rawValue: 1 << 1)
+    static let bottom = ResizeEdges(rawValue: 1 << 2)
+    static let top = ResizeEdges(rawValue: 1 << 3)
+}
+
+private final class OverlayResizeView: NSView {
+    var onResizeEnded: (() -> Void)?
+    private let scrollView: NSScrollView
+    private let margin: CGFloat = 8
+    private var activeEdges: ResizeEdges = []
+    private var startFrame = NSRect.zero
+    private var startMouse = NSPoint.zero
+
+    init(scrollView: NSScrollView) {
+        self.scrollView = scrollView
+        super.init(frame: .zero)
+        wantsLayer = true
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        if !edges(at: local).isEmpty { return self }
+        return super.hitTest(point)
+    }
+
+    override func resetCursorRects() {
+        let bounds = bounds
+        addCursorRect(NSRect(x: 0, y: 0, width: margin, height: bounds.height), cursor: .resizeLeftRight)
+        addCursorRect(NSRect(x: bounds.width - margin, y: 0, width: margin, height: bounds.height), cursor: .resizeLeftRight)
+        addCursorRect(NSRect(x: 0, y: 0, width: bounds.width, height: margin), cursor: .resizeUpDown)
+        addCursorRect(NSRect(x: 0, y: bounds.height - margin, width: bounds.width, height: margin), cursor: .resizeUpDown)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let local = convert(event.locationInWindow, from: nil)
+        activeEdges = edges(at: local)
+        startFrame = window?.frame ?? .zero
+        startMouse = NSEvent.mouseLocation
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let window, !activeEdges.isEmpty else { return }
+        let mouse = NSEvent.mouseLocation
+        let dx = mouse.x - startMouse.x
+        let dy = mouse.y - startMouse.y
+        var frame = startFrame
+        let minSize = window.minSize
+        let maxSize = window.maxSize
+        if activeEdges.contains(.right) {
+            frame.size.width = min(maxSize.width, max(minSize.width, startFrame.width + dx))
+        }
+        if activeEdges.contains(.left) {
+            let width = min(maxSize.width, max(minSize.width, startFrame.width - dx))
+            frame.origin.x = startFrame.maxX - width
+            frame.size.width = width
+        }
+        if activeEdges.contains(.top) {
+            frame.size.height = min(maxSize.height, max(minSize.height, startFrame.height + dy))
+        }
+        if activeEdges.contains(.bottom) {
+            let height = min(maxSize.height, max(minSize.height, startFrame.height - dy))
+            frame.origin.y = startFrame.maxY - height
+            frame.size.height = height
+        }
+        window.setFrame(frame, display: true)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if !activeEdges.isEmpty {
+            onResizeEnded?()
+        }
+        activeEdges = []
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        let mark = ItemCheckStyle.gold.withAlphaComponent(0.45)
+        mark.setStroke()
+        let inset: CGFloat = 5
+        let length: CGFloat = 10
+        let corners = [
+            (NSPoint(x: inset, y: inset), NSPoint(x: inset + length, y: inset), NSPoint(x: inset, y: inset + length)),
+            (NSPoint(x: bounds.width - inset, y: inset), NSPoint(x: bounds.width - inset - length, y: inset), NSPoint(x: bounds.width - inset, y: inset + length)),
+            (NSPoint(x: inset, y: bounds.height - inset), NSPoint(x: inset + length, y: bounds.height - inset), NSPoint(x: inset, y: bounds.height - inset - length)),
+            (NSPoint(x: bounds.width - inset, y: bounds.height - inset), NSPoint(x: bounds.width - inset - length, y: bounds.height - inset), NSPoint(x: bounds.width - inset, y: bounds.height - inset - length)),
+        ]
+        for corner in corners {
+            let path = NSBezierPath()
+            path.move(to: corner.1)
+            path.line(to: corner.0)
+            path.line(to: corner.2)
+            path.lineWidth = 1
+            path.stroke()
+        }
+    }
+
+    private func edges(at point: NSPoint) -> ResizeEdges {
+        var edges: ResizeEdges = []
+        if point.x <= margin { edges.insert(.left) }
+        if point.x >= bounds.width - margin { edges.insert(.right) }
+        if point.y <= margin { edges.insert(.bottom) }
+        if point.y >= bounds.height - margin { edges.insert(.top) }
+        return edges
     }
 }

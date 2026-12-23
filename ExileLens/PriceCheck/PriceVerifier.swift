@@ -52,7 +52,11 @@ enum PriceVerifier {
             record("parse-mace", true, item.name)
             let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "server", matchMode: .quick)
             let query = built.body["query"] as? [String: Any] ?? [:]
-            record("base-type", query["type"] as? String == "Strife Pick", "type=\(query["type"] ?? "nil")")
+            record("quick-omits-base", query["type"] == nil, "type=\(query["type"] ?? "nil")")
+            let looseQuery = (TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .loose).body["query"] as? [String: Any]) ?? [:]
+            record("loose-omits-base", looseQuery["type"] == nil, "type=\(looseQuery["type"] ?? "nil")")
+            let exactQuery = (TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .exact).body["query"] as? [String: Any]) ?? [:]
+            record("exact-keeps-base", exactQuery["type"] as? String == "Strife Pick", "type=\(exactQuery["type"] ?? "nil")")
             let category = (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?["category"] as? [String: Any]
             record("category", category?["option"] as? String == "weapon.onemace", "category=\(category?["option"] ?? "nil")")
 
@@ -60,6 +64,11 @@ enum PriceVerifier {
             unmapped.category = "Rune Dagger Unmapped"
             let unmappedQuery = (TradeQueryBuilder.build(item: unmapped, overrides: [:], weightedMode: "client").body["query"] as? [String: Any]) ?? [:]
             record("unmapped-base", unmappedQuery["type"] as? String == "Strife Pick", "type=\(unmappedQuery["type"] ?? "nil")")
+
+            var unidentified = item
+            unidentified.isUnidentified = true
+            let unidentifiedQuery = (TradeQueryBuilder.build(item: unidentified, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
+            record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
 
             record("mace-query", true, "filters=\(built.filters.count)")
 

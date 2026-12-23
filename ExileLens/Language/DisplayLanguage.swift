@@ -36,6 +36,8 @@ enum UIStrings {
         case listingMissingModifiers
         case closeListing
         case refresh
+        case search
+        case staleResult
         case login
         case openTrade
         case stay
@@ -114,6 +116,8 @@ enum UIStrings {
             case .listingMissingModifiers: return "這筆掛單沒有詞綴文字。"
             case .closeListing: return "關閉掛單"
             case .refresh: return "重新搜尋"
+            case .search: return "搜尋"
+            case .staleResult: return "上次結果"
             case .login: return "登入交易市集"
             case .openTrade: return "開啟交易搜尋"
             case .stay: return "改為停留"
@@ -194,6 +198,8 @@ enum UIStrings {
             case .listingMissingModifiers: return "This listing has no modifier text."
             case .closeListing: return "Close listing"
             case .refresh: return "Search again"
+            case .search: return "Search"
+            case .staleResult: return "Previous result"
             case .login: return "Log in to trade"
             case .openTrade: return "Open trade search"
             case .stay: return "Keep the panel open"
