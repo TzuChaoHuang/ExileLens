@@ -4,7 +4,9 @@
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
-      buildImplicitDependencies = "YES">
+      buildImplicitDependencies = "YES"
+      buildArchitectures = "Automatic"
+      runPostActionsOnFailure = "NO">
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"
@@ -14,10 +16,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "14B3AB36FED4856E605E12FB"
-               BuildableName = "POE2NativeOverlay.app"
-               BlueprintName = "POE2NativeOverlay"
-               ReferencedContainer = "container:POE2NativeOverlay.xcodeproj">
+               BlueprintIdentifier = "DA8BACF5C9C5FBF8C334BAAB"
+               BuildableName = "ExileLens.app"
+               BlueprintName = "ExileLens"
+               ReferencedContainer = "container:ExileLens.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -27,7 +29,18 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
-      shouldAutocreateTestPlan = "YES">
+      onlyGenerateCoverageForSpecifiedTargets = "NO">
+      <MacroExpansion>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "DA8BACF5C9C5FBF8C334BAAB"
+            BuildableName = "ExileLens.app"
+            BlueprintName = "ExileLens"
+            ReferencedContainer = "container:ExileLens.xcodeproj">
+         </BuildableReference>
+      </MacroExpansion>
+      <Testables>
+      </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -43,12 +56,14 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "14B3AB36FED4856E605E12FB"
-            BuildableName = "POE2NativeOverlay.app"
-            BlueprintName = "POE2NativeOverlay"
-            ReferencedContainer = "container:POE2NativeOverlay.xcodeproj">
+            BlueprintIdentifier = "DA8BACF5C9C5FBF8C334BAAB"
+            BuildableName = "ExileLens.app"
+            BlueprintName = "ExileLens"
+            ReferencedContainer = "container:ExileLens.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -60,12 +75,14 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "14B3AB36FED4856E605E12FB"
-            BuildableName = "POE2NativeOverlay.app"
-            BlueprintName = "POE2NativeOverlay"
-            ReferencedContainer = "container:POE2NativeOverlay.xcodeproj">
+            BlueprintIdentifier = "DA8BACF5C9C5FBF8C334BAAB"
+            BuildableName = "ExileLens.app"
+            BlueprintName = "ExileLens"
+            ReferencedContainer = "container:ExileLens.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">

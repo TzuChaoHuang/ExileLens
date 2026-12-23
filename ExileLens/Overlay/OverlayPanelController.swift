@@ -123,7 +123,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     private func configurePanel() {
-        panel.title = "POE2 原生覆蓋"
+        panel.title = "ExileLens"
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false
@@ -145,7 +145,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         stack.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        let title = NSTextField(labelWithString: "POE2 原生覆蓋（階段 1）")
+        let title = NSTextField(labelWithString: "ExileLens")
         title.font = NSFont.boldSystemFont(ofSize: 16)
 
         let subtitle = NSTextField(wrappingLabelWithString: "這是系統層骨架：覆蓋視窗、快速鍵、設定保存、輔助使用引導，以及模擬複製與剪貼簿還原。")

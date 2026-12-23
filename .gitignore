@@ -1,8 +1,8 @@
 .build/
 .swiftpm/
 dist/
-POE2NativeOverlay.xcodeproj/xcuserdata/
-POE2NativeOverlay.xcodeproj/project.xcworkspace/xcuserdata/
+ExileLens.xcodeproj/xcuserdata/
+ExileLens.xcodeproj/project.xcworkspace/xcuserdata/
 *.app
 .DS_Store
 xcuserdata/

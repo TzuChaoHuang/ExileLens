@@ -1,4 +1,4 @@
-# POE2 原生覆蓋：階段 3 測試說明
+# ExileLens：階段 3 測試說明
 
 這是 Mac 原生版的階段 3。這一階段加入物品解析，用 Swift 重寫 Exiled Exchange 2 的解析器。還沒有查價。
 
@@ -18,12 +18,12 @@
 
 ## 1. 打開 App
 
-1. 解壓縮 `POE2NativeOverlay-phase3.app.zip`。
+1. 解壓縮 `ExileLens.app.zip`。
 2. 若 Gatekeeper 擋住 ad-hoc 簽名的 App，對 App 按右鍵後選打開，或執行：
 
 ```bash
-xattr -dr com.apple.quarantine /path/to/POE2NativeOverlay.app
-open /path/to/POE2NativeOverlay.app
+xattr -dr com.apple.quarantine /path/to/ExileLens.app
+open /path/to/ExileLens.app
 ```
 
 版本應為 `0.4.0`。
@@ -35,7 +35,7 @@ open /path/to/POE2NativeOverlay.app
 1. 打開 Path of Exile 2，滑鼠移到一件物品上。
 2. 按原本的複製快速鍵。預設是 `⌃⌥C`，它會對遊戲送出 `Ctrl+C`。
 3. 若覆蓋視窗本來就開著，視窗會顯示解析結果。若覆蓋視窗是隱藏的，它不會自己打開。
-4. 也可以先自己複製物品文字，再從選單列的 `POE2` 選 `解析剪貼簿物品`。這個動作會打開覆蓋視窗並顯示解析結果。
+4. 也可以先自己複製物品文字，再從選單列的 `ExileLens` 選 `解析剪貼簿物品`。這個動作會打開覆蓋視窗並顯示解析結果。
 
 請至少各試一件：
 

@@ -11,10 +11,10 @@ DERIVED="$ROOT/dist/DerivedData"
 APP_SRC=""
 mkdir -p "$ROOT/dist"
 
-echo "Building POE2NativeOverlay (Release, arm64)..."
+echo "Building ExileLens (Release, arm64)..."
 xcodebuild \
-  -project "$ROOT/POE2NativeOverlay.xcodeproj" \
-  -scheme POE2NativeOverlay \
+  -project "$ROOT/ExileLens.xcodeproj" \
+  -scheme ExileLens \
   -configuration Release \
   -derivedDataPath "$DERIVED" \
   -arch arm64 \
@@ -25,18 +25,18 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=YES \
   build
 
-APP_SRC="$DERIVED/Build/Products/Release/POE2NativeOverlay.app"
+APP_SRC="$DERIVED/Build/Products/Release/ExileLens.app"
 if [[ ! -d "$APP_SRC" ]]; then
   echo "error: built app not found at $APP_SRC" >&2
   exit 1
 fi
 
-rm -rf "$ROOT/dist/POE2NativeOverlay.app"
-cp -R "$APP_SRC" "$ROOT/dist/POE2NativeOverlay.app"
-codesign --force --sign - --timestamp=none "$ROOT/dist/POE2NativeOverlay.app"
+rm -rf "$ROOT/dist/ExileLens.app"
+cp -R "$APP_SRC" "$ROOT/dist/ExileLens.app"
+codesign --force --sign - --timestamp=none "$ROOT/dist/ExileLens.app"
 
 echo
-echo "Built: $ROOT/dist/POE2NativeOverlay.app"
-file "$ROOT/dist/POE2NativeOverlay.app/Contents/MacOS/POE2NativeOverlay"
-lipo -info "$ROOT/dist/POE2NativeOverlay.app/Contents/MacOS/POE2NativeOverlay"
-codesign -dv --verbose=2 "$ROOT/dist/POE2NativeOverlay.app" 2>&1 | sed -n '1,16p'
+echo "Built: $ROOT/dist/ExileLens.app"
+file "$ROOT/dist/ExileLens.app/Contents/MacOS/ExileLens"
+lipo -info "$ROOT/dist/ExileLens.app/Contents/MacOS/ExileLens"
+codesign -dv --verbose=2 "$ROOT/dist/ExileLens.app" 2>&1 | sed -n '1,16p'

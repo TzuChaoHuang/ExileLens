@@ -245,7 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "POE2"
+        item.button?.title = "ExileLens"
         let menu = NSMenu()
         menu.addItem(withTitle: "顯示覆蓋視窗", action: #selector(showOverlayFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: "隱藏覆蓋視窗", action: #selector(hideOverlayFromMenu), keyEquivalent: "")
@@ -274,11 +274,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "關於 POE2 原生覆蓋", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: "關於 ExileLens", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         appMenu.items.last?.target = self
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "結束 POE2 原生覆蓋", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "結束 ExileLens", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
         return main

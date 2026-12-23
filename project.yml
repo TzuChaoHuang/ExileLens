@@ -1,4 +1,4 @@
-name: POE2NativeOverlay
+name: ExileLens
 options:
   deploymentTarget:
     macOS: "13.0"
@@ -16,11 +16,11 @@ settings:
     CODE_SIGNING_REQUIRED: NO
     PRODUCT_BUNDLE_IDENTIFIER: local.poe2.nativeoverlay
 targets:
-  POE2NativeOverlay:
+  ExileLens:
     type: application
     platform: macOS
     sources:
-      - path: POE2NativeOverlay
+      - path: ExileLens
         excludes:
           - Info.plist
       - path: Resources/UpstreamData
@@ -31,8 +31,8 @@ targets:
         buildPhase: resources
     settings:
       base:
-        INFOPLIST_FILE: POE2NativeOverlay/Info.plist
-        PRODUCT_NAME: POE2NativeOverlay
+        INFOPLIST_FILE: ExileLens/Info.plist
+        PRODUCT_NAME: ExileLens
         PRODUCT_BUNDLE_IDENTIFIER: local.poe2.nativeoverlay
         GENERATE_INFOPLIST_FILE: NO
         COMBINE_HIDPI_IMAGES: YES
@@ -40,3 +40,16 @@ targets:
         ARCHS: arm64
         EXCLUDED_ARCHS: x86_64
         VALID_ARCHS: arm64
+schemes:
+  ExileLens:
+    build:
+      targets:
+        ExileLens: all
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

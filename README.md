@@ -1,9 +1,9 @@
-# POE2 原生覆蓋
+# ExileLens
 
 Mac 原生版 Path of Exile 2 覆蓋工具。這個儲存庫目前包含：
 
 - 階段 0 測試 App：`POE2 Copy Probe`
-- 階段 1 正式骨架：`POE2NativeOverlay`
+- 正式 App：`ExileLens`
 - 階段 2 資料層與網路層：內建 overlay / EE2 資料、poe2scout、通貨交易所摘要、trade2 與登入
 - 階段 3 物品解析：Swift 重寫 Exiled Exchange 2 解析器，支援英文與繁體中文
 
@@ -18,8 +18,8 @@ python3 Scripts/sync-upstream-data.py
 
 產出：
 
-- `dist/POE2NativeOverlay.app`（arm64，ad-hoc 簽名）
-- Xcode 專案：`POE2NativeOverlay.xcodeproj`
+- `dist/ExileLens.app`（arm64，ad-hoc 簽名）
+- Xcode 專案：`ExileLens.xcodeproj`
 
 使用說明見 [PHASE3-TEST-GUIDE.md](PHASE3-TEST-GUIDE.md)。解析比對見 [PHASE3-PARSER-COMPARE.md](PHASE3-PARSER-COMPARE.md)。階段 2 說明仍在 [PHASE2-TEST-GUIDE.md](PHASE2-TEST-GUIDE.md)。
 
