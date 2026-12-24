@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import Sparkle
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let overlay = OverlayPanelController()
@@ -332,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: AppSettings.didChangeNotification,
             object: nil
         )
+        startUpdaterIfNeeded()
     }
 
     private func applyPreviewLanguage() {
@@ -443,6 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: UIStrings.text(.menuNetworkCheck), action: #selector(openNetworkCheckFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: UIStrings.text(.menuParseClipboard), action: #selector(parseClipboardFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: UIStrings.text(.menuTradeLogin), action: #selector(openTradeLoginFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuCheckForUpdates), action: #selector(checkForUpdatesFromMenu), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: UIStrings.text(.menuRequestPermission), action: #selector(requestPermissionFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: UIStrings.text(.menuOpenAccessibility), action: #selector(openAccessibilityFromMenu), keyEquivalent: "")
@@ -474,6 +477,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(withTitle: UIStrings.text(.menuSettings), action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         appMenu.items.last?.target = self
         appMenu.addItem(withTitle: UIStrings.text(.menuSearchItems), action: #selector(openSearchFromMenu), keyEquivalent: "f")
+        appMenu.items.last?.target = self
+        appMenu.addItem(withTitle: UIStrings.text(.menuCheckForUpdates), action: #selector(checkForUpdatesFromMenu), keyEquivalent: "")
         appMenu.items.last?.target = self
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: UIStrings.text(.menuQuitApp), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -513,6 +518,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggleClickThrough(reason: "menu")
     }
     @objc private func openSettingsFromMenu() { openSettings() }
+    @objc private func checkForUpdatesFromMenu() {
+        AppUpdater.shared.checkForUpdates(nil)
+    }
+
+    private func startUpdaterIfNeeded() {
+        if CommandLine.arguments.contains(where: { $0.hasPrefix("--verify-") }) {
+            return
+        }
+        AppUpdater.shared.start()
+    }
     @objc private func copyFromMenu() {
         guard requireLanguage() else { return }
         runCopyTest()

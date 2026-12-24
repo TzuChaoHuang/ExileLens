@@ -19,6 +19,10 @@ targets:
   ExileLens:
     type: application
     platform: macOS
+    dependencies:
+      - framework: Vendor/Sparkle.framework
+        embed: true
+        codeSign: true
     sources:
       - path: ExileLens
         excludes:

@@ -7,7 +7,9 @@ Mac 原生版 Path of Exile 2 覆蓋工具。這個儲存庫目前包含：
 - 階段 2 資料層與網路層：內建 overlay / EE2 資料、poe2scout、通貨交易所摘要、trade2 與登入
 - 階段 3 物品解析：Swift 重寫 Exiled Exchange 2 解析器，支援英文與繁體中文
 
-只支援 Apple Silicon。介面使用繁體中文。不讀遊戲記憶體、不掛鉤。
+只支援 Apple Silicon。介面使用繁體中文與英文。不讀遊戲記憶體、不掛鉤。
+
+版本分支與 develop 預發行說明見 [VERSIONS.md](VERSIONS.md)。
 
 ## 階段 3 建置
 

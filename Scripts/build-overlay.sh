@@ -33,7 +33,7 @@ fi
 
 rm -rf "$ROOT/dist/ExileLens.app"
 cp -R "$APP_SRC" "$ROOT/dist/ExileLens.app"
-codesign --force --sign - --timestamp=none "$ROOT/dist/ExileLens.app"
+codesign --force --deep --sign - --timestamp=none "$ROOT/dist/ExileLens.app"
 
 echo
 echo "Built: $ROOT/dist/ExileLens.app"

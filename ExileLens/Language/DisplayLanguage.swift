@@ -237,6 +237,7 @@ enum UIStrings {
         case menuOpenAccessibility
         case menuQuit
         case menuAbout
+        case menuCheckForUpdates
         case menuQuitApp
         case menuEdit
         case menuCut
@@ -539,6 +540,7 @@ enum UIStrings {
             case .menuOpenAccessibility: return "打開輔助使用設定"
             case .menuQuit: return "結束"
             case .menuAbout: return "關於 ExileLens"
+            case .menuCheckForUpdates: return "檢查更新…"
             case .menuQuitApp: return "結束 ExileLens"
             case .menuEdit: return "編輯"
             case .menuCut: return "剪下"
@@ -843,6 +845,7 @@ enum UIStrings {
             case .menuOpenAccessibility: return "Open Accessibility settings"
             case .menuQuit: return "Quit"
             case .menuAbout: return "About ExileLens"
+            case .menuCheckForUpdates: return "Check for Updates…"
             case .menuQuitApp: return "Quit ExileLens"
             case .menuEdit: return "Edit"
             case .menuCut: return "Cut"

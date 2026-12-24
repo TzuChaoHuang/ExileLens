@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>ExileLens develop</title>
+    <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
+    <description>Develop prereleases for ExileLens. This feed is not publicly downloadable while the repository is private.</description>
+    <language>en</language>
+    <item>
+      <title>ExileLens 0.4.16-dev.21</title>
+      <pubDate>Thu, 24 Dec 2026 14:57:00 +0000</pubDate>
+      <sparkle:version>21</sparkle:version>
+      <sparkle:shortVersionString>0.4.16-dev.21</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.16-dev.21 (build 21). This is not a confirmed release.</p>
+        <p>Adds Sparkle update checks and a Check for Updates menu item. Settings, hotkeys, and history stay in place.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.16-dev.21/ExileLens-0.4.16-dev.21.app.zip"
+        sparkle:edSignature="dxjaaf3GIeAQIdU9UOwv+9t1RpCL65MSeF70+PagZxAesoupyQjJKNTqKowFl4VXbKBVzqbZKoMXf2fGhFZ/AA=="
+        length="3408432"
+        type="application/octet-stream" />
+    </item>
+  </channel>
+</rss>

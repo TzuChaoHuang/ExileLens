@@ -4,7 +4,13 @@ dist/
 ExileLens.xcodeproj/xcuserdata/
 ExileLens.xcodeproj/project.xcworkspace/xcuserdata/
 *.app
+# Vendored Sparkle includes Updater.app, which the rule above would otherwise ignore.
+!Vendor/Sparkle.framework/Updater.app
+!Vendor/Sparkle.framework/Versions/B/Updater.app
+!Vendor/Sparkle.framework/Versions/B/Updater.app/**
 .DS_Store
 xcuserdata/
 DerivedData/
 *.xcuserstate
+Updates/eddsa-private.key
+*.sparkle-private
