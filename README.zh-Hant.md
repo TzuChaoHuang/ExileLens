@@ -26,13 +26,18 @@ ExileLens 是 Mac 原生、開放原始碼的 Path of Exile 2 查價覆蓋工具
 
 ## 下載
 
-develop 建置會發佈成 GitHub 預發行：
+目前的穩定版發佈在 GitHub：
 
 - 發行頁：https://github.com/TzuChaoHuang/ExileLens/releases
+- 目前的穩定版：https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.16
+- 目前的穩定版壓縮檔：`ExileLens-0.4.16.app.zip`
+
+develop 建置會發佈成 GitHub 預發行：
+
 - 目前的 develop 預發行：https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.16-dev.22
 - 目前的 develop 壓縮檔：`ExileLens-0.4.16-dev.22.app.zip`
 
-這個儲存庫是公開的。下載預發行不需要登入 GitHub。
+這個儲存庫是公開的。下載發行檔不需要登入 GitHub。
 
 App 使用 ad-hoc 簽名。若 Gatekeeper 擋住，對 App 按右鍵後選打開，或清除隔離屬性：
 
