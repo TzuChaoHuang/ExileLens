@@ -116,7 +116,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         resizePanel(expanded: false)
     }
 
-    func showParseResult(_ text: String) {
+    @discardableResult
+    func showParseResult(_ text: String) -> Bool {
         switch ItemParser.parseClipboard(text) {
         case .success(let item):
             currentItem = item
@@ -132,6 +133,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             rebuildDisplayedFilters()
             refreshPriceView()
             resizePanel(expanded: false)
+            return true
         case .failure(let error):
             currentItem = nil
             priceGeneration += 1
@@ -142,7 +144,13 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             lastParseError = (code, !text.isEmpty)
             itemView.showError(code: code, clipboardPresent: !text.isEmpty)
             resizePanel(expanded: false)
+            return false
         }
+    }
+
+    func showCopiedItem(_ text: String) {
+        guard showParseResult(text) else { return }
+        startPriceCheck()
     }
 
     func showCopyError(_ message: String) {
@@ -201,6 +209,60 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    var priceCheckGeneration: Int { priceGeneration }
+    var currentPricePhase: PriceCheckPhase { pricePhase }
+    var priceResultsStale: Bool { resultsStale }
+    var currentMatchMode: PriceMatchMode { matchMode }
+    var displayedFilterCount: Int { priceFilters.count }
+
+    func toggleFirstEnabledFilter() -> String? {
+        guard let row = priceFilters.first(where: \.enabled) ?? priceFilters.first else { return nil }
+        toggleFilters([row.rowId])
+        return row.rowId
+    }
+
+    func pricePhaseSummary() -> String {
+        priceSummary(pricePhase)
+    }
+
+    private func toggleFilters(_ ids: [String]) {
+        let turningOff = ids.contains { id in
+            priceFilters.first(where: { $0.rowId == id })?.enabled ?? true
+        }
+        for id in ids {
+            filterOverrides[id] = !turningOff
+        }
+        rebuildDisplayedFilters()
+        resultsStale = pricePhaseHasResult()
+        refreshPriceView()
+    }
+
+    private func chooseMatchMode(_ mode: PriceMatchMode) {
+        guard mode != matchMode else { return }
+        matchMode = mode
+        rebuildDisplayedFilters()
+        resultsStale = pricePhaseHasResult()
+        refreshPriceView()
+    }
+
+    func chooseMatchModeForCheck(_ mode: PriceMatchMode) {
+        chooseMatchMode(mode)
+    }
+
+    private func pressSearch() {
+        if case .loading = pricePhase { return }
+        if fixtureNote != nil {
+            resultsStale = false
+            refreshPriceView()
+            return
+        }
+        startPriceCheck()
+    }
+
+    func pressSearchForCheck() {
+        pressSearch()
+    }
+
     func persistFrame() {
         var stored = panel.frame
         if comparisonWidened {
@@ -249,33 +311,13 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func wirePriceActions() {
         itemView.onToggleFilters = { [weak self] ids in
-            guard let self else { return }
-            let turningOff = ids.contains { id in
-                self.priceFilters.first(where: { $0.rowId == id })?.enabled ?? true
-            }
-            for id in ids {
-                self.filterOverrides[id] = !turningOff
-            }
-            self.rebuildDisplayedFilters()
-            self.resultsStale = self.pricePhaseHasResult()
-            self.refreshPriceView()
+            self?.toggleFilters(ids)
         }
         itemView.onResearch = { [weak self] in
-            guard let self else { return }
-            if case .loading = self.pricePhase { return }
-            if self.fixtureNote != nil {
-                self.resultsStale = false
-                self.refreshPriceView()
-                return
-            }
-            self.startPriceCheck()
+            self?.pressSearch()
         }
         itemView.onMatchMode = { [weak self] mode in
-            guard let self, mode != self.matchMode else { return }
-            self.matchMode = mode
-            self.rebuildDisplayedFilters()
-            self.resultsStale = self.pricePhaseHasResult()
-            self.refreshPriceView()
+            self?.chooseMatchMode(mode)
         }
         itemView.onToggleHighTier = { [weak self] in
             guard let self else { return }

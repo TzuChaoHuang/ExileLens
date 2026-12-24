@@ -42,6 +42,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if CommandLine.arguments.contains("--verify-copy-price") {
+            AppLog.shared.write("copy price verification launch")
+            applyPreviewLanguage()
+            overlay.show(reason: "verify-copy-price")
+            Task { @MainActor in
+                _ = await CopyPriceVerifier.run(overlay: overlay)
+                NSApp.terminate(nil)
+            }
+            return
+        }
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(languageDidChange),
@@ -96,6 +106,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.showEmpty()
             case .sample(let text):
                 overlay.showParseResult(text)
+            case .copied(let text):
+                overlay.showCopiedItem(text)
             case .fixture(let text, let listing):
                 overlay.showFixtureListings(text, select: listing)
             case .search, .searchSelected, .searchFilters, .searchDefault, .searchCollapsed, .searchExpanded, .searchConditions:
@@ -224,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pendingOverlayUpdate = nil
         overlay.showCopyResult(copy)
         if copy.changed {
-            overlay.showParseResult(copy.text)
+            overlay.showCopiedItem(copy.text)
         }
     }
 
@@ -533,6 +545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private enum PreviewRequest {
         case empty
         case sample(String)
+        case copied(String)
         case fixture(String, Int?)
         case search(String)
         case searchSelected(String)
@@ -570,6 +583,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let index = args.firstIndex(of: "--preview-search") {
             let query = args.indices.contains(index + 1) ? args[index + 1] : "帝金"
             return .search(query)
+        }
+        if let index = args.firstIndex(of: "--preview-copy-parse") {
+            let name = args.indices.contains(index + 1) ? args[index + 1] : "zh-real-rare-mace"
+            return .copied(Phase3Verifier.loadSample(name) ?? "")
         }
         if args.contains("--preview-fixture-listings") {
             let text = Phase3Verifier.loadSample("zh-real-rare-mace") ?? ""
