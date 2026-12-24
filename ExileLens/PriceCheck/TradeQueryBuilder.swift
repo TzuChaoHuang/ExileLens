@@ -175,10 +175,8 @@ enum TradeQueryBuilder {
         var damageWeight = 0.0
         var grouped: [String: PriceFilterRow] = [:]
         var groupedOrder: [String] = []
-        let aggregateResistance = rows.contains { $0.rowId == "pseudo.pseudo_total_resistance" && $0.enabled }
         for row in rows where row.enabled {
             if row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") { continue }
-            if aggregateResistance && isResistance(row) { continue }
             if flatDamage[row.id] != nil {
                 if grouped[row.id] == nil { groupedOrder.append(row.id) }
                 grouped[row.id] = stricter(grouped[row.id], row)
@@ -329,7 +327,7 @@ enum TradeQueryBuilder {
             rows.append(PriceFilterRow(
                 id: "pseudo.pseudo_total_resistance",
                 rowId: "pseudo.pseudo_total_resistance",
-                title: "總抗性 \(PriceFormat.amount(total))%",
+                title: "\(UIStrings.text(.calculatedResistance)) \(PriceFormat.amount(total))%",
                 searchMin: lowered(total, percent: matchMode.lowerPercent),
                 searchMax: nil,
                 enabled: true,
@@ -378,7 +376,7 @@ enum TradeQueryBuilder {
         }
         if let index = rows.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_resistance" }) {
             let rounded = total.rounded()
-            rows[index].title = "總抗性 \(PriceFormat.amount(rounded))%"
+            rows[index].title = "\(UIStrings.text(.calculatedResistance)) \(PriceFormat.amount(rounded))%"
             rows[index].searchMin = contributors == 0 ? nil : lowered(rounded, percent: matchMode.lowerPercent)
             if contributors == 0 { rows[index].enabled = false }
         }

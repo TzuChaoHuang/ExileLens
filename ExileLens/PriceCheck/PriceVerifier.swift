@@ -246,6 +246,14 @@ enum PriceVerifier {
             record("amulet-lightning-toggle-keeps-fire", false, "lightning row missing")
         }
         let enabled = quickBuilt.filters.filter(\.enabled)
+        let submitted = Set(ItemSearchQuery.statIds(in: quickBuilt.body))
+        let enabledResistanceIds = resistanceRows.filter(\.enabled).map(\.id)
+        let missingResistance = enabledResistanceIds.filter { !submitted.contains($0) }
+        record(
+            "amulet-visible-resistance-submitted",
+            total?.enabled == true && submitted.contains("pseudo.pseudo_total_resistance") && missingResistance.isEmpty && !enabledResistanceIds.isEmpty,
+            "missing=\(missingResistance.joined(separator: ",")) submitted=\(submitted.sorted().joined(separator: ","))"
+        )
         record("amulet-quick-query", total?.searchMin == 58, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
     }
 
@@ -326,14 +334,14 @@ enum PriceVerifier {
         let chinese = ItemNameIndex.shared.suggest("帝金")
         record("autocomplete-zh", chinese.contains(where: { $0.enName == "Gold Amulet" && $0.zhName == "帝金護身符" }), chinese.map(\.displayTitle).joined(separator: " | "))
         let english = ItemNameIndex.shared.suggest("Gold Amu")
-        record("autocomplete-en", english.contains(where: { $0.enName == "Gold Amulet" }), english.map(\.enName).joined(separator: " | "))
+        record("autocomplete-en", english.allSatisfy { TextMatch.contains("Gold Amu", in: $0.displayName) } && !english.contains(where: { $0.enName == "Gold Amulet" && !$0.displayName.localizedCaseInsensitiveContains("Gold Amu") }), english.map(\.displayName).joined(separator: " | "))
         let shield = ItemNameIndex.shared.suggest("塔赫亞塔")
         record("autocomplete-shield", shield.contains(where: { $0.enName == "Tawhoan Tower Shield" }), shield.map(\.displayTitle).joined(separator: " | "))
         record("autocomplete-partial-unresolved", ItemNameIndex.shared.resolvedSelection(text: "Gold Amu", selected: nil) == nil, "partial Gold Amu")
         let short = ItemNameIndex.shared.suggest("項")
-        record("autocomplete-fuzzy-xiang", short.contains(where: { $0.zhName.contains("項鍊") || $0.category == "Amulet" }), short.map(\.displayName).joined(separator: " | "))
+        record("autocomplete-contains-xiang", short.contains(where: { $0.displayName.contains("項") }) && short.allSatisfy { $0.displayName.contains("項") }, short.map(\.displayName).joined(separator: " | "))
         let variant = ItemNameIndex.shared.suggest("項鏈")
-        record("autocomplete-variant-lian", variant.contains(where: { $0.zhName.contains("項鍊") }), variant.map(\.displayName).joined(separator: " | "))
+        record("autocomplete-no-variant-lian", !variant.contains(where: { $0.displayName.contains("項鍊") && !$0.displayName.contains("項鏈") }), variant.map(\.displayName).joined(separator: " | "))
         if let gold = ItemNameIndex.shared.exactMatch("帝金護身符") {
             record("autocomplete-current-language", gold.displayTitle == gold.zhName && !gold.displayTitle.contains(gold.enName), gold.displayTitle)
             record("autocomplete-locked-selection", ItemNameIndex.shared.resolvedSelection(text: "別的名字", selected: gold)?.enName == "Gold Amulet", "locked")
@@ -366,12 +374,9 @@ enum PriceVerifier {
         record("match-mode-widening", PriceMatchMode.quick.lowerPercent == 10 && PriceMatchMode.loose.lowerPercent == 15 && PriceMatchMode.exact.lowerPercent == 0, "quick=\(PriceMatchMode.quick.lowerPercent) loose=\(PriceMatchMode.loose.lowerPercent)")
         let compact = ItemNameIndex.shared.suggest("限制之令毒蛇便帽")
         let spaced = ItemNameIndex.shared.suggest("限制之令 毒蛇便帽")
-        let unique = compact.first(where: { $0.displayName == "限制之令 毒蛇便帽" }) ?? spaced.first(where: { $0.displayName == "限制之令 毒蛇便帽" })
-        record("unique-compact-label", unique != nil && compact.contains(where: { $0.displayName == "限制之令 毒蛇便帽" }), compact.map(\.displayName).joined(separator: " | "))
+        let unique = spaced.first(where: { $0.displayName == "限制之令 毒蛇便帽" })
+        record("unique-requires-space", unique != nil && !compact.contains(where: { $0.displayName == "限制之令 毒蛇便帽" }), "compact=\(compact.map(\.displayName).joined(separator: " | ")) spaced=\(spaced.map(\.displayName).joined(separator: " | "))")
         if let unique {
-            var filters = ItemSearchFilters()
-            filters.uniqueName = unique.enName
-            filters.baseName = unique.enBase
             let body = ItemSearchQuery.body(selection: unique, filters: ItemSearchFilters())
             let query = body["query"] as? [String: Any] ?? [:]
             record("unique-search-name-and-base", query["name"] as? String == "Constricting Command" && query["type"] as? String == "Viper Cap", "name=\(query["name"] ?? "nil") type=\(query["type"] ?? "nil")")
@@ -379,10 +384,40 @@ enum PriceVerifier {
         } else {
             record("unique-search-name-and-base", false, "unique missing")
         }
+        let plague = ItemNameIndex.shared.suggest("疫源", limit: 40)
+        let unrelated = ["瘟疫", "染疫齊射", "爆裂瘟疫", "病疫之難"]
+        let officialHasPlagueSource = ItemNameIndex.shared.officialCount > 0 && (ItemNameIndex.shared.suggest("瘟疫", limit: 40).contains { $0.displayName.contains("瘟疫") })
+        record(
+            "autocomplete-plague-source",
+            officialHasPlagueSource
+                && plague.allSatisfy { $0.displayName.contains("疫源") }
+                && !plague.contains(where: { item in unrelated.contains(where: { item.displayName.contains($0) }) }),
+            "matches=\(plague.map(\.displayName).joined(separator: " | ")) plague=\(ItemNameIndex.shared.suggest("瘟疫", limit: 8).map(\.displayName).joined(separator: " | "))"
+        )
+        let missingNames = ["熔火信條 板甲腰帶", "赦免宣言 拋光護手", "艾許特拉之路 戒指", "符鍛排列輕盾"]
+        let missingFound = missingNames.map { name in (name, ItemNameIndex.shared.suggestion(displayName: name)) }
+        record("official-missing-items", missingFound.allSatisfy { $0.1 != nil } && ItemNameIndex.shared.officialCount == 4516, "count=\(ItemNameIndex.shared.officialCount) " + missingFound.map { "\($0.0)=\($0.1?.enName ?? "nil")" }.joined(separator: ","))
+        let plagueFinger = ItemNameIndex.shared.suggest("瘟疫之指", limit: 20)
+        let plagueFingerNames = plagueFinger.map(\.displayName)
+        record(
+            "legacy-display-discriminator",
+            plagueFinger.contains(where: { $0.legacy && $0.displayName.contains("舊版") })
+                && Set(plagueFingerNames).count == plagueFingerNames.count,
+            plagueFinger.map { "\($0.displayName) legacy=\($0.legacy)" }.joined(separator: " | ")
+        )
+        if let legacy = ItemNameIndex.shared.suggestion(displayName: "限制之令 符煉毒蛇便帽 (舊版)") {
+            let body = ItemSearchQuery.body(selection: legacy, filters: ItemSearchFilters())
+            record("legacy-discriminator", legacy.legacy && ItemSearchQuery.tradeDiscriminator(in: body) == "legacy" && ItemSearchQuery.tradeName(in: body) == legacy.enName, "legacy=\(legacy.legacy) disc=\(ItemSearchQuery.tradeDiscriminator(in: body) ?? "nil") name=\(ItemSearchQuery.tradeName(in: body) ?? "nil")")
+        } else {
+            record("legacy-discriminator", false, "legacy unique missing")
+        }
         let spirit = StatNameIndex.shared.suggest("精魂", group: "explicit", limit: 8).map(\.displayText)
         let armourLabels = StatNameIndex.shared.suggest("護甲值", group: "explicit", limit: 8).map(\.displayText)
         let shieldLabels = StatNameIndex.shared.suggest("最大能量護盾", group: "explicit", limit: 8).map(\.displayText)
         record("stat-labels-distinguished", Set(spirit).count == spirit.count && spirit.count >= 2 && Set(armourLabels).count == armourLabels.count && Set(shieldLabels).count == shieldLabels.count, "spirit=\(spirit.joined(separator: " | ")) armour=\(armourLabels.joined(separator: " | "))")
+        let allLabels = StatNameIndex.shared.allDisplayTexts()
+        let collided = Dictionary(grouping: allLabels, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted()
+        record("stat-labels-unique", collided.isEmpty && !allLabels.contains(where: { $0.contains(" · utes") || $0.contains(" · bolt") }), collided.prefix(8).joined(separator: " | "))
         record("reject-huge-number", SearchNumber.parse("1e20") == nil && SearchNumber.invalidReason(minText: "1e20", maxText: "") != nil, SearchNumber.invalidReason(minText: "1e20", maxText: "") ?? "nil")
         record("reject-inverted-range", SearchNumber.invalidReason(minText: "9", maxText: "3") != nil, SearchNumber.invalidReason(minText: "9", maxText: "3") ?? "nil")
         var official = ItemSearchFilters()
@@ -405,6 +440,44 @@ enum PriceVerifier {
         let corrupted = ((officialFilters["misc_filters"] as? [String: Any])?["filters"] as? [String: Any])?["corrupted"] as? [String: Any]
         let trade = (officialFilters["trade_filters"] as? [String: Any])?["filters"] as? [String: Any]
         record("official-filter-groups", (officialQuery["status"] as? [String: Any])?["option"] as? String == "any" && PriceJSON.int(req?["min"]) == 60 && PriceJSON.int(tier?["min"]) == 15 && corrupted?["option"] as? String == "true" && (trade?["account"] as? [String: Any])?["input"] as? String == "seller" && (trade?["collapse"] as? [String: Any])?["option"] as? String == "true", jsonText(officialQuery))
+        var grouped = ItemSearchFilters()
+        grouped.statGroups = [
+            ItemSearchStatGroup(kind: .and, stats: [ItemSearchStatFilter(tradeId: "explicit.stat_3299347043", title: "life", min: 80, max: nil)]),
+            ItemSearchStatGroup(kind: .not, stats: [ItemSearchStatFilter(tradeId: "explicit.stat_3372524247", title: "fire", min: 10, max: nil)]),
+            ItemSearchStatGroup(kind: .count, min: 2, stats: [
+                ItemSearchStatFilter(tradeId: "explicit.stat_4220027924", title: "cold", min: nil, max: nil),
+                ItemSearchStatFilter(tradeId: "explicit.stat_1671376347", title: "lightning", min: nil, max: nil),
+            ]),
+            ItemSearchStatGroup(kind: .weight, min: 30, stats: [
+                ItemSearchStatFilter(tradeId: "explicit.stat_3299347043", title: "life", min: 1, max: nil, weight: 2),
+            ]),
+        ]
+        let groupedBody = ItemSearchQuery.body(filters: grouped)
+        let groupedTypes = ItemSearchQuery.statGroups(in: groupedBody).compactMap { $0["type"] as? String }
+        record("stat-groups-query", groupedTypes.contains("and") && groupedTypes.contains("not") && groupedTypes.contains("count") && groupedTypes.contains("weight"), groupedTypes.joined(separator: ","))
+        record("safe-huge-number", SafeNumber.display(1e20) != "" && ItemCheckStyle.format(1e20) == SafeNumber.display(1e20) && PriceFormat.amount(-1e20).isEmpty == false, ItemCheckStyle.format(1e20))
+        if let sample = Phase3Verifier.loadSample("zh-real-rare-amulet") {
+            let huge = sample.replacingOccurrences(of: "+107(100-119)最大生命", with: "+100000000000000000000(100-119)最大生命")
+            switch ItemParser.parseClipboard(huge) {
+            case .success(let item):
+                let rendered = item.modifiers.flatMap(\.stats).map { ItemCheckStyle.statText($0) }.joined(separator: " | ")
+                let rows = TradeQueryBuilder.filterRows(for: item, matchMode: .quick)
+                record("huge-modifier-display", !rendered.isEmpty && rows.contains(where: { $0.title.contains("最大生命") || $0.title.contains("生命") }), rendered)
+            case .failure:
+                record("huge-modifier-display", false, "parse failed")
+            }
+        } else {
+            record("huge-modifier-display", false, "missing amulet sample")
+        }
+        record("category-helmet-no-block", !SearchApplicability.equipmentKeys(for: "armour.helmet").contains("block") && SearchApplicability.equipmentKeys(for: "weapon.sceptre").contains("spirit") && !SearchApplicability.equipmentKeys(for: "weapon.bow").contains("reload_time") && SearchApplicability.equipmentKeys(for: "weapon.crossbow").contains("reload_time") && !SearchApplicability.miscNumberKeys(for: "armour.helmet").contains("gem_level"), "helmet=\(SearchApplicability.equipmentKeys(for: "armour.helmet").sorted())")
+        record("resistance-multiplier", ResistanceMath.contribution(tradeId: "explicit.stat_2901986750", minimum: 10) == 30 && ResistanceMath.contribution(tradeId: "explicit.stat_2915988346", minimum: 10) == 20, "all=\(ResistanceMath.contribution(tradeId: "explicit.stat_2901986750", minimum: 10)) dual=\(ResistanceMath.contribution(tradeId: "explicit.stat_2915988346", minimum: 10))")
+        record("status-label", OfficialTradeData.filterText(group: "status_filters", id: "status") == nil && UIStrings.text(.statusFilter) == "狀態", UIStrings.text(.statusFilter))
+        if let ringText = Phase3Verifier.loadSample("zh-magic-ring"), case .success(let ring) = ItemParser.parseClipboard(ringText) {
+            let chineseBase = ring.baseType.flatMap { $0 == ring.infoRef ? nil : $0 } ?? (try? ParserDataStore.shared.languageData("cmn-Hant"))?.items.first(where: { $0.refName == ring.infoRef })?.name
+            record("magic-ring-chinese-base", chineseBase == "金光戒指" || ring.baseType == "金光戒指", "base=\(ring.baseType ?? "nil") info=\(ring.infoRef) resolved=\(chineseBase ?? "nil")")
+        } else {
+            record("magic-ring-chinese-base", false, "magic ring sample missing")
+        }
     }
 
     private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {

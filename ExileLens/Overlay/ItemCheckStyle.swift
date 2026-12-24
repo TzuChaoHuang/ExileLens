@@ -43,10 +43,7 @@ enum ItemCheckStyle {
     }
 
     static func format(_ value: Double) -> String {
-        if value.rounded() == value {
-            return String(Int(value))
-        }
-        return String(format: "%g", value)
+        SafeNumber.display(value)
     }
 
     static func categoryTitle(_ category: String?) -> String? {

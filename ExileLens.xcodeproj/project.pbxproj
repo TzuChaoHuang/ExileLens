@@ -29,6 +29,8 @@
 		58D465BA533109BE75CF0994 /* TradeCategoryCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22CFC82B69A1EA4A875080EF /* TradeCategoryCatalog.swift */; };
 		59385C862F206355AB882427 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10E495C8F559DFFCEB980EDD /* HotkeyManager.swift */; };
 		5A646DF408E52E5C6224D129 /* SearchNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A6615AD9D68D5584D5368DD /* SearchNumber.swift */; };
+		623FF5E2B6528E16EF0DE266 /* SafeNumber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67879766F5E5FD90784129E1 /* SafeNumber.swift */; };
+		62FD0D864239472AE6FFD707 /* SearchApplicability.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAE9548ECE0989B1EF65758D /* SearchApplicability.swift */; };
 		678C405DFB64EA430BFD02E3 /* HotkeyChord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4315875FE693E3F6B9AF3799 /* HotkeyChord.swift */; };
 		6EE5D40179036387AB50385B /* BundledDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6330E752DB18745A7E3912C1 /* BundledDataStore.swift */; };
 		717FBD44809E199B39F58955 /* ItemTranslator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16196B7EA1645532C0B0C62B /* ItemTranslator.swift */; };
@@ -96,6 +98,7 @@
 		6330E752DB18745A7E3912C1 /* BundledDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundledDataStore.swift; sourceTree = "<group>"; };
 		64109E8A9884887A5FD60F30 /* TradeData */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TradeData; path = Resources/TradeData; sourceTree = SOURCE_ROOT; };
 		648465D8358CC6F3ACFB97DC /* ScoutClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoutClient.swift; sourceTree = "<group>"; };
+		67879766F5E5FD90784129E1 /* SafeNumber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeNumber.swift; sourceTree = "<group>"; };
 		78D662C41EAF98D504AE3C16 /* ItemSearchQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemSearchQuery.swift; sourceTree = "<group>"; };
 		79339B3233D76EEDFB8EFBC2 /* CurrencyPriceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyPriceService.swift; sourceTree = "<group>"; };
 		83BCD2706542F9BBBF451FD6 /* Phase2Verifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase2Verifier.swift; sourceTree = "<group>"; };
@@ -115,6 +118,7 @@
 		D5A762A27A9FB55FF090DF38 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
 		E717C0A44D913D633EDC95F6 /* ItemNameIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemNameIndex.swift; sourceTree = "<group>"; };
 		E8C905865158806EF552CAC4 /* TradeRateLimiter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeRateLimiter.swift; sourceTree = "<group>"; };
+		EAE9548ECE0989B1EF65758D /* SearchApplicability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchApplicability.swift; sourceTree = "<group>"; };
 		F1B959DD61F5FEE561048D80 /* ExileLens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ExileLens.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F4BF3C9B8993E2D8D183A1B3 /* Phase3Verifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase3Verifier.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -143,6 +147,8 @@
 				16A85117D8823DFC7852D4F5 /* PriceHistoryStore.swift */,
 				5F1C3E5C120666069E22D722 /* PriceModels.swift */,
 				A80B12E2B8D945A24F810029 /* PriceVerifier.swift */,
+				67879766F5E5FD90784129E1 /* SafeNumber.swift */,
+				EAE9548ECE0989B1EF65758D /* SearchApplicability.swift */,
 				3A6615AD9D68D5584D5368DD /* SearchNumber.swift */,
 				07CA2D639F2AE8F76164A5B5 /* StatNameIndex.swift */,
 				22CFC82B69A1EA4A875080EF /* TradeCategoryCatalog.swift */,
@@ -390,7 +396,9 @@
 				9CD1BCED4A255ECC53199182 /* PriceHistoryStore.swift in Sources */,
 				3D5F6CC663E2BEA6EE8C975F /* PriceModels.swift in Sources */,
 				CE4DB4B05CFA4A319A1C7A79 /* PriceVerifier.swift in Sources */,
+				623FF5E2B6528E16EF0DE266 /* SafeNumber.swift in Sources */,
 				EB746F89F65C069636D7E0F8 /* ScoutClient.swift in Sources */,
+				62FD0D864239472AE6FFD707 /* SearchApplicability.swift in Sources */,
 				5A646DF408E52E5C6224D129 /* SearchNumber.swift in Sources */,
 				C59588501377DAA8316466AE /* SettingsWindowController.swift in Sources */,
 				B5C2D1A6D109D3B03A18C151 /* StatNameIndex.swift in Sources */,

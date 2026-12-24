@@ -135,6 +135,27 @@ enum UIStrings {
         case statExplicit
         case statSanctum
         case statSkill
+        case searchWindowTitle
+        case goTrade
+        case statusFilter
+        case calculatedResistance
+        case totalResistance
+        case statAllAttributes
+        case statAttributeTotal
+        case statSkillGem
+        case statUniqueSkill
+        case statLocal
+        case statGlobal
+        case statChest
+        case statEquipment
+        case statOtherSource
+        case statGroupAnd
+        case statGroupNot
+        case statGroupCount
+        case statGroupWeight
+        case addStatGroup
+        case groupThreshold
+        case statWeight
 
         var zhHant: String {
             switch self {
@@ -253,6 +274,27 @@ enum UIStrings {
             case .statExplicit: return "隨機"
             case .statSanctum: return "聖域"
             case .statSkill: return "技能"
+            case .searchWindowTitle: return "搜尋物品"
+            case .goTrade: return "前往"
+            case .statusFilter: return "狀態"
+            case .calculatedResistance: return "計算總抗性"
+            case .totalResistance: return "總抗性"
+            case .statAllAttributes: return "全部"
+            case .statAttributeTotal: return "合計"
+            case .statSkillGem: return "技能寶石"
+            case .statUniqueSkill: return "傳奇"
+            case .statLocal: return "局部"
+            case .statGlobal: return "全域"
+            case .statChest: return "胸甲"
+            case .statEquipment: return "裝備"
+            case .statOtherSource: return "其他來源"
+            case .statGroupAnd: return "全部符合"
+            case .statGroupNot: return "排除"
+            case .statGroupCount: return "計數"
+            case .statGroupWeight: return "加權"
+            case .addStatGroup: return "新增詞綴群組"
+            case .groupThreshold: return "門檻"
+            case .statWeight: return "權重"
             }
         }
 
@@ -373,6 +415,27 @@ enum UIStrings {
             case .statExplicit: return "Explicit"
             case .statSanctum: return "Sanctum"
             case .statSkill: return "Skill"
+            case .searchWindowTitle: return "Search Items"
+            case .goTrade: return "Open"
+            case .statusFilter: return "Status"
+            case .calculatedResistance: return "Calculated total resistance"
+            case .totalResistance: return "Total resistance"
+            case .statAllAttributes: return "All"
+            case .statAttributeTotal: return "Total"
+            case .statSkillGem: return "Skill gem"
+            case .statUniqueSkill: return "Unique"
+            case .statLocal: return "Local"
+            case .statGlobal: return "Global"
+            case .statChest: return "Body armour"
+            case .statEquipment: return "Equipment"
+            case .statOtherSource: return "Other source"
+            case .statGroupAnd: return "And"
+            case .statGroupNot: return "Not"
+            case .statGroupCount: return "Count"
+            case .statGroupWeight: return "Weight"
+            case .addStatGroup: return "Add modifier group"
+            case .groupThreshold: return "Threshold"
+            case .statWeight: return "Weight"
             }
         }
     }

@@ -227,9 +227,6 @@ final class ItemCheckView: NSView {
             if case .failed(let failure) = pricePhase, failure.needsLogin {
                 header.addArrangedSubview(iconButton("person.crop.circle", label: UIStrings.text(.login), action: #selector(loginTrade)))
             }
-            if case .listings(let result) = pricePhase, result.tradeURL != nil {
-                header.addArrangedSubview(iconButton("arrow.up.right.square", label: UIStrings.text(.openTrade), action: #selector(openTrade)))
-            }
             let stay = iconButton(quickMode ? "pin" : "pin.slash", label: UIStrings.text(quickMode ? .stay : .quickHide), action: #selector(toggleQuick))
             header.addArrangedSubview(stay)
         }
@@ -441,16 +438,16 @@ final class ItemCheckView: NSView {
         switch pricePhase {
         case .idle:
             views.append(ItemCheckStyle.label(UIStrings.text(.priceIdle), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+            views.append(resultActionRow())
         case .loading(let message):
             views.append(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.goldSoft, wrap: true))
             views.append(matchModeRow())
+            views.append(resultActionRow())
         case .failed(let failure):
-            if resultsStale {
-                views.append(ItemCheckStyle.label(UIStrings.text(.staleResult), font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
-            }
             views.append(ItemCheckStyle.label(failure.title, font: .systemFont(ofSize: 13, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
             views.append(ItemCheckStyle.label(failure.detail, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
             views.append(matchModeRow())
+            views.append(resultActionRow())
         case .currency(let quote):
             views.append(ItemCheckStyle.label(
                 "\(PriceFormat.amount(quote.unitExalted)) \(UIStrings.text(.exalted))",
@@ -479,11 +476,10 @@ final class ItemCheckView: NSView {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             }
             views.append(matchModeRow())
+            views.append(resultActionRow())
         case .listings(let result):
             views.append(matchModeRow())
-            if resultsStale {
-                views.append(ItemCheckStyle.label(UIStrings.text(.staleResult), font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft, wrap: true))
-            }
+            views.append(resultActionRow())
             if let suggestion = result.suggestion {
                 views.append(ItemCheckStyle.label(
                     "\(PriceFormat.amount(suggestion.amount)) \(PriceFormat.currencyName(suggestion.currency))",
@@ -534,16 +530,54 @@ final class ItemCheckView: NSView {
         highTier.toolTip = "只搜尋階層 1 至 2 的詞綴"
         highTier.setAccessibilityLabel("只搜尋階層 1 至 2 的詞綴")
         row.addArrangedSubview(highTier)
+        return row
+    }
+
+    private func resultActionRow() -> NSView {
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        let stale = ItemCheckStyle.label(resultsStale ? UIStrings.text(.staleResult) : "", font: .systemFont(ofSize: 11), color: ItemCheckStyle.goldSoft)
+        row.addArrangedSubview(stale)
         row.addArrangedSubview(NSView())
-        let search = iconButton("magnifyingglass", label: UIStrings.text(.search), action: #selector(research))
+        let search = textButton(UIStrings.text(.search), action: #selector(research))
         if case .loading = pricePhase {
             search.isEnabled = false
         }
-        if resultsStale {
-            search.contentTintColor = ItemCheckStyle.gold
-        }
+        let trade = textButton(UIStrings.text(.goTrade), action: #selector(openTrade))
+        trade.isEnabled = canOpenTrade()
+        styleTextButton(search)
+        styleTextButton(trade)
         row.addArrangedSubview(search)
+        row.addArrangedSubview(trade)
         return row
+    }
+
+    private func canOpenTrade() -> Bool {
+        guard !resultsStale, case .listings(let result) = pricePhase else { return false }
+        return result.tradeURL != nil
+    }
+
+    private func textButton(_ title: String, action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.bezelStyle = .rounded
+        button.isBordered = true
+        button.font = .systemFont(ofSize: 12, weight: .medium)
+        button.toolTip = title
+        button.setAccessibilityLabel(title)
+        return button
+    }
+
+    private func styleTextButton(_ button: NSButton) {
+        let title = button.title
+        button.attributedTitle = NSAttributedString(
+            string: title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+                .foregroundColor: button.isEnabled ? ItemCheckStyle.text : ItemCheckStyle.faint,
+            ]
+        )
     }
 
     private func conditionRow(_ filter: PriceFilterRow) -> NSView {

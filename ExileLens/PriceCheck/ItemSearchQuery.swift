@@ -12,12 +12,27 @@ enum ItemSearchSort: String {
     }
 }
 
+enum StatGroupKind: String {
+    case and
+    case not
+    case count
+    case weight
+}
+
 struct ItemSearchStatFilter: Equatable {
     var tradeId: String
     var title: String
     var min: Double?
     var max: Double?
     var countIds: [String] = []
+    var weight: Double?
+    var calculatedAggregate: Bool = false
+}
+
+struct ItemSearchStatGroup: Equatable {
+    var kind: StatGroupKind = .and
+    var min: Double?
+    var stats: [ItemSearchStatFilter] = []
 }
 
 struct ItemSearchFilters {
@@ -45,8 +60,10 @@ struct ItemSearchFilters {
     var priceMax: Double?
     var priceCurrency: String?
     var stats: [ItemSearchStatFilter] = []
+    var statGroups: [ItemSearchStatGroup] = []
     var baseName: String?
     var uniqueName: String?
+    var uniqueLegacy: Bool = false
 
     var hasAnyCondition: Bool {
         !(rarity ?? "").isEmpty
@@ -61,6 +78,7 @@ struct ItemSearchFilters {
             || feeMin != nil || feeMax != nil
             || priceMin != nil || priceMax != nil
             || !stats.isEmpty
+            || statGroups.contains(where: { !$0.stats.isEmpty })
             || !(baseName ?? "").isEmpty
             || !(uniqueName ?? "").isEmpty
             || status != "securable"
@@ -69,26 +87,33 @@ struct ItemSearchFilters {
 
 enum ItemSearchQuery {
     static func body(selection: ItemSuggestion, filters: ItemSearchFilters) -> [String: Any] {
-        var query = baseQuery(status: filters.status)
+        var next = filters
         if selection.usesNameQuery {
-            query["name"] = selection.enName
+            next.uniqueName = selection.enName
+            next.uniqueLegacy = selection.legacy
             if let base = selection.enBase ?? selection.uniqueBase, !base.isEmpty {
-                query["type"] = base
+                next.baseName = base
             }
         } else {
-            query["type"] = selection.enName
+            next.uniqueName = nil
+            next.uniqueLegacy = selection.legacy
+            next.baseName = selection.enName
         }
-        apply(filters, to: &query)
-        return [
-            "query": query,
-            "sort": ["price": filters.sort.tradeValue],
-        ]
+        return body(filters: next)
     }
 
     static func body(filters: ItemSearchFilters) -> [String: Any] {
         var query = baseQuery(status: filters.status)
-        if let name = filters.uniqueName, !name.isEmpty { query["name"] = name }
-        if let base = filters.baseName, !base.isEmpty { query["type"] = base }
+        if let name = filters.uniqueName, !name.isEmpty {
+            query["name"] = tradeIdentity(name, legacy: filters.uniqueLegacy)
+        }
+        if let base = filters.baseName, !base.isEmpty {
+            if filters.uniqueName == nil, filters.uniqueLegacy {
+                query["type"] = tradeIdentity(base, legacy: true)
+            } else {
+                query["type"] = base
+            }
+        }
         apply(filters, to: &query)
         return [
             "query": query,
@@ -98,7 +123,14 @@ enum ItemSearchQuery {
 
     static func tradeName(in body: [String: Any]) -> String? {
         let query = body["query"] as? [String: Any] ?? [:]
-        return (query["name"] as? String) ?? (query["type"] as? String)
+        return identityText(query["name"]) ?? identityText(query["type"])
+    }
+
+    static func tradeDiscriminator(in body: [String: Any]) -> String? {
+        let query = body["query"] as? [String: Any] ?? [:]
+        if let name = query["name"] as? [String: Any] { return name["discriminator"] as? String }
+        if let type = query["type"] as? [String: Any] { return type["discriminator"] as? String }
+        return nil
     }
 
     static func statIds(in body: [String: Any]) -> [String] {
@@ -107,6 +139,24 @@ enum ItemSearchQuery {
         return groups.flatMap { group in
             (group["filters"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
         }
+    }
+
+    static func statGroups(in body: [String: Any]) -> [[String: Any]] {
+        let query = body["query"] as? [String: Any] ?? [:]
+        return query["stats"] as? [[String: Any]] ?? []
+    }
+
+    private static func tradeIdentity(_ value: String, legacy: Bool) -> Any {
+        if legacy {
+            return ["option": value, "discriminator": "legacy"]
+        }
+        return value
+    }
+
+    private static func identityText(_ value: Any?) -> String? {
+        if let text = value as? String { return text }
+        if let object = value as? [String: Any] { return object["option"] as? String }
+        return nil
     }
 
     private static func baseQuery(status: String) -> [String: Any] {
@@ -163,30 +213,54 @@ enum ItemSearchQuery {
 
         if !allFilters.isEmpty { query["filters"] = allFilters }
 
+        var groups = filters.statGroups.filter { !$0.stats.isEmpty }
+        if groups.isEmpty, !filters.stats.isEmpty {
+            groups = [ItemSearchStatGroup(kind: .and, stats: filters.stats)]
+        }
+        var encoded: [[String: Any]] = []
+        for group in groups {
+            encoded.append(contentsOf: encode(group))
+        }
+        query["stats"] = encoded.isEmpty ? [["type": "and", "filters": []]] : encoded
+    }
+
+    private static func encode(_ group: ItemSearchStatGroup) -> [[String: Any]] {
         var andFilters: [[String: Any]] = []
-        var stats: [[String: Any]] = []
-        for stat in filters.stats {
+        var extra: [[String: Any]] = []
+        for stat in group.stats {
             if !stat.countIds.isEmpty {
-                let group = stat.countIds.map { id -> [String: Any] in
-                    var filter: [String: Any] = ["id": id]
-                    var value: [String: Any] = [:]
-                    if let min = stat.min { value["min"] = min }
-                    if let max = stat.max { value["max"] = max }
-                    if !value.isEmpty { filter["value"] = value }
-                    return filter
-                }
-                stats.append(["type": "count", "value": ["min": 1], "filters": group])
+                extra.append([
+                    "type": "count",
+                    "value": ["min": stat.min ?? 1],
+                    "filters": stat.countIds.map { statFilter(id: $0, min: nil, max: stat.max, weight: nil) },
+                ])
                 continue
             }
-            var filter: [String: Any] = ["id": stat.tradeId]
-            var value: [String: Any] = [:]
-            if let min = stat.min { value["min"] = min }
-            if let max = stat.max { value["max"] = max }
-            if !value.isEmpty { filter["value"] = value }
-            andFilters.append(filter)
+            andFilters.append(statFilter(id: stat.tradeId, min: stat.min, max: stat.max, weight: group.kind == .weight ? (stat.weight ?? 1) : nil))
         }
-        if !andFilters.isEmpty { stats.append(["type": "and", "filters": andFilters]) }
-        query["stats"] = stats.isEmpty ? [["type": "and", "filters": []]] : stats
+        var encoded: [[String: Any]] = []
+        if !andFilters.isEmpty {
+            var object: [String: Any] = ["type": group.kind.rawValue, "filters": andFilters]
+            if group.kind == .count || group.kind == .weight {
+                var value: [String: Any] = [:]
+                if let min = group.min { value["min"] = min }
+                else if group.kind == .count { value["min"] = 1 }
+                if !value.isEmpty { object["value"] = value }
+            }
+            encoded.append(object)
+        }
+        encoded.append(contentsOf: extra)
+        return encoded
+    }
+
+    private static func statFilter(id: String, min: Double?, max: Double?, weight: Double?) -> [String: Any] {
+        var filter: [String: Any] = ["id": id]
+        var value: [String: Any] = [:]
+        if let min { value["min"] = min }
+        if let max { value["max"] = max }
+        if let weight { value["weight"] = weight }
+        if !value.isEmpty { filter["value"] = value }
+        return filter
     }
 
     private static func putGroup(_ all: inout [String: Any], name: String, values: [String: (min: Double?, max: Double?)]) {

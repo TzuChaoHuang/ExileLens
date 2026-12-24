@@ -30,13 +30,11 @@ final class StatNameIndex {
         var ranked: [(Int, Int, StatSuggestion)] = []
         for stat in stats {
             if let group, !group.isEmpty, stat.group != group { continue }
-            let ranks = [
-                FuzzyMatch.rank(query: query, candidate: stat.zhText),
-                FuzzyMatch.rank(query: query, candidate: stat.enText),
-                FuzzyMatch.rank(query: query, candidate: stat.displayText),
-            ].compactMap { $0 }
-            guard let rank = ranks.min() else { continue }
-            ranked.append((rank, stat.displayText.count, stat))
+            let display = DisplayLanguage.current == .zhHant ? stat.displayText : stat.enText
+            let fields = DisplayLanguage.current == .zhHant ? [stat.zhText, stat.displayText] : [stat.enText, stat.displayText]
+            guard fields.contains(where: { TextMatch.contains(query, in: $0) }) else { continue }
+            let rank = TextMatch.equals(query, display) ? 0 : (display.lowercased().hasPrefix(query.lowercased()) ? 1 : 2)
+            ranked.append((rank, display.count, stat))
         }
         ranked.sort { left, right in
             if left.0 != right.0 { return left.0 < right.0 }
@@ -44,6 +42,11 @@ final class StatNameIndex {
             return left.2.tradeId < right.2.tradeId
         }
         return Array(ranked.prefix(limit).map(\.2))
+    }
+
+    func allDisplayTexts() -> [String] {
+        loadIfNeeded()
+        return stats.map(\.displayText)
     }
 
     private func loadIfNeeded() {
@@ -69,7 +72,6 @@ final class StatNameIndex {
         var labelCounts: [String: Int] = [:]
         for group in groups {
             let groupId = group["id"] as? String ?? ""
-            let groupLabel = group["label"] as? String ?? groupId
             for entry in group["entries"] as? [[String: Any]] ?? [] {
                 guard let tradeId = entry["id"] as? String else { continue }
                 let raw = entry["text"] as? String ?? tradeId
@@ -80,7 +82,7 @@ final class StatNameIndex {
                     group: groupId,
                     zhText: zh,
                     enText: englishById[tradeId.split(separator: "|").first.map(String.init) ?? tradeId] ?? zh,
-                    qualifier: groupLabel
+                    qualifier: groupShort(groupId)
                 ))
             }
         }
@@ -92,6 +94,7 @@ final class StatNameIndex {
             }
             built[index].qualifier = parts.filter { !$0.isEmpty }.joined(separator: " · ")
         }
+        distinguishCollisions(&built)
         return built
     }
 
@@ -116,35 +119,76 @@ final class StatNameIndex {
                 qualifier: localQualifier(tradeId)
             ))
         }
+        distinguishCollisions(&built)
         return built
+    }
+
+    private func distinguishCollisions(_ stats: inout [StatSuggestion]) {
+        var counts: [String: Int] = [:]
+        for stat in stats { counts[stat.displayText, default: 0] += 1 }
+        for index in stats.indices where (counts[stats[index].displayText] ?? 0) > 1 {
+            let extra = collisionQualifier(stats[index])
+            if !extra.isEmpty, !stats[index].qualifier.contains(extra) {
+                stats[index].qualifier = [stats[index].qualifier, extra].filter { !$0.isEmpty }.joined(separator: " · ")
+            }
+        }
+        counts.removeAll()
+        for stat in stats { counts[stat.displayText, default: 0] += 1 }
+        for index in stats.indices where (counts[stats[index].displayText] ?? 0) > 1 {
+            let english = stats[index].enText
+            if !english.isEmpty, english != stats[index].zhText, !stats[index].qualifier.contains(english) {
+                stats[index].qualifier = [stats[index].qualifier, english].filter { !$0.isEmpty }.joined(separator: " · ")
+            }
+        }
+        counts.removeAll()
+        for stat in stats { counts[stat.displayText, default: 0] += 1 }
+        for index in stats.indices where (counts[stats[index].displayText] ?? 0) > 1 {
+            if !stats[index].qualifier.contains(stats[index].tradeId) {
+                stats[index].qualifier = [stats[index].qualifier, stats[index].tradeId].filter { !$0.isEmpty }.joined(separator: " · ")
+            }
+        }
+    }
+
+    private func collisionQualifier(_ stat: StatSuggestion) -> String {
+        switch stat.tradeId {
+        case "pseudo.pseudo_total_all_attributes": return UIStrings.text(.statAllAttributes)
+        case "pseudo.pseudo_total_attributes": return UIStrings.text(.statAttributeTotal)
+        case "skill.lightning_bolt": return UIStrings.text(.statSkillGem)
+        case "skill.unique_breach_lightning_bolt": return UIStrings.text(.statUniqueSkill)
+        default:
+            if stat.tradeId.contains("unique") { return UIStrings.text(.statUniqueSkill) }
+            return ""
+        }
     }
 
     private func groupShort(_ group: String) -> String {
         switch group {
-        case "pseudo": return "偽"
-        case "explicit": return "隨機"
-        case "implicit": return "固定"
-        case "fractured": return "破裂"
-        case "crafted": return "工藝"
-        case "enchant": return "附魔"
-        case "rune": return "增幅"
-        case "desecrated": return "褻瀆"
-        case "sanctum": return "聖域"
-        case "skill": return "技能"
+        case "pseudo": return UIStrings.text(.statPseudo)
+        case "explicit": return UIStrings.text(.statExplicit)
+        case "implicit": return UIStrings.text(.kindImplicit)
+        case "fractured": return UIStrings.text(.kindFractured)
+        case "crafted": return UIStrings.text(.kindCrafted)
+        case "enchant": return UIStrings.text(.kindEnchant)
+        case "rune": return UIStrings.text(.kindRune)
+        case "desecrated": return UIStrings.text(.kindDesecrated)
+        case "sanctum": return UIStrings.text(.statSanctum)
+        case "skill": return UIStrings.text(.statSkill)
         default: return group
         }
     }
 
     private func localQualifier(_ tradeId: String) -> String {
         let hash = tradeId.split(separator: ".").last.map(String.init) ?? tradeId
-        switch hash {
-        case "stat_3484657501", "stat_4052037485": return "局部"
-        case "stat_809229260", "stat_3489782002": return "全域"
-        case "stat_2704225257": return "胸甲"
-        case "stat_3981240776": return "裝備"
-        case "stat_1416406066": return "裝備"
-        case "stat_3984865854": return "胸甲"
-        default: return String(hash.suffix(4))
+        let bare = hash.split(separator: "|").first.map(String.init) ?? hash
+        switch bare {
+        case "stat_3484657501", "stat_4052037485": return UIStrings.text(.statLocal)
+        case "stat_809229260", "stat_3489782002": return UIStrings.text(.statGlobal)
+        case "stat_2704225257", "stat_3984865854": return UIStrings.text(.statChest)
+        case "stat_3981240776", "stat_1416406066": return UIStrings.text(.statEquipment)
+        default:
+            if tradeId.contains("unique") { return UIStrings.text(.statUniqueSkill) }
+            if bare.contains("local") { return UIStrings.text(.statLocal) }
+            return UIStrings.text(.statOtherSource)
         }
     }
 

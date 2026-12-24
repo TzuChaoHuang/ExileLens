@@ -170,17 +170,14 @@ enum PriceFormat {
     static func amount(_ value: Double) -> String {
         if !value.isFinite { return "—" }
         if value >= 100 {
-            let rounded = value.rounded()
-            if rounded >= Double(Int.min) && rounded <= Double(Int.max) {
-                return String(Int(rounded))
-            }
+            if let text = SafeNumber.integerText(value.rounded()) { return text }
             return String(format: "%.0f", value)
         }
         if value >= 10 { return String(format: "%.1f", value) }
         if value >= 1 { return String(format: "%.2f", value) }
         if value >= 0.01 { return String(format: "%.3f", value) }
         if value > 0 { return String(format: "%.4f", value) }
-        if value.rounded() == value { return String(Int(value)) }
+        if let text = SafeNumber.integerText(value) { return text }
         return String(format: "%.2f", value)
     }
 

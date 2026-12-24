@@ -280,7 +280,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             self?.refreshPriceView()
         }
         itemView.onOpenTrade = { [weak self] in
-            guard case .listings(let result) = self?.pricePhase, let url = result.tradeURL else { return }
+            guard let self, !self.resultsStale, case .listings(let result) = self.pricePhase, let url = result.tradeURL else { return }
             NSWorkspace.shared.open(url)
         }
         itemView.onLogin = { [weak self] in self?.onLogin?() }
@@ -439,6 +439,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     private func configurePanel() {
         panel.title = "ExileLens"
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false

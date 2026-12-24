@@ -168,6 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         case .toggleClickThrough:
             toggleClickThrough(reason: "hotkey")
+        case .openSearch:
+            searchWindow.show()
         }
     }
 
@@ -237,7 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         registeredBindings = result.registered
         settingsWindow.conflictMessages = result.conflicts
         if result.conflicts.isEmpty {
-            AppLog.shared.write("hotkeys registered toggle=\(AppSettings.shared.toggleHotkey.displayName) copy=\(AppSettings.shared.copyHotkey.displayName) clickThrough=\(AppSettings.shared.clickThroughHotkey.displayName)")
+            AppLog.shared.write("hotkeys registered toggle=\(AppSettings.shared.toggleHotkey.displayName) copy=\(AppSettings.shared.copyHotkey.displayName) clickThrough=\(AppSettings.shared.clickThroughHotkey.displayName) search=\(AppSettings.shared.searchHotkey.displayName)")
         } else {
             AppLog.shared.write("hotkey conflicts: \(result.conflicts.joined(separator: " | "))")
             settingsWindow.show()
@@ -352,6 +354,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(withTitle: "結束 ExileLens", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
+
+        let editItem = NSMenuItem(title: "編輯", action: nil, keyEquivalent: "")
+        let editMenu = NSMenu(title: "編輯")
+        editMenu.addItem(withTitle: "剪下", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "拷貝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "貼上", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "全選", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        main.addItem(editItem)
         return main
     }
 

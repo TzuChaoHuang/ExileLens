@@ -71,22 +71,33 @@ enum TradeCategoryCatalog {
         ("currency.idol", "神像", "Idol"),
     ]
 
+    private static var labelCache: [String: String] = [:]
+    private static var cachedLanguage: String?
+
     static func label(_ id: String) -> String {
-        if let official = officialLabel(id) { return official }
+        precomputeLabels()
+        if let cached = labelCache[id] { return cached }
         guard let option = options.first(where: { $0.id == id }) else { return id }
         return DisplayLanguage.current == .zhHant ? option.zh.trimmingCharacters(in: .whitespaces) : option.en
     }
 
-    private static func officialLabel(_ id: String) -> String? {
+    private static func precomputeLabels() {
+        let language = DisplayLanguage.current.rawValue
+        if cachedLanguage == language, !labelCache.isEmpty { return }
+        cachedLanguage = language
+        labelCache.removeAll()
+        for option in options {
+            labelCache[option.id] = DisplayLanguage.current == .zhHant ? option.zh.trimmingCharacters(in: .whitespaces) : option.en
+        }
         for group in OfficialTradeData.filters(language: DisplayLanguage.current) where (group["id"] as? String) == "type_filters" {
             for filter in group["filters"] as? [[String: Any]] ?? [] where (filter["id"] as? String) == "category" {
-                let options = (filter["option"] as? [String: Any])?["options"] as? [[String: Any]] ?? []
-                if let match = options.first(where: { ($0["id"] as? String) == id }) {
-                    return match["text"] as? String
+                let official = (filter["option"] as? [String: Any])?["options"] as? [[String: Any]] ?? []
+                for match in official {
+                    guard let id = match["id"] as? String, let text = match["text"] as? String, !id.isEmpty else { continue }
+                    labelCache[id] = text
                 }
             }
         }
-        return nil
     }
 
     static func label(forItemCategory category: String?) -> String {

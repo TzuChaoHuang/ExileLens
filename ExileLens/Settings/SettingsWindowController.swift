@@ -12,6 +12,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let toggleHotkeyLabel = NSTextField(labelWithString: "")
     private let copyHotkeyLabel = NSTextField(labelWithString: "")
     private let clickThroughHotkeyLabel = NSTextField(labelWithString: "")
+    private let searchHotkeyLabel = NSTextField(labelWithString: "")
 
     private var recordingAction: HotkeyAction?
     private var recordMonitor: Any?
@@ -25,7 +26,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 660),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
@@ -124,6 +125,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let toggleRow = hotkeyRow(title: HotkeyAction.toggleOverlay.title, valueLabel: toggleHotkeyLabel, action: #selector(recordToggleHotkey))
         let copyHotkeyRow = hotkeyRow(title: HotkeyAction.copyItem.title, valueLabel: copyHotkeyLabel, action: #selector(recordCopyHotkey))
         let clickThroughHotkeyRow = hotkeyRow(title: HotkeyAction.toggleClickThrough.title, valueLabel: clickThroughHotkeyLabel, action: #selector(recordClickThroughHotkey))
+        let searchHotkeyRow = hotkeyRow(title: HotkeyAction.openSearch.title, valueLabel: searchHotkeyLabel, action: #selector(recordSearchHotkey))
 
         let resetButton = makeButton("還原預設快速鍵", action: #selector(resetHotkeys))
         let hint = NSTextField(wrappingLabelWithString: "按「更改」後再按下新的組合鍵。Esc 取消錄製。若快速鍵被占用或互相重複，這裡會顯示衝突。設定會在結束 App 後保留。")
@@ -133,7 +135,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let rows: [NSView] = [
             title, permissionLabel, permissionButtons,
             opacityRow, clickThroughCheckbox, showOnLaunchCheckbox, copyRow,
-            toggleRow, copyHotkeyRow, clickThroughHotkeyRow, resetButton, conflictLabel, hint
+            toggleRow, copyHotkeyRow, clickThroughHotkeyRow, searchHotkeyRow, resetButton, conflictLabel, hint
         ]
         for view in rows {
             stack.addArrangedSubview(view)
@@ -180,6 +182,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         toggleHotkeyLabel.stringValue = settings.toggleHotkey.displayName
         copyHotkeyLabel.stringValue = settings.copyHotkey.displayName
         clickThroughHotkeyLabel.stringValue = settings.clickThroughHotkey.displayName
+        searchHotkeyLabel.stringValue = settings.searchHotkey.displayName
         refreshConflictLabel()
     }
 
@@ -227,6 +230,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         case .toggleOverlay: return toggleHotkeyLabel
         case .copyItem: return copyHotkeyLabel
         case .toggleClickThrough: return clickThroughHotkeyLabel
+        case .openSearch: return searchHotkeyLabel
         case .hideOverlay: return nil
         }
     }
@@ -261,6 +265,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     @objc private func recordToggleHotkey() { startRecording(.toggleOverlay) }
     @objc private func recordCopyHotkey() { startRecording(.copyItem) }
     @objc private func recordClickThroughHotkey() { startRecording(.toggleClickThrough) }
+    @objc private func recordSearchHotkey() { startRecording(.openSearch) }
 
     @objc private func resetHotkeys() {
         AppSettings.shared.resetHotkeys()

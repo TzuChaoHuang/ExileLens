@@ -21,6 +21,7 @@ final class AppSettings {
         static let toggleHotkey = "toggleHotkey"
         static let copyHotkey = "copyHotkey"
         static let clickThroughHotkey = "clickThroughHotkey"
+        static let searchHotkey = "searchHotkey"
         static let copyShortcut = "gameCopyShortcut"
         static let showOnLaunch = "showOverlayOnLaunch"
         static let quickPriceCheck = "priceCheckQuickMode"
@@ -86,11 +87,20 @@ final class AppSettings {
         }
     }
 
+    var searchHotkey: HotkeyChord {
+        get { loadChord(Key.searchHotkey) ?? .searchDefault }
+        set {
+            saveChord(newValue, key: Key.searchHotkey)
+            notify()
+        }
+    }
+
     func hotkey(for action: HotkeyAction) -> HotkeyChord? {
         switch action {
         case .toggleOverlay: return toggleHotkey
         case .copyItem: return copyHotkey
         case .toggleClickThrough: return clickThroughHotkey
+        case .openSearch: return searchHotkey
         case .hideOverlay: return nil
         }
     }
@@ -100,6 +110,7 @@ final class AppSettings {
         case .toggleOverlay: toggleHotkey = chord
         case .copyItem: copyHotkey = chord
         case .toggleClickThrough: clickThroughHotkey = chord
+        case .openSearch: searchHotkey = chord
         case .hideOverlay: break
         }
     }
@@ -112,7 +123,8 @@ final class AppSettings {
         [
             .toggleOverlay: toggleHotkey,
             .copyItem: copyHotkey,
-            .toggleClickThrough: clickThroughHotkey
+            .toggleClickThrough: clickThroughHotkey,
+            .openSearch: searchHotkey
         ]
     }
 
@@ -146,6 +158,7 @@ final class AppSettings {
         toggleHotkey = .toggleDefault
         copyHotkey = .copyDefault
         clickThroughHotkey = .clickThroughDefault
+        searchHotkey = .searchDefault
     }
 
     private func registerDefaults() {

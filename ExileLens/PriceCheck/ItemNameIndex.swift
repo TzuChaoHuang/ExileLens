@@ -16,6 +16,7 @@ struct ItemSuggestion: Equatable {
     var category: String?
     var uniqueBase: String?
     var kind: Kind
+    var legacy: Bool = false
 
     var usesNameQuery: Bool { namespace == "UNIQUE" }
 
@@ -42,11 +43,30 @@ struct ItemSuggestion: Equatable {
     }
 }
 
+enum TextMatch {
+    static func contains(_ typed: String, in candidate: String) -> Bool {
+        let needle = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty, !candidate.isEmpty else { return false }
+        return candidate.range(of: needle, options: [.caseInsensitive]) != nil
+    }
+
+    static func equals(_ typed: String, _ candidate: String) -> Bool {
+        let needle = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return false }
+        return candidate.compare(needle, options: [.caseInsensitive]) == .orderedSame
+    }
+}
+
 final class ItemNameIndex {
     static let shared = ItemNameIndex()
 
     private var loaded = false
     private var suggestions: [ItemSuggestion] = []
+
+    var officialCount: Int {
+        loadIfNeeded()
+        return suggestions.count
+    }
 
     func suggest(_ raw: String, limit: Int = 20) -> [ItemSuggestion] {
         loadIfNeeded()
@@ -54,16 +74,10 @@ final class ItemNameIndex {
         guard !query.isEmpty else { return [] }
         var ranked: [(Int, Int, ItemSuggestion)] = []
         for item in suggestions {
-            let ranks = [
-                rank(query, item.displayName),
-                rank(query, item.zhName),
-                rank(query, item.enName),
-                rank(query, item.zhBase ?? ""),
-                rank(query, item.enBase ?? ""),
-                FuzzyMatch.rank(query: query, candidate: TradeCategoryCatalog.label(forItemCategory: item.category)),
-            ].compactMap { $0 }
-            guard let rank = ranks.min() else { continue }
-            ranked.append((rank, item.displayName.count, item))
+            let display = item.displayName
+            guard TextMatch.contains(query, in: display) else { continue }
+            let rank = TextMatch.equals(query, display) ? 0 : (display.lowercased().hasPrefix(query.lowercased()) ? 1 : 2)
+            ranked.append((rank, display.count, item))
         }
         ranked.sort { left, right in
             if left.0 != right.0 { return left.0 < right.0 }
@@ -73,7 +87,7 @@ final class ItemNameIndex {
         var seen = Set<String>()
         var result: [ItemSuggestion] = []
         for entry in ranked {
-            let key = "\(entry.2.namespace)::\(entry.2.enName)::\(entry.2.enBase ?? "")::\(entry.2.displayName)"
+            let key = "\(entry.2.namespace)::\(entry.2.enName)::\(entry.2.enBase ?? "")::\(entry.2.legacy)::\(entry.2.displayName)"
             if seen.contains(key) { continue }
             seen.insert(key)
             result.append(entry.2)
@@ -86,13 +100,8 @@ final class ItemNameIndex {
         loadIfNeeded()
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
-        let folded = compact(query)
-        let matches = suggestions.filter {
-            compact($0.displayName) == folded
-                || compact($0.zhName) == folded
-                || compact($0.enName) == folded
-        }
-        let uniqueKeys = Set(matches.map { "\($0.namespace)::\($0.enName)::\($0.enBase ?? "")" })
+        let matches = suggestions.filter { TextMatch.equals(query, $0.displayName) }
+        let uniqueKeys = Set(matches.map { "\($0.namespace)::\($0.enName)::\($0.enBase ?? "")::\($0.legacy)" })
         guard uniqueKeys.count == 1 else { return nil }
         return matches.first
     }
@@ -102,18 +111,9 @@ final class ItemNameIndex {
         return exactMatch(text)
     }
 
-    private func rank(_ query: String, _ candidate: String) -> Int? {
-        guard !candidate.isEmpty else { return nil }
-        if let direct = FuzzyMatch.rank(query: query, candidate: candidate) { return direct }
-        let compactQuery = compact(query)
-        let compactCandidate = compact(candidate)
-        if compactCandidate == compactQuery { return 0 }
-        if compactCandidate.contains(compactQuery), compactQuery.count >= 2 { return 2 }
-        return nil
-    }
-
-    private func compact(_ text: String) -> String {
-        FuzzyMatch.normalize(text).replacingOccurrences(of: " ", with: "")
+    func suggestion(displayName: String) -> ItemSuggestion? {
+        loadIfNeeded()
+        return suggestions.first { $0.displayName == displayName }
     }
 
     private func loadIfNeeded() {
@@ -126,52 +126,215 @@ final class ItemNameIndex {
     private func officialSuggestions() -> [ItemSuggestion] {
         guard let chinese = try? ParserDataStore.shared.languageData("cmn-Hant"),
               let english = try? ParserDataStore.shared.languageData("en") else { return [] }
+        let zhGroups = OfficialTradeData.items(language: .zhHant)
+        let enGroups = OfficialTradeData.items(language: .english)
+        guard !zhGroups.isEmpty else { return [] }
+
         var baseByChinese: [String: ItemRecord] = [:]
         for item in chinese.items where item.namespace == "ITEM" || item.namespace == "GEM" {
             baseByChinese[item.name] = item
         }
+        var englishByRef: [String: ItemRecord] = [:]
+        for item in english.items where item.namespace == "ITEM" || item.namespace == "GEM" {
+            if englishByRef[item.refName] == nil { englishByRef[item.refName] = item }
+        }
         var uniqueByNameBase: [String: ItemRecord] = [:]
+        var uniqueNamesByChinese: [String: Set<String>] = [:]
         for item in chinese.items where item.namespace == "UNIQUE" {
             uniqueByNameBase["\(item.name)::\(item.uniqueBase ?? "")"] = item
+            uniqueNamesByChinese[item.name, default: []].insert(item.refName)
         }
+
+        var resolvedBase: [String: String] = [:]
+        for (name, record) in baseByChinese {
+            resolvedBase[name] = record.refName
+        }
+        resolveOfficialBases(zhGroups: zhGroups, enGroups: enGroups, resolved: &resolvedBase)
+
         var built: [ItemSuggestion] = []
-        for group in OfficialTradeData.items(language: .zhHant) {
-            for entry in group["entries"] as? [[String: Any]] ?? [] {
+        for group in zhGroups {
+            let groupId = group["id"] as? String ?? ""
+            let zhEntries = group["entries"] as? [[String: Any]] ?? []
+            let enEntries = enGroups.first(where: { ($0["id"] as? String) == groupId })?["entries"] as? [[String: Any]] ?? []
+            let uniqueEnglish = resolveUniqueNames(
+                zhEntries: zhEntries,
+                enEntries: enEntries,
+                resolvedBase: resolvedBase,
+                uniqueByNameBase: uniqueByNameBase,
+                uniqueNamesByChinese: uniqueNamesByChinese
+            )
+            var uniqueIndex = 0
+            for entry in zhEntries {
                 let zhType = entry["type"] as? String ?? ""
                 let zhName = entry["name"] as? String
                 let unique = ((entry["flags"] as? [String: Any])?["unique"] as? Bool) == true
+                let legacy = (entry["disc"] as? String) == "legacy"
                 if unique, let zhName {
-                    let base = baseByChinese[zhType]
-                    let englishBase = base?.refName ?? ""
-                    guard let uniqueRecord = uniqueByNameBase["\(zhName)::\(englishBase)"] ?? chinese.items.first(where: { $0.namespace == "UNIQUE" && $0.name == zhName && ($0.uniqueBase == englishBase || englishBase.isEmpty) }) else { continue }
-                    let legacy = (entry["disc"] as? String) == "legacy"
-                    let zhLabel = (entry["text"] as? String) ?? "\(zhName) \(zhType)"
+                    let englishName = uniqueEnglish[uniqueIndex]
+                    uniqueIndex += 1
+                    guard let englishName, !englishName.isEmpty else { continue }
+                    let englishBase = resolvedBase[zhType] ?? ""
+                    let label = (entry["text"] as? String) ?? "\(zhName) \(zhType)"
+                    let category = baseByChinese[zhType]?.category
+                        ?? englishByRef[englishBase]?.category
+                        ?? uniqueByNameBase["\(zhName)::\(englishBase)"]?.category
                     built.append(ItemSuggestion(
-                        zhName: legacy ? zhLabel : zhName,
-                        enName: uniqueRecord.refName,
+                        zhName: label,
+                        enName: englishName,
                         zhBase: zhType,
-                        enBase: englishBase.isEmpty ? uniqueRecord.uniqueBase : englishBase,
+                        enBase: englishBase.isEmpty ? nil : englishBase,
                         namespace: "UNIQUE",
-                        category: base?.category,
-                        uniqueBase: englishBase.isEmpty ? uniqueRecord.uniqueBase : englishBase,
-                        kind: .unique
+                        category: category,
+                        uniqueBase: englishBase.isEmpty ? nil : englishBase,
+                        kind: .unique,
+                        legacy: legacy
                     ))
-                } else if !zhType.isEmpty, let record = baseByChinese[zhType] {
+                } else if !zhType.isEmpty, let englishName = resolvedBase[zhType] {
+                    let record = baseByChinese[zhType] ?? englishByRef[englishName]
                     built.append(ItemSuggestion(
                         zhName: zhType,
-                        enName: record.refName,
+                        enName: englishName,
                         zhBase: nil,
                         enBase: nil,
-                        namespace: record.namespace,
-                        category: record.category,
+                        namespace: record?.namespace ?? "ITEM",
+                        category: record?.category ?? englishByRef[englishName]?.category,
                         uniqueBase: nil,
-                        kind: record.namespace == "GEM" ? .gem : .base
+                        kind: (record?.namespace ?? englishByRef[englishName]?.namespace) == "GEM" ? .gem : .base,
+                        legacy: legacy
                     ))
                 }
             }
         }
-        _ = english
         return built
+    }
+
+    private func resolveOfficialBases(zhGroups: [[String: Any]], enGroups: [[String: Any]], resolved: inout [String: String]) {
+        var allTypes = Set<String>()
+        for group in zhGroups {
+            for entry in group["entries"] as? [[String: Any]] ?? [] {
+                if let type = entry["type"] as? String, !type.isEmpty { allTypes.insert(type) }
+            }
+        }
+        var changed = true
+        while changed {
+            changed = false
+            for name in allTypes where resolved[name] == nil {
+                if name.hasPrefix("符鍛"), let rest = resolved[String(name.dropFirst(2))] {
+                    resolved[name] = "Runeforged \(rest)"
+                    changed = true
+                } else if name.hasPrefix("符煉"), let rest = resolved[String(name.dropFirst(2))] {
+                    resolved[name] = "Runemastered \(rest)"
+                    changed = true
+                }
+            }
+        }
+        for group in zhGroups {
+            let groupId = group["id"] as? String ?? ""
+            let zhTypes = (group["entries"] as? [[String: Any]] ?? []).compactMap { entry -> String? in
+                guard ((entry["flags"] as? [String: Any])?["unique"] as? Bool) != true else { return nil }
+                return entry["type"] as? String
+            }
+            let enTypes = (enGroups.first(where: { ($0["id"] as? String) == groupId })?["entries"] as? [[String: Any]] ?? []).compactMap { entry -> String? in
+                guard ((entry["flags"] as? [String: Any])?["unique"] as? Bool) != true else { return nil }
+                return entry["type"] as? String
+            }
+            fillLocalGaps(zhTypes: zhTypes, enTypes: enTypes, resolved: &resolved)
+        }
+        let aliases = [
+            "腐蝕": "Corrosion",
+            "短引線 I": "Short Fuse I",
+            "短引線 II": "Short Fuse II",
+        ]
+        for (name, english) in aliases where resolved[name] == nil {
+            resolved[name] = english
+        }
+    }
+
+    private func fillLocalGaps(zhTypes: [String], enTypes: [String], resolved: inout [String: String]) {
+        for index in zhTypes.indices where resolved[zhTypes[index]] == nil {
+            var previous: String?
+            var next: String?
+            if index > 0 {
+                for cursor in stride(from: index - 1, through: 0, by: -1) where resolved[zhTypes[cursor]] != nil {
+                    previous = resolved[zhTypes[cursor]]
+                    break
+                }
+            }
+            if index + 1 < zhTypes.count {
+                for cursor in (index + 1)..<zhTypes.count where resolved[zhTypes[cursor]] != nil {
+                    next = resolved[zhTypes[cursor]]
+                    break
+                }
+            }
+            guard let previous, let next,
+                  let previousIndex = enTypes.firstIndex(of: previous),
+                  let nextIndex = enTypes[(previousIndex + 1)...].firstIndex(of: next) else { continue }
+            let zhGap = zhTypes[(index)...].prefix { resolved[$0] == nil && $0 != zhTypes[nextZhIndex(zhTypes, after: index, resolved: resolved)] }
+            let start = zhTypes[..<index].lastIndex(where: { resolved[$0] != nil }).map { $0 + 1 } ?? 0
+            let end = nextZhIndex(zhTypes, after: index, resolved: resolved)
+            let missing = zhTypes[start..<end].filter { resolved[$0] == nil }
+            let englishGap = Array(enTypes[(previousIndex + 1)..<nextIndex])
+            let used = Set(zhTypes[start..<end].compactMap { resolved[$0] })
+            let unused = englishGap.filter { !used.contains($0) }
+            if missing.count == unused.count, missing.count == zhGap.count || missing == Array(zhTypes[start..<end]) {
+                for (zhName, enName) in zip(missing, unused) {
+                    resolved[zhName] = enName
+                }
+            }
+        }
+    }
+
+    private func nextZhIndex(_ zhTypes: [String], after index: Int, resolved: [String: String]) -> Int {
+        if index + 1 < zhTypes.count {
+            for cursor in (index + 1)..<zhTypes.count where resolved[zhTypes[cursor]] != nil {
+                return cursor
+            }
+        }
+        return zhTypes.count
+    }
+
+    private func resolveUniqueNames(
+        zhEntries: [[String: Any]],
+        enEntries: [[String: Any]],
+        resolvedBase: [String: String],
+        uniqueByNameBase: [String: ItemRecord],
+        uniqueNamesByChinese: [String: Set<String>]
+    ) -> [String?] {
+        let zhUniques = zhEntries.filter { (($0["flags"] as? [String: Any])?["unique"] as? Bool) == true }
+        let enUniques = enEntries.filter { (($0["flags"] as? [String: Any])?["unique"] as? Bool) == true }
+        var names = Array<String?>(repeating: nil, count: zhUniques.count)
+        for (index, entry) in zhUniques.enumerated() {
+            let zhName = entry["name"] as? String ?? ""
+            let englishBase = resolvedBase[entry["type"] as? String ?? ""] ?? ""
+            if let record = uniqueByNameBase["\(zhName)::\(englishBase)"] {
+                names[index] = record.refName
+            } else if uniqueNamesByChinese[zhName]?.count == 1 {
+                names[index] = uniqueNamesByChinese[zhName]?.first
+            }
+        }
+        let bases = Set(zhUniques.compactMap { resolvedBase[$0["type"] as? String ?? ""] })
+        for base in bases {
+            let zhCurrent = zhUniques.indices.filter {
+                resolvedBase[zhUniques[$0]["type"] as? String ?? ""] == base && (zhUniques[$0]["disc"] as? String) != "legacy"
+            }
+            let enCurrent = enUniques.filter {
+                ($0["type"] as? String) == base && ($0["disc"] as? String) != "legacy"
+            }
+            guard zhCurrent.count == enCurrent.count, !zhCurrent.isEmpty else { continue }
+            for (offset, zhIndex) in zhCurrent.enumerated() where names[zhIndex] == nil {
+                names[zhIndex] = enCurrent[offset]["name"] as? String
+            }
+        }
+        for (index, entry) in zhUniques.enumerated() where names[index] == nil {
+            let zhName = entry["name"] as? String
+            let zhType = entry["type"] as? String
+            if let match = zhUniques.indices.first(where: {
+                names[$0] != nil && zhUniques[$0]["name"] as? String == zhName && zhUniques[$0]["type"] as? String == zhType
+            }) {
+                names[index] = names[match]
+            }
+        }
+        return names
     }
 
     private func bundledSuggestions() -> [ItemSuggestion] {
