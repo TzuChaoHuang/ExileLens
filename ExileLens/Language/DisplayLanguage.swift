@@ -41,7 +41,14 @@ enum UIStrings {
         }
     }
 
-    enum Key {
+    static func relocalized(_ text: String) -> String {
+        for key in Key.allCases where key.zhHant == text || key.english == text {
+            return Self.text(key)
+        }
+        return text
+    }
+
+    enum Key: CaseIterable {
         case appName
         case rarity
         case itemLevel

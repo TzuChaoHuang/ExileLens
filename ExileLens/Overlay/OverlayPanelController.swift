@@ -124,9 +124,12 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             priceFilters = []
             fixtureNote = nil
             resultsStale = false
+            priceGeneration += 1
+            pricePhase = .idle
             itemView.show(item: item)
+            rebuildDisplayedFilters()
+            refreshPriceView()
             resizePanel(expanded: false)
-            startPriceCheck()
         case .failure(let error):
             currentItem = nil
             priceGeneration += 1

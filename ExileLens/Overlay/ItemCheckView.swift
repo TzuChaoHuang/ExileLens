@@ -113,7 +113,7 @@ final class ItemCheckView: NSView {
 
     func show(item: ParsedItemResult) {
         presentation = .item(item)
-        pricePhase = .loading(UIStrings.text(.priceLoading))
+        pricePhase = .idle
         filters = []
         selectedListing = nil
         selectedListingID = nil
@@ -655,7 +655,11 @@ final class ItemCheckView: NSView {
         tier.alignment = .center
         tier.widthAnchor.constraint(equalToConstant: 28).isActive = true
 
-        let statLabel = ItemTranslator.displayedStat(stat)
+        let clipboardLanguage: String? = {
+            if case .item(let item) = presentation { return item.language }
+            return nil
+        }()
+        let statLabel = ItemTranslator.displayedStat(stat, clipboardLanguage: clipboardLanguage)
         let text = ItemCheckStyle.label(statLabel, font: .systemFont(ofSize: 12), color: enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
         text.alignment = .center
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

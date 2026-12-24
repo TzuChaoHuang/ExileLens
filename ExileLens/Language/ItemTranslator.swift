@@ -64,21 +64,21 @@ enum ItemTranslator {
     private static func displayedMatcher(_ stat: ParsedStatLine, clipboardLanguage: String?) -> String {
         let current = DisplayLanguage.current.parserLanguage
         guard let currentData = try? ParserDataStore.shared.languageData(current) else { return stat.matcher }
-        let currentStat = currentData.stat(ref: stat.ref)
-            ?? stat.tradeIds.values.flatMap({ $0 }).compactMap { currentData.stat(tradeId: $0) }.first
+        let currentStat = localizedStat(ref: stat.ref, tradeIds: stat.tradeIds, in: currentData)
         guard let currentStat else { return stat.matcher }
         if currentStat.matchers.contains(where: { $0.string == stat.matcher }) {
             return stat.matcher
         }
-        let languages = [clipboardLanguage, "cmn-Hant", "en"].compactMap { $0 }
-        for language in languages {
-            guard let data = try? ParserDataStore.shared.languageData(language),
-                  let source = data.stat(ref: stat.ref) ?? stat.tradeIds.values.flatMap({ $0 }).compactMap({ data.stat(tradeId: $0) }).first,
-                  let index = source.matchers.firstIndex(where: { $0.string == stat.matcher }),
-                  currentStat.matchers.indices.contains(index) else { continue }
-            return currentStat.matchers[index].string
+        if let source = sourceMatcher(stat, clipboardLanguage: clipboardLanguage),
+           let aligned = alignedMatcher(source, in: currentStat) {
+            return aligned.string
         }
-        return currentStat.matchers.first?.string ?? stat.matcher
+        if let option = stat.roll?.option,
+           let aligned = currentStat.matchers.first(where: { sameOption($0.value, option) && !$0.negate })
+            ?? currentStat.matchers.first(where: { sameOption($0.value, option) }) {
+            return aligned.string
+        }
+        return stat.matcher
     }
 
     static func translatedItemName(_ name: String) -> String? {
@@ -202,19 +202,91 @@ enum ItemTranslator {
         if let matched = stat.matchers.first(where: { ListingMatch.matcherMatches($0.string, line: cleaned) }) {
             return matched.string
         }
-        if let english = try? ParserDataStore.shared.languageData("en") {
-            let englishStat = english.stat(tradeId: stat.tradeIds.values.flatMap { $0 }.first ?? "") ?? english.stat(ref: stat.ref)
-            if let englishMatcher = englishStat?.matchers.first(where: { ListingMatch.matcherMatches($0.string, line: cleaned) }),
-               let index = englishStat?.matchers.firstIndex(where: { $0.string == englishMatcher.string }),
-               stat.matchers.indices.contains(index) {
-                return stat.matchers[index].string
-            }
-            if englishStat?.matchers.contains(where: { $0.negate && ListingMatch.matcherMatches($0.string, line: cleaned) }) == true,
-               let negated = stat.matchers.first(where: \.negate) {
-                return negated.string
+        for language in ["en", "cmn-Hant"] {
+            guard let data = try? ParserDataStore.shared.languageData(language),
+                  let sourceStat = localizedStat(ref: stat.ref, tradeIds: stat.tradeIds, in: data),
+                  let source = sourceStat.matchers.first(where: { ListingMatch.matcherMatches($0.string, line: cleaned) }) else { continue }
+            if let aligned = alignedMatcher(source, in: stat) {
+                return aligned.string
             }
         }
-        return stat.matchers.first?.string
+        if stat.matchers.count == 1 {
+            return stat.matchers[0].string
+        }
+        return nil
+    }
+
+    private static func localizedStat(ref: String, tradeIds: [String: [String]], in data: ParserLanguageData) -> StatRecord? {
+        if let stat = data.stat(ref: ref), sharesTradeId(stat, tradeIds) || stat.tradeIds.isEmpty || tradeIds.isEmpty {
+            return stat
+        }
+        let ids = tradeIds.values.flatMap { $0 }
+        for id in ids {
+            if let stat = data.stat(tradeId: id), stat.ref == ref || sharesTradeId(stat, tradeIds) {
+                return stat
+            }
+        }
+        return data.stat(ref: ref) ?? ids.compactMap { data.stat(tradeId: $0) }.first
+    }
+
+    private static func sharesTradeId(_ stat: StatRecord, _ tradeIds: [String: [String]]) -> Bool {
+        let left = Set(stat.tradeIds.values.flatMap { $0 })
+        let right = Set(tradeIds.values.flatMap { $0 })
+        if left.isEmpty || right.isEmpty { return true }
+        return !left.isDisjoint(with: right)
+    }
+
+    private static func sourceMatcher(_ stat: ParsedStatLine, clipboardLanguage: String?) -> StatMatcherRecord? {
+        var languages: [String] = []
+        if let clipboardLanguage, !clipboardLanguage.isEmpty { languages.append(clipboardLanguage) }
+        for language in ["cmn-Hant", "en"] where !languages.contains(language) {
+            languages.append(language)
+        }
+        for language in languages {
+            guard let data = try? ParserDataStore.shared.languageData(language),
+                  let source = localizedStat(ref: stat.ref, tradeIds: stat.tradeIds, in: data),
+                  let matcher = source.matchers.first(where: { $0.string == stat.matcher }) else { continue }
+            return matcher
+        }
+        if let option = stat.roll?.option {
+            for language in languages {
+                guard let data = try? ParserDataStore.shared.languageData(language),
+                      let source = localizedStat(ref: stat.ref, tradeIds: stat.tradeIds, in: data),
+                      let matcher = source.matchers.first(where: { sameOption($0.value, option) }) else { continue }
+                return matcher
+            }
+        }
+        return nil
+    }
+
+    private static func alignedMatcher(_ source: StatMatcherRecord, in target: StatRecord) -> StatMatcherRecord? {
+        var candidates = target.matchers
+        if let value = source.value {
+            let valued = candidates.filter { sameOption($0.value, value) }
+            guard !valued.isEmpty else { return nil }
+            candidates = valued
+        }
+        let polarized = candidates.filter { $0.negate == source.negate }
+        if !polarized.isEmpty {
+            candidates = polarized
+        } else if source.negate || candidates.contains(where: \.negate) {
+            return nil
+        }
+        if candidates.count == 1 { return candidates[0] }
+        if source.value != nil {
+            return candidates.first { sameOption($0.value, source.value) && $0.negate == source.negate }
+        }
+        return nil
+    }
+
+    private static func sameOption(_ left: Double?, _ right: Double?) -> Bool {
+        guard let left, let right else { return false }
+        return abs(left - right) < 0.000_1
+    }
+
+    private static func sameOption(_ left: Double?, _ right: Double) -> Bool {
+        guard let left else { return false }
+        return abs(left - right) < 0.000_1
     }
 
     private static func sharesTradeId(_ left: StatRecord, _ right: StatRecord) -> Bool {

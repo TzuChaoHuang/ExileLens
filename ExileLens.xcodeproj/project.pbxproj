@@ -44,6 +44,7 @@
 		9D306345B2A61B6432486633 /* CurrencyExchangeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F077F9291A4758E736D326D /* CurrencyExchangeClient.swift */; };
 		A4CC2474CBDC1139914754C7 /* ItemParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5D0CCC75B82524A311BA5F /* ItemParser.swift */; };
 		A5CE2CF174F6D15C79D7029A /* ItemCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 352343478C6642B69AD2E9B3 /* ItemCheckView.swift */; };
+		AD97CEDF71D48E5EFDDBB448 /* TradeUniqueSupplement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6F76C68B144B5FAF5FC52A /* TradeUniqueSupplement.swift */; };
 		B39E513B0F7FD2AAA4D109FF /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2272161657D45058A9E805D7 /* AppSettings.swift */; };
 		B4B32ABFDAC0503A312D6E84 /* ItemCompare.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2AC4022E1A72312DD83499D /* ItemCompare.swift */; };
 		B5C2D1A6D109D3B03A18C151 /* StatNameIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07CA2D639F2AE8F76164A5B5 /* StatNameIndex.swift */; };
@@ -94,6 +95,7 @@
 		434FF92934F07BBCE09425BD /* ItemCopyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemCopyService.swift; sourceTree = "<group>"; };
 		48895AB2221E7F67998BBA2D /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		4B5D0CCC75B82524A311BA5F /* ItemParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemParser.swift; sourceTree = "<group>"; };
+		4B6F76C68B144B5FAF5FC52A /* TradeUniqueSupplement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeUniqueSupplement.swift; sourceTree = "<group>"; };
 		501969CDC4CE06B827FB7EFE /* ParserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParserData.swift; sourceTree = "<group>"; };
 		505006418C5A4406D9EE3267 /* AccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPermission.swift; sourceTree = "<group>"; };
 		5F1C3E5C120666069E22D722 /* PriceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceModels.swift; sourceTree = "<group>"; };
@@ -289,6 +291,7 @@
 				4B5D0CCC75B82524A311BA5F /* ItemParser.swift */,
 				501969CDC4CE06B827FB7EFE /* ParserData.swift */,
 				F4BF3C9B8993E2D8D183A1B3 /* Phase3Verifier.swift */,
+				4B6F76C68B144B5FAF5FC52A /* TradeUniqueSupplement.swift */,
 			);
 			path = Parser;
 			sourceTree = "<group>";
@@ -413,6 +416,7 @@
 				CDED333F9FE6AA7EE986365D /* TradeQueryBuilder.swift in Sources */,
 				3F45B278D49A059EC76A036F /* TradeRateLimiter.swift in Sources */,
 				1B9A1802E479EB35030B1C6D /* TradeSession.swift in Sources */,
+				AD97CEDF71D48E5EFDDBB448 /* TradeUniqueSupplement.swift in Sources */,
 				F8C1148B676E7A0BADAF315E /* TradeWebFetcher.swift in Sources */,
 				149FD28FFD78F420888F50E9 /* main.swift in Sources */,
 			);

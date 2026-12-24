@@ -72,6 +72,25 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private var searchStarted = false
     private var selectionLocked = false
     private var statEditorExpanded = false
+    private var searchStatus: SearchStatus = .hint
+
+    private enum SearchStatus {
+        case hint
+        case locked
+        case choose
+        case noMatch
+        case pasted
+        case changed
+        case searching
+        case needSelection
+        case needStat
+        case pasteLocked
+        case validation
+        case found(Int, Int)
+        case noListings
+        case failed(PriceCheckFailure)
+        case quote(Double)
+    }
 
     override init() {
         window = NSWindow(
@@ -83,7 +102,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         super.init()
         configureWindow()
         buildContent()
-        statusLabel.stringValue = UIStrings.text(.searchHint)
+        setStatus(.hint)
         refreshActionButtons()
     }
 
@@ -151,18 +170,40 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
                 }
             }
         }
+        let selectedGroup = statTargetPopup.selectedItem?.representedObject as? String
+        let selectedLogic = statLogicPopup.selectedItem?.representedObject as? String
+        let pendingThreshold = statThresholdField.stringValue
+        let pendingStat = statField.stringValue
+        let pendingMin = statMinField.stringValue
+        let pendingMax = statMaxField.stringValue
+        let pendingWeight = statWeightField.stringValue
         refreshStatTargetPopup()
+        if let selectedGroup {
+            selectPopup(statTargetPopup, value: selectedGroup)
+        }
+        if let selectedLogic {
+            selectPopup(statLogicPopup, value: selectedLogic)
+        }
+        statThresholdField.stringValue = pendingThreshold
+        statField.stringValue = pendingStat
+        statMinField.stringValue = pendingMin
+        statMaxField.stringValue = pendingMax
+        statWeightField.stringValue = pendingWeight
         refreshGroupVisibility()
         refreshStatEditorVisibility()
-        suggestionTable.reloadData()
-        statSuggestionTable.reloadData()
+        if !selectionLocked, !queryField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            refreshSuggestions(updateStatus: false)
+        } else {
+            suggestionTable.reloadData()
+        }
+        if !statField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            refreshStatSuggestions()
+        } else {
+            statSuggestionTable.reloadData()
+        }
         resultTable.reloadData()
         refreshChips()
-        if selectionLocked {
-            statusLabel.stringValue = UIStrings.format(.searchLocked, lockedDisplayName())
-        } else if !loading {
-            statusLabel.stringValue = UIStrings.text(.searchHint)
-        }
+        renderStatus()
         refreshActionButtons()
     }
 
@@ -261,7 +302,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         selectPopup(categoryPopup, value: "armour.helmet")
         applyCategoryChange()
         refreshChips()
-        statusLabel.stringValue = UIStrings.text(.searchHint)
+        setStatus(.hint)
     }
 
     func showPreviewExpanded() {
@@ -289,7 +330,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         }
         refreshStatEditorVisibility()
         refreshChips()
-        statusLabel.stringValue = UIStrings.text(.conditionsChanged)
+        setStatus(.changed)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -480,7 +521,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         configureNumberField(statMinField, placeholder: "≥", tip: UIStrings.text(.groupStats))
         configureNumberField(statMaxField, placeholder: "≤", tip: UIStrings.text(.groupStats))
         configureNumberField(statWeightField, placeholder: UIStrings.text(.statWeight), tip: UIStrings.text(.statWeight))
-        configureNumberField(statThresholdField, placeholder: UIStrings.text(.groupThreshold), tip: UIStrings.text(.groupThreshold))
+        configureNumberField(statThresholdField, placeholder: UIStrings.text(.groupThreshold), tip: UIStrings.text(.groupThreshold), width: 96)
         statWeightField.stringValue = "1"
 
         statField.placeholderString = UIStrings.text(.groupStats)
@@ -883,13 +924,13 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         popup.translatesAutoresizingMaskIntoConstraints = false
     }
 
-    private func configureNumberField(_ field: NSTextField, placeholder: String, tip: String) {
+    private func configureNumberField(_ field: NSTextField, placeholder: String, tip: String, width: CGFloat = 64) {
         field.placeholderString = placeholder
         field.font = .systemFont(ofSize: 12)
         field.delegate = self
         field.toolTip = tip
         field.translatesAutoresizingMaskIntoConstraints = false
-        field.widthAnchor.constraint(equalToConstant: 64).isActive = true
+        field.widthAnchor.constraint(equalToConstant: width).isActive = true
     }
 
     private func configureTable(_ table: NSTableView, columns: [(String, String, CGFloat)]) {
@@ -946,7 +987,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
     }
 
-    private func refreshSuggestions() {
+    private func refreshSuggestions(updateStatus: Bool = true) {
         let generation = suggestionGeneration
         let query = queryField.stringValue
         let found = ItemNameIndex.shared.suggest(query)
@@ -954,14 +995,13 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         suggestions = found
         suggestionTable.reloadData()
         updateSuggestionSpace()
+        guard updateStatus else { return }
         if selectionLocked {
-            statusLabel.stringValue = UIStrings.format(.searchLocked, lockedDisplayName())
+            setStatus(.locked)
         } else if suggestions.isEmpty {
-            statusLabel.stringValue = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? UIStrings.text(.searchHint)
-                : UIStrings.text(.searchNoMatch)
+            setStatus(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .hint : .noMatch)
         } else {
-            statusLabel.stringValue = UIStrings.text(.searchChoose)
+            setStatus(.choose)
         }
     }
 
@@ -1017,7 +1057,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         }
         applyCategoryChange()
         refreshChips()
-        statusLabel.stringValue = UIStrings.format(.searchLocked, suggestion.displayName)
+        setStatus(.locked)
         conditionsEdited()
     }
 
@@ -1043,7 +1083,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         suggestionTable.reloadData()
         updateSuggestionSpace()
         refreshChips()
-        statusLabel.stringValue = UIStrings.text(.searchHint)
+        setStatus(.hint)
     }
 
     private func clearConditions() {
@@ -1077,8 +1117,8 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func currentFilters() -> ItemSearchFilters? {
-        if let reason = validationError() {
-            statusLabel.stringValue = reason
+        if validationError() != nil {
+            setStatus(.validation)
             return nil
         }
         var filters = ItemSearchFilters()
@@ -1193,7 +1233,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         if searchStarted || tradeURL != nil || !listings.isEmpty {
             resultsStale = true
             tradeURL = nil
-            statusLabel.stringValue = UIStrings.text(.conditionsChanged)
+            setStatus(.changed)
         }
         refreshActionButtons()
     }
@@ -1489,19 +1529,23 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func refreshStatTargetPopup() {
+        let selected = statTargetPopup.selectedItem?.representedObject as? String
         let items = statGroups.enumerated().map { index, group in
             ("\(index)", "\(index + 1) · \(groupTitle(group.kind))")
         }
         configurePopup(statTargetPopup, items: items.isEmpty ? [("0", "1 · \(UIStrings.text(.statGroupAnd))")] : items)
+        if let selected, statTargetPopup.itemArray.contains(where: { ($0.representedObject as? String) == selected }) {
+            selectPopup(statTargetPopup, value: selected)
+        }
     }
 
     private func addSelectedStat() {
         guard let selectedStat else {
-            statusLabel.stringValue = UIStrings.text(.searchNeedStat)
+            setStatus(.needStat)
             return
         }
-        if let reason = SearchNumber.invalidReason(minText: statMinField.stringValue, maxText: statMaxField.stringValue) {
-            statusLabel.stringValue = reason
+        if SearchNumber.invalidReason(minText: statMinField.stringValue, maxText: statMaxField.stringValue) != nil {
+            setStatus(.validation)
             return
         }
         let index = currentStatGroupIndex()
@@ -1577,7 +1621,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
 
     @objc private func pasteClipboard() {
         if selectionLocked {
-            statusLabel.stringValue = UIStrings.text(.pasteLocked)
+            setStatus(.pasteLocked)
             return
         }
         let text = NSPasteboard.general.string(forType: .string) ?? ""
@@ -1586,13 +1630,13 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             pastedItem = item
             selectedSuggestion = nil
             selectionLocked = true
-            queryField.stringValue = item.name
+            queryField.stringValue = ItemTranslator.displayedItemName(item)
             queryField.isEditable = false
             suggestions = []
             suggestionTable.reloadData()
             updateSuggestionSpace()
             populateFromPaste(item)
-            statusLabel.stringValue = UIStrings.format(.pastedItem, ItemTranslator.displayedItemName(item))
+            setStatus(.pasted)
             conditionsEdited()
         case .failure:
             pastedItem = nil
@@ -1625,7 +1669,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         } else if typed.isEmpty, filters.hasAnyCondition || !(filters.category ?? "").isEmpty {
             filters.uniqueName = nil
         } else {
-            statusLabel.stringValue = UIStrings.text(.searchNeedSelection)
+            setStatus(.needSelection)
             return
         }
         let body = ItemSearchQuery.body(filters: filters)
@@ -1635,7 +1679,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         listings = []
         resultTable.reloadData()
         resultsStale = false
-        statusLabel.stringValue = UIStrings.text(.searching)
+        setStatus(.searching)
         refreshActionButtons()
         searchGeneration += 1
         let generation = searchGeneration
@@ -1657,20 +1701,20 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             tradeURL = result.tradeURL
             resultTable.reloadData()
             if result.total == 0 {
-                statusLabel.stringValue = UIStrings.text(.noListingsShort)
+                setStatus(.noListings)
             } else {
-                statusLabel.stringValue = UIStrings.format(.searchFound, result.total, result.listings.count)
+                setStatus(.found(result.total, result.listings.count))
             }
         case .failed(let failure):
             listings = []
             tradeURL = nil
             resultTable.reloadData()
-            statusLabel.stringValue = "\(failure.title)。\(failure.detail)"
+            setStatus(.failed(failure))
         case .currency(let quote):
             listings = []
             tradeURL = nil
             resultTable.reloadData()
-            statusLabel.stringValue = "\(PriceFormat.amount(quote.unitExalted)) \(UIStrings.text(.exalted))"
+            setStatus(.quote(quote.unitExalted))
         case .idle, .loading:
             break
         }
@@ -1680,6 +1724,49 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     @objc private func openTrade() {
         guard !resultsStale, !loading, let tradeURL else { return }
         NSWorkspace.shared.open(tradeURL)
+    }
+
+    private func setStatus(_ status: SearchStatus) {
+        searchStatus = status
+        renderStatus()
+    }
+
+    private func renderStatus() {
+        switch searchStatus {
+        case .hint:
+            statusLabel.stringValue = UIStrings.text(.searchHint)
+        case .locked:
+            statusLabel.stringValue = UIStrings.format(.searchLocked, lockedDisplayName())
+        case .choose:
+            statusLabel.stringValue = UIStrings.text(.searchChoose)
+        case .noMatch:
+            statusLabel.stringValue = UIStrings.text(.searchNoMatch)
+        case .pasted:
+            statusLabel.stringValue = UIStrings.format(.pastedItem, pastedItem.map(ItemTranslator.displayedItemName) ?? lockedDisplayName())
+        case .changed:
+            statusLabel.stringValue = UIStrings.text(.conditionsChanged)
+        case .searching:
+            statusLabel.stringValue = UIStrings.text(.searching)
+        case .needSelection:
+            statusLabel.stringValue = UIStrings.text(.searchNeedSelection)
+        case .needStat:
+            statusLabel.stringValue = UIStrings.text(.searchNeedStat)
+        case .pasteLocked:
+            statusLabel.stringValue = UIStrings.text(.pasteLocked)
+        case .validation:
+            statusLabel.stringValue = validationError()
+                ?? SearchNumber.invalidReason(minText: statMinField.stringValue, maxText: statMaxField.stringValue)
+                ?? UIStrings.text(.invalidNumber)
+        case .found(let total, let shown):
+            statusLabel.stringValue = UIStrings.format(.searchFound, total, shown)
+        case .noListings:
+            statusLabel.stringValue = UIStrings.text(.noListingsShort)
+        case .failed(let failure):
+            let separator = DisplayLanguage.current == .english ? ". " : "。"
+            statusLabel.stringValue = "\(UIStrings.relocalized(failure.title))\(separator)\(UIStrings.relocalized(failure.detail))"
+        case .quote(let amount):
+            statusLabel.stringValue = "\(PriceFormat.amount(amount)) \(UIStrings.text(.exalted))"
+        }
     }
 }
 

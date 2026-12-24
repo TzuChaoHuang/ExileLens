@@ -78,6 +78,7 @@ enum PriceVerifier {
             record("mace-high-tier-preset", !highTierT3.isEmpty && highTierT3.allSatisfy { !$0.enabled }, highTierT3.map(\.title).joined(separator: ","))
             verifyGearQueries(record: record)
             verifyAutocomplete(record: record)
+            verifyBilingual(record: record)
 
             if let reduced = item.modifiers.flatMap(\.stats).first(where: { $0.ref == "#% increased Attribute Requirements" }) {
                 let text = ItemCheckStyle.statText(reduced)
@@ -472,12 +473,118 @@ enum PriceVerifier {
         }
         record("category-helmet-no-block", !SearchApplicability.equipmentKeys(for: "armour.helmet").contains("block") && SearchApplicability.equipmentKeys(for: "weapon.sceptre").contains("spirit") && !SearchApplicability.equipmentKeys(for: "weapon.bow").contains("reload_time") && SearchApplicability.equipmentKeys(for: "weapon.crossbow").contains("reload_time") && !SearchApplicability.miscNumberKeys(for: "armour.helmet").contains("gem_level"), "helmet=\(SearchApplicability.equipmentKeys(for: "armour.helmet").sorted())")
         record("resistance-multiplier", ResistanceMath.contribution(tradeId: "explicit.stat_2901986750", minimum: 10) == 30 && ResistanceMath.contribution(tradeId: "explicit.stat_2915988346", minimum: 10) == 20, "all=\(ResistanceMath.contribution(tradeId: "explicit.stat_2901986750", minimum: 10)) dual=\(ResistanceMath.contribution(tradeId: "explicit.stat_2915988346", minimum: 10))")
-        record("status-label", OfficialTradeData.filterText(group: "status_filters", id: "status") == nil && UIStrings.text(.statusFilter) == "狀態", UIStrings.text(.statusFilter))
+        let expectedStatus = DisplayLanguage.current == .english ? "Status" : "狀態"
+        record("status-label", OfficialTradeData.filterText(group: "status_filters", id: "status") == nil && UIStrings.text(.statusFilter) == expectedStatus, UIStrings.text(.statusFilter))
         if let ringText = Phase3Verifier.loadSample("zh-magic-ring"), case .success(let ring) = ItemParser.parseClipboard(ringText) {
             let chineseBase = ring.baseType.flatMap { $0 == ring.infoRef ? nil : $0 } ?? (try? ParserDataStore.shared.languageData("cmn-Hant"))?.items.first(where: { $0.refName == ring.infoRef })?.name
             record("magic-ring-chinese-base", chineseBase == "金光戒指" || ring.baseType == "金光戒指", "base=\(ring.baseType ?? "nil") info=\(ring.infoRef) resolved=\(chineseBase ?? "nil")")
         } else {
             record("magic-ring-chinese-base", false, "magic ring sample missing")
+        }
+    }
+
+    private static func verifyBilingual(record: (String, Bool, String) -> Void) {
+        let previous = DisplayLanguage.previewOverride
+        defer {
+            DisplayLanguage.previewOverride = previous
+            StatNameIndex.shared.reload()
+        }
+        for language in [DisplayLanguage.zhHant, DisplayLanguage.english] {
+            DisplayLanguage.previewOverride = language
+            StatNameIndex.shared.reload()
+            let tag = language == .english ? "en" : "zh"
+            record("status-label-\(tag)", UIStrings.text(.statusFilter) == (language == .english ? "Status" : "狀態"), UIStrings.text(.statusFilter))
+            record("threshold-label-\(tag)", UIStrings.text(.groupThreshold) == (language == .english ? "Threshold" : "門檻"), UIStrings.text(.groupThreshold))
+            record("price-idle-\(tag)", UIStrings.text(.priceIdle) == (language == .english ? "No price check yet." : "尚未查價。"), UIStrings.text(.priceIdle))
+
+            if let skill = try? ParserDataStore.shared.languageData("cmn-Hant"),
+               let stat = skill.stat(ref: "# to Level of all # Skills"),
+               let blink = stat.matchers.first(where: { $0.value == 3 }) {
+                let roll = ParsedRoll(
+                    unscalable: false,
+                    legacy: false,
+                    dp: false,
+                    value: 2,
+                    min: 2,
+                    max: 2,
+                    option: 3,
+                    hasRange: false,
+                    parts: [ParsedRollPart(value: 2, min: nil, max: nil)]
+                )
+                let line = ParsedStatLine(ref: stat.ref, matcher: blink.string, roll: roll, tradeIds: stat.tradeIds)
+                let text = ItemTranslator.displayedStat(line, clipboardLanguage: "cmn-Hant")
+                let ok = language == .english
+                    ? text.localizedCaseInsensitiveContains("Blink") && !text.localizedCaseInsensitiveContains("Arc")
+                    : text.contains("閃現") && !text.contains("電弧")
+                record("blink-skill-\(tag)", ok, text)
+            } else {
+                record("blink-skill-\(tag)", false, "skill matcher missing")
+            }
+
+            if let block = try? ParserDataStore.shared.languageData("cmn-Hant"),
+               let stat = block.stat(ref: "# Life gained when you Block"),
+               let lost = stat.matchers.first(where: { $0.negate }),
+               let gained = stat.matchers.first(where: { !$0.negate }) {
+                let lostRoll = ParsedRoll(unscalable: false, legacy: false, dp: false, value: 5, min: 5, max: 5, option: nil, hasRange: false, parts: [ParsedRollPart(value: 5, min: nil, max: nil)])
+                let gainedRoll = lostRoll
+                let lostText = ItemTranslator.displayedStat(ParsedStatLine(ref: stat.ref, matcher: lost.string, roll: lostRoll, tradeIds: stat.tradeIds), clipboardLanguage: "cmn-Hant")
+                let gainedText = ItemTranslator.displayedStat(ParsedStatLine(ref: stat.ref, matcher: gained.string, roll: gainedRoll, tradeIds: stat.tradeIds), clipboardLanguage: "cmn-Hant")
+                let lostOK = language == .english ? lostText.localizedCaseInsensitiveContains("Lose") : lostText.contains("失去")
+                let gainedOK = language == .english ? gainedText.localizedCaseInsensitiveContains("gained") && !gainedText.localizedCaseInsensitiveContains("Lose") : gainedText.contains("獲得") && !gainedText.contains("失去")
+                record("polarity-lost-\(tag)", lostOK, lostText)
+                record("polarity-gained-\(tag)", gainedOK, gainedText)
+            } else {
+                record("polarity-lost-\(tag)", false, "block matcher missing")
+            }
+
+            let gold = ItemNameIndex.shared.suggest(language == .english ? "Gold Amu" : "帝金")
+            let goldOK = gold.contains(where: { $0.enName == "Gold Amulet" }) && gold.allSatisfy { suggestion in
+                language == .english ? !suggestion.displayName.contains("帝金") : !suggestion.displayName.localizedCaseInsensitiveContains("Gold Amulet")
+            }
+            record("suggestions-current-language-\(tag)", goldOK, gold.map(\.displayName).joined(separator: " | "))
+
+            let crossLanguage = ItemNameIndex.shared.suggest(language == .english ? "帝金" : "Gold Amu")
+            record(
+                "suggestions-cross-language-query-\(tag)",
+                crossLanguage.contains(where: { $0.enName == "Gold Amulet" }) && crossLanguage.allSatisfy { suggestion in
+                    language == .english ? !suggestion.displayName.contains("帝金") : !suggestion.displayName.localizedCaseInsensitiveContains("Gold Amulet")
+                },
+                crossLanguage.map(\.displayName).joined(separator: " | ")
+            )
+
+            let stats = StatNameIndex.shared.suggest(language == .english ? "maximum Life" : "最大生命", limit: 12)
+            let statsOK = !stats.isEmpty && stats.allSatisfy { suggestion in
+                suggestion.isDisplayable
+                    && !suggestion.displayText.contains(suggestion.tradeId)
+                    && (language == .english
+                        ? suggestion.displayText.range(of: #"[\u4e00-\u9fff]"#, options: .regularExpression) == nil
+                        : suggestion.displayText.range(of: #"[A-Za-z]{4,}"#, options: .regularExpression) == nil || suggestion.displayText.contains("生命"))
+            }
+            record("stat-suggestions-current-language-\(tag)", statsOK, stats.map(\.displayText).joined(separator: " | "))
+
+            let legacyQuery = language == .english ? "Constricting Command" : "限制之令"
+            let legacyHits = ItemNameIndex.shared.suggest(legacyQuery, limit: 20)
+            let marker = language == .english ? "(Legacy)" : "(舊版)"
+            let legacyOK = legacyHits.contains(where: { $0.legacy && $0.displayName.contains(marker) })
+                && legacyHits.filter(\.legacy).allSatisfy { $0.displayName.contains(marker) }
+                && Set(legacyHits.map(\.displayName)).count == legacyHits.map(\.displayName).count
+            record("legacy-marker-\(tag)", legacyOK, legacyHits.map(\.displayName).joined(separator: " | "))
+
+            let pasted = """
+            物品種類: 十字弓
+            稀有度: 傳奇
+            破門者
+            堅固十字弓
+            """
+            switch ItemParser.parseClipboard(pasted) {
+            case .success(let item):
+                let displayed = ItemTranslator.displayedItemName(item)
+                let ok = item.infoRef == "Gatecrasher" && item.baseType == "堅固十字弓" && item.name == "破門者"
+                    && (language == .english ? displayed == "Gatecrasher" : displayed == "破門者")
+                record("parse-gatecrasher-\(tag)", ok, "\(item.name) \(item.infoRef) display=\(displayed)")
+            case .failure:
+                record("parse-gatecrasher-\(tag)", false, "item.unknown")
+            }
         }
     }
 

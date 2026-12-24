@@ -221,7 +221,8 @@ final class ParserDataStore {
     private func load(_ language: String) throws -> ParserLanguageData {
         let strings = try loadStrings(language)
         let reference = language == "en" ? strings : try loadStrings("en")
-        let items = try loadItems(language)
+        var items = try loadItems(language)
+        items.append(contentsOf: TradeUniqueSupplement.missingRecords(language: language, existing: items))
         let stats = try loadStats(language)
         return ParserLanguageData(
             language: language,

@@ -7,12 +7,24 @@ struct StatSuggestion: Equatable {
     var enText: String
     var qualifier: String
 
-    var displayText: String {
-        let base: String
+    var currentText: String {
         switch DisplayLanguage.current {
-        case .zhHant: base = zhText
-        case .english: base = enText
+        case .zhHant: return zhText
+        case .english: return enText
         }
+    }
+
+    var isDisplayable: Bool {
+        let text = currentText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return false }
+        if text == tradeId { return false }
+        if text.contains(tradeId) { return false }
+        return true
+    }
+
+    var displayText: String {
+        let base = currentText
+        guard !base.isEmpty else { return "" }
         return qualifier.isEmpty ? base : "\(base) · \(qualifier)"
     }
 }
@@ -37,7 +49,8 @@ final class StatNameIndex {
         for stat in stats {
             if let group, !group.isEmpty, stat.group != group { continue }
             let display = stat.displayText
-            let fields = [stat.zhText, stat.enText, stat.displayText]
+            guard stat.isDisplayable else { continue }
+            let fields = [stat.zhText, stat.enText, stat.displayText].filter { !$0.isEmpty }
             guard fields.contains(where: { TextMatch.contains(query, in: $0) }) else { continue }
             let rank = TextMatch.equals(query, display) || TextMatch.equals(query, stat.zhText) || TextMatch.equals(query, stat.enText) ? 0 : (fields.contains { $0.lowercased().hasPrefix(query.lowercased()) } ? 1 : 2)
             ranked.append((rank, display.count, stat))
@@ -52,7 +65,7 @@ final class StatNameIndex {
 
     func allDisplayTexts() -> [String] {
         loadIfNeeded()
-        return stats.map(\.displayText)
+        return stats.filter(\.isDisplayable).map(\.displayText)
     }
 
     func suggestion(tradeId: String) -> StatSuggestion? {
@@ -86,8 +99,8 @@ final class StatNameIndex {
                 guard let tradeId = entry["id"] as? String else { continue }
                 let hash = tradeId.split(separator: "|").first.map(String.init) ?? tradeId
                 let raw = clean(entry["text"] as? String ?? "")
-                let zh = !raw.isEmpty ? raw : (chineseById[tradeId] ?? chineseById[hash] ?? tradeId)
-                let en = englishById[tradeId] ?? englishById[hash] ?? zh
+                let zh = !raw.isEmpty ? raw : (chineseById[tradeId] ?? chineseById[hash] ?? "")
+                let en = englishById[tradeId] ?? englishById[hash] ?? ""
                 labelCounts["\(groupId)::\(zh)", default: 0] += 1
                 built.append(StatSuggestion(
                     tradeId: tradeId,
@@ -145,19 +158,13 @@ final class StatNameIndex {
             }
         }
         counts.removeAll()
-        for stat in stats { counts[stat.displayText, default: 0] += 1 }
-        for index in stats.indices where (counts[stats[index].displayText] ?? 0) > 1 {
-            let english = stats[index].enText
-            if !english.isEmpty, english != stats[index].zhText, !stats[index].qualifier.contains(english) {
-                stats[index].qualifier = [stats[index].qualifier, english].filter { !$0.isEmpty }.joined(separator: " · ")
-            }
-        }
-        counts.removeAll()
-        for stat in stats { counts[stat.displayText, default: 0] += 1 }
-        for index in stats.indices where (counts[stats[index].displayText] ?? 0) > 1 {
-            if !stats[index].qualifier.contains(stats[index].tradeId) {
-                stats[index].qualifier = [stats[index].qualifier, stats[index].tradeId].filter { !$0.isEmpty }.joined(separator: " · ")
-            }
+        for stat in stats where stat.isDisplayable { counts[stat.displayText, default: 0] += 1 }
+        var ordinals: [String: Int] = [:]
+        for index in stats.indices where stats[index].isDisplayable && (counts[stats[index].displayText] ?? 0) > 1 {
+            let key = stats[index].displayText
+            ordinals[key, default: 0] += 1
+            let marker = DisplayLanguage.current == .english ? "(\(ordinals[key]!))" : "（\(ordinals[key]!)）"
+            stats[index].qualifier = [stats[index].qualifier, marker].filter { !$0.isEmpty }.joined(separator: " · ")
         }
     }
 

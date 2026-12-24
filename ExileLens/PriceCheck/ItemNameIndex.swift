@@ -26,8 +26,17 @@ struct ItemSuggestion: Equatable {
             if kind == .unique, let zhBase, !zhBase.isEmpty, !zhName.contains(zhBase) { return "\(zhName) \(zhBase)" }
             return zhName
         case .english:
-            if kind == .unique, let enBase, !enBase.isEmpty, !enName.contains(enBase) { return "\(enName) \(enBase)" }
-            return enName
+            var name = enName
+            if kind == .unique, let enBase, !enBase.isEmpty, !name.contains(enBase) {
+                name = "\(name) \(enBase)"
+            }
+            if legacy {
+                let marker = "(\(UIStrings.text(.legacySuffix)))"
+                if !name.contains(marker) {
+                    name = "\(name) \(marker)"
+                }
+            }
+            return name
         }
     }
 

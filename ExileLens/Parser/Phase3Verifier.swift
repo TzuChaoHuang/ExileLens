@@ -20,6 +20,7 @@ enum Phase3Verifier {
         "zh-real-rare-ring",
         "zh-real-rare-amulet",
         "zh-real-rare-shield",
+        "zh-unique-gatecrasher",
     ]
 
     static let expectations: [String: [String: String]] = [
@@ -69,6 +70,14 @@ enum Phase3Verifier {
             "category": "Shield",
             "itemClass": "塔盾",
         ],
+        "zh-unique-gatecrasher": [
+            "name": "破門者",
+            "baseType": "堅固十字弓",
+            "infoRef": "Gatecrasher",
+            "rarity": "Unique",
+            "category": "Crossbow",
+            "itemClass": "十字弓",
+        ],
     ]
 
     static func run() -> [String: Any] {
@@ -88,6 +97,7 @@ enum Phase3Verifier {
                 failures += record(name: "\(name)-cr", text: cr, into: &samples, expectationName: name)
             }
         }
+        failures += verifyMissingUniques(into: &samples)
         let report: [String: Any] = [
             "ok": failures == 0,
             "failures": failures,
@@ -156,6 +166,94 @@ enum Phase3Verifier {
             }
         }
         return nil
+    }
+
+    private static func verifyMissingUniques(into samples: inout [[String: Any]]) -> Int {
+        let cases: [(String, String, String, String)] = [
+            ("噬咬狂風", "連身鎧甲", "The Biting Gale", "胸甲"),
+            ("塑金者", "建造錘", "Goldshaper", "單手錘"),
+            ("扎伊達的長壽", "戒指", "Zaida's Longevity", "戒指"),
+            ("札爾特之怒", "譴責魔符", "Zalatl's Ire", "魔符"),
+            ("熔火信條", "板甲腰帶", "Molten Tenet", "腰帶"),
+            ("破門者", "堅固十字弓", "Gatecrasher", "十字弓"),
+            ("納歐瑪之誓", "旅人外衣", "Vow of Naoma", "胸甲"),
+            ("綺夢", "薩滿披肩", "Reverie", "胸甲"),
+            ("艾許特拉之路", "戒指", "Eshtera's Path", "戒指"),
+            ("薩弗林的決心", "戒指", "Safrin's Resolve", "戒指"),
+            ("賓登之角", "鏽蝕巨盔", "Horns of Brynden", "頭部"),
+            ("赦免宣言", "拋光護手", "Pledge of Absolution", "手套"),
+        ]
+        var failures = 0
+        for (name, base, english, itemClass) in cases {
+            let text = """
+            物品種類: \(itemClass)
+            稀有度: 傳奇
+            \(name)
+            \(base)
+            """
+            switch ItemParser.parseClipboard(text) {
+            case .success(let item):
+                let ok = item.name == name && item.baseType == base && item.infoRef == english && item.infoRef != "Legacy of Gatecrasher"
+                samples.append([
+                    "name": "unique-\(name)",
+                    "ok": ok,
+                    "parsed": item.summary(),
+                    "error": ok ? "" : "expected \(english) on \(base), got \(item.infoRef) \(item.baseType ?? "")",
+                ])
+                if !ok { failures += 1 }
+            case .failure(let error):
+                let message: String
+                switch error {
+                case .message(let detail): message = detail
+                }
+                samples.append(["name": "unique-\(name)", "ok": false, "error": message])
+                failures += 1
+            }
+        }
+        let soulCore = """
+        物品種類: 十字弓
+        稀有度: 傳奇
+        傳承．破門者
+        堅固十字弓
+        """
+        switch ItemParser.parseClipboard(soulCore) {
+        case .success(let item):
+            let confused = item.infoRef == "Gatecrasher" || item.name == "破門者"
+            samples.append([
+                "name": "unique-soul-core-not-gatecrasher",
+                "ok": !confused,
+                "parsed": item.summary(),
+                "error": confused ? "soul core parsed as Gatecrasher" : "",
+            ])
+            if confused { failures += 1 }
+        case .failure:
+            samples.append(["name": "unique-soul-core-not-gatecrasher", "ok": true, "parsed": "item.unknown"])
+        }
+        let english = """
+        Item Class: Crossbows
+        Rarity: Unique
+        Gatecrasher
+        Sturdy Crossbow
+        """
+        switch ItemParser.parseClipboard(english) {
+        case .success(let item):
+            let ok = item.name == "Gatecrasher" && item.baseType == "Sturdy Crossbow" && item.infoRef == "Gatecrasher"
+            samples.append([
+                "name": "unique-gatecrasher-en",
+                "ok": ok,
+                "parsed": item.summary(),
+                "error": ok ? "" : "expected Gatecrasher, got \(item.name) \(item.infoRef)",
+            ])
+            if !ok { failures += 1 }
+        case .failure(let error):
+            let message: String
+            switch error {
+            case .message(let detail): message = detail
+            }
+            samples.append(["name": "unique-gatecrasher-en", "ok": false, "error": message])
+            failures += 1
+        }
+        return failures
     }
 
     static func loadSample(_ name: String) -> String? {

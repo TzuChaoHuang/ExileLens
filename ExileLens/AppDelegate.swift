@@ -21,12 +21,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         applyPreviewLanguage()
-        refreshLocalizedWindows()
-        NSApp.mainMenu = buildMainMenu()
-        setupStatusItem()
-        wireCallbacks()
-        frontmost.start()
-
         AppLog.shared.write("launch pid=\(ProcessInfo.processInfo.processIdentifier) trusted=\(AccessibilityPermission.isTrusted)")
         if CommandLine.arguments.contains("--verify-network") {
             AppLog.shared.write("phase2 verification launch")
@@ -55,15 +49,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil
         )
         if CommandLine.arguments.contains("--preview-language-chooser") {
+            installChooserChrome()
             languageChooser.showChooser()
             return
         }
         if CommandLine.arguments.contains("--preview-settings") {
+            installChrome()
             applySettings()
             settingsWindow.show()
             return
         }
         if let preview = previewRequest() {
+            installChrome()
             applySettings()
             if case .search(let query) = preview {
                 searchWindow.showPreview(query: query)
@@ -107,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if !DisplayLanguage.hasChosenLanguage {
+            installChooserChrome()
             languageChooser.onChoose = { [weak self] _ in
                 self?.startNormalUI()
             }
@@ -117,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !DisplayLanguage.hasChosenLanguage {
+        if !languageReady {
             languageChooser.showChooser()
             return true
         }
@@ -157,7 +155,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private var languageReady: Bool {
+        DisplayLanguage.hasChosenLanguage || previewLaunch
+    }
+
+    private var previewLaunch: Bool {
+        CommandLine.arguments.contains(where: { $0.hasPrefix("--preview-") })
+    }
+
+    private func requireLanguage() -> Bool {
+        if languageReady { return true }
+        languageChooser.showChooser()
+        return false
+    }
+
     private func handleHotkey(_ action: HotkeyAction) {
+        guard requireLanguage() else { return }
         switch action {
         case .toggleOverlay:
             overlay.toggle(reason: "hotkey-toggle")
@@ -243,8 +256,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func languageDidChange() {
         StatNameIndex.shared.reload()
-        NSApp.mainMenu = buildMainMenu()
-        setupStatusItem()
+        guard languageReady else { return }
+        if startedNormalUI || previewLaunch {
+            installChrome()
+        }
         refreshLocalizedWindows()
         applySettings()
     }
@@ -257,9 +272,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tradeLoginWindow.refreshLanguage()
     }
 
+    private func installChooserChrome() {
+        NSApp.mainMenu = buildChooserMenu()
+        if let statusItem {
+            NSStatusBar.system.removeStatusItem(statusItem)
+            self.statusItem = nil
+        }
+    }
+
+    private func installChrome() {
+        refreshLocalizedWindows()
+        NSApp.mainMenu = buildMainMenu()
+        setupStatusItem()
+        wireCallbacks()
+        frontmost.start()
+    }
+
     private func startNormalUI() {
         guard !startedNormalUI else { return }
         startedNormalUI = true
+        installChrome()
         applySettings()
         registerHotkeys()
         overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
@@ -375,6 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func openSettings() {
+        guard requireLanguage() else { return }
         settingsWindow.show()
     }
 
@@ -406,6 +439,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateClickThroughMenuItem()
     }
 
+    private func buildChooserMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "結束 ExileLens / Quit ExileLens", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+        return main
+    }
+
     private func buildMainMenu() -> NSMenu {
         let main = NSMenu()
         let appItem = NSMenuItem()
@@ -432,32 +475,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showOverlayFromMenu() {
+        guard requireLanguage() else { return }
         overlay.show(reason: "menu-show")
         registerEscapeHotkeyIfNeeded()
     }
 
     @objc private func hideOverlayFromMenu() {
+        guard requireLanguage() else { return }
         overlay.hide(reason: "menu-hide")
         unregisterEscapeHotkey()
     }
 
     @objc private func openSearchFromMenu() {
+        guard requireLanguage() else { return }
         searchWindow.show()
     }
 
-    @objc private func toggleClickThroughFromMenu() { toggleClickThrough(reason: "menu") }
+    @objc private func toggleClickThroughFromMenu() {
+        guard requireLanguage() else { return }
+        toggleClickThrough(reason: "menu")
+    }
     @objc private func openSettingsFromMenu() { openSettings() }
-    @objc private func copyFromMenu() { runCopyTest() }
-    @objc private func openNetworkCheckFromMenu() { networkCheckWindow.showAndFocus() }
+    @objc private func copyFromMenu() {
+        guard requireLanguage() else { return }
+        runCopyTest()
+    }
+    @objc private func openNetworkCheckFromMenu() {
+        guard requireLanguage() else { return }
+        networkCheckWindow.showAndFocus()
+    }
     @objc private func parseClipboardFromMenu() {
+        guard requireLanguage() else { return }
         let text = NSPasteboard.general.string(forType: .string) ?? ""
         overlay.show(reason: "parse-clipboard")
         registerEscapeHotkeyIfNeeded()
         overlay.showParseResult(text)
     }
-    @objc private func openTradeLoginFromMenu() { tradeLoginWindow.showAndLoad() }
-    @objc private func requestPermissionFromMenu() { requestPermission() }
-    @objc private func openAccessibilityFromMenu() { AccessibilityPermission.openSystemSettings() }
+    @objc private func openTradeLoginFromMenu() {
+        guard requireLanguage() else { return }
+        tradeLoginWindow.showAndLoad()
+    }
+    @objc private func requestPermissionFromMenu() {
+        guard requireLanguage() else { return }
+        requestPermission()
+    }
+    @objc private func openAccessibilityFromMenu() {
+        guard requireLanguage() else { return }
+        AccessibilityPermission.openSystemSettings()
+    }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
 
     private enum PreviewRequest {
