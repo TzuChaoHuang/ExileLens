@@ -32,7 +32,7 @@ Develop builds are published as GitHub prereleases:
 - Current develop prerelease: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.16-dev.22
 - Current develop zip: `ExileLens-0.4.16-dev.22.app.zip`
 
-The repository is private, so downloading a prerelease requires signing in to GitHub with access to the repository.
+The repository is public. Downloading a prerelease does not require signing in to GitHub.
 
 The app is ad-hoc signed. If Gatekeeper blocks it, right-click the app and choose Open, or clear the quarantine attribute:
 

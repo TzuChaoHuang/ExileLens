@@ -44,7 +44,7 @@ Develop builds use a prerelease suffix plus the build number:
 - The update archive signature is verified before the app is replaced.
 - Settings, hotkeys, and history stay in the existing app support and defaults locations because the bundle identifier does not change.
 
-The repository is private, so an unauthenticated app cannot download the appcast or the zip. Do not embed a GitHub token in the app. In-app updates need a public feed and public download URLs later.
+The repository is public. An unauthenticated app can download the appcast and the zip. Do not embed a GitHub token in the app.
 
 Sparkle public EdDSA key (`SUPublicEDKey`): `ZGpQiCItY11+4btPWmfEf+Kyj0PFQGn0vFzhIVWEpck=`
 

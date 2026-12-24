@@ -44,7 +44,7 @@ develop 建置使用預發行後綴加上 build 號：
 - 替換 App 前會驗證更新檔簽章。
 - 設定、快速鍵與歷史紀錄留在原本的位置，因為 bundle identifier 不變。
 
-儲存庫目前是私人的，未登入的 App 無法下載 appcast 或壓縮檔。不要把 GitHub token 放進 App。之後若要讓 App 內更新可用，需要公開的 feed 與公開下載網址。
+儲存庫是公開的。未登入的 App 可以下載 appcast 與壓縮檔。不要把 GitHub token 放進 App。
 
 Sparkle 公鑰（`SUPublicEDKey`）：`ZGpQiCItY11+4btPWmfEf+Kyj0PFQGn0vFzhIVWEpck=`
 
