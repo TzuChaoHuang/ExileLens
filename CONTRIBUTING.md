@@ -10,7 +10,7 @@ Thank you for helping with ExileLens. Please follow the [code of conduct](CODE_O
 - `main` is the stable branch. After a version on `develop` is confirmed, it is merged into `main`.
 - Release versions are marked with tags on `main`, for example `v0.4.15`.
 
-Develop builds use the prerelease scheme in [VERSIONS.md](VERSIONS.md), for example `0.4.16-dev.21`.
+Develop builds use the prerelease scheme in [VERSIONS.md](VERSIONS.md), for example `0.4.16-dev.22`.
 
 ## What a contribution should include
 

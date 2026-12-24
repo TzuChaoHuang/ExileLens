@@ -29,12 +29,12 @@
 
 develop 建置使用預發行後綴加上 build 號：
 
-- 顯示版本：`0.4.16-dev.21`
-- Build：`21`
-- Git 標籤與 GitHub 預發行：`v0.4.16-dev.21`
-- 壓縮檔名：`ExileLens-0.4.16-dev.21.app.zip`
+- 顯示版本：`0.4.16-dev.22`
+- Build：`22`
+- Git 標籤與 GitHub 預發行：`v0.4.16-dev.22`
+- 壓縮檔名：`ExileLens-0.4.16-dev.22.app.zip`
 
-`0.4.16` 是下一個預定正式版本線。`-dev.21` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。
+`0.4.16` 是下一個預定正式版本線。`-dev.22` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。
 
 ## 更新通道
 

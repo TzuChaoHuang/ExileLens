@@ -29,12 +29,12 @@ The current `main` commit in this repository is still 0.4.1 build 6.
 
 Develop builds use a prerelease suffix plus the build number:
 
-- Display version: `0.4.16-dev.21`
-- Build: `21`
-- Git tag and GitHub prerelease: `v0.4.16-dev.21`
-- Zip name: `ExileLens-0.4.16-dev.21.app.zip`
+- Display version: `0.4.16-dev.22`
+- Build: `22`
+- Git tag and GitHub prerelease: `v0.4.16-dev.22`
+- Zip name: `ExileLens-0.4.16-dev.22.app.zip`
 
-`0.4.16` is the next intended release line. `-dev.21` marks the build as a develop prerelease, not a confirmed release. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates.
+`0.4.16` is the next intended release line. `-dev.22` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates.
 
 ## Update channels
 

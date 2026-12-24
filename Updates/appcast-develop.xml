@@ -3,8 +3,24 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.16-dev.21 build 21.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.16-dev.22 build 22.</description>
     <language>en</language>
+    <item>
+      <title>ExileLens 0.4.16-dev.22</title>
+      <pubDate>Thu, 24 Dec 2026 18:46:00 +0000</pubDate>
+      <sparkle:version>22</sparkle:version>
+      <sparkle:shortVersionString>0.4.16-dev.22</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.16-dev.22 (build 22).</p>
+        <p>This develop build is newer than 0.4.16-dev.21 so the in-app update can be tested.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.16-dev.22/ExileLens-0.4.16-dev.22.app.zip"
+        sparkle:edSignature="MvlcskCoA9GUE6TXTgZWGj2HIW3CJrEJfO/TF/DFfrINxLuhOAdsJqWpfRiOf+1cruYfiMmze6E/wgZujYX0BA=="
+        length="3408433"
+        type="application/octet-stream" />
+    </item>
     <item>
       <title>ExileLens 0.4.16-dev.21</title>
       <pubDate>Thu, 24 Dec 2026 14:57:00 +0000</pubDate>
@@ -12,7 +28,7 @@
       <sparkle:shortVersionString>0.4.16-dev.21</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
-        <p>Develop prerelease 0.4.16-dev.21 (build 21). This is not a confirmed release.</p>
+        <p>Develop prerelease 0.4.16-dev.21 (build 21).</p>
         <p>Adds Sparkle update checks and a Check for Updates menu item. Settings, hotkeys, and history stay in place.</p>
       ]]></description>
       <enclosure
