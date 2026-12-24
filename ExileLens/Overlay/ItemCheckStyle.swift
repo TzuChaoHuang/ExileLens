@@ -131,10 +131,10 @@ enum ItemCheckStyle {
     }
 
     static func displayValue(_ value: Double, matcher: String) -> Double {
-        if value < 0, matcher.contains("減少") || matcher.localizedCaseInsensitiveContains("reduced") {
-            return abs(value)
-        }
-        return value
+        // Parser stores negate-matcher rolls as negative numbers. The matcher text
+        // already carries the polarity, so the player-facing magnitude is absolute.
+        _ = matcher
+        return value < 0 ? abs(value) : value
     }
 
     static func valueColor(_ roll: ParsedRoll?) -> NSColor {

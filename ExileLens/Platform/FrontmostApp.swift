@@ -40,6 +40,10 @@ final class FrontmostTracker {
     private var observer: NSObjectProtocol?
 
     func start() {
+        guard observer == nil else {
+            refresh()
+            return
+        }
         if FrontmostApp.launchSnapshot.processIdentifier != 0, !FrontmostApp.launchSnapshot.isSelf {
             lastForeign = FrontmostApp.launchSnapshot
         }

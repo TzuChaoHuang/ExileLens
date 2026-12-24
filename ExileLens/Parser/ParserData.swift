@@ -75,6 +75,7 @@ struct StatRecord {
     var better: Int
     var matchers: [StatMatcherRecord]
     var tradeIds: [String: [String]]
+    var id: String = ""
 }
 
 struct StatGroupRecord {
@@ -222,8 +223,10 @@ final class ParserDataStore {
         let strings = try loadStrings(language)
         let reference = language == "en" ? strings : try loadStrings("en")
         var items = try loadItems(language)
+        items.append(contentsOf: TradeItemSupplement.missingRecords(language: language, existing: items))
         items.append(contentsOf: TradeUniqueSupplement.missingRecords(language: language, existing: items))
-        let stats = try loadStats(language)
+        var stats = try loadStats(language)
+        stats.append(contentsOf: TradeStatSupplement.missingStats(language: language))
         return ParserLanguageData(
             language: language,
             strings: strings,
@@ -252,7 +255,7 @@ final class ParserDataStore {
         let path = "ee2/\(language)/stats.ndjson"
         return try ndjson(path).map { object in
             if let stats = object["stats"] as? [[String: Any]] {
-                let parsed = stats.map(Self.stat(from:))
+                let parsed = stats.map { TradeStatSupplement.corrected(Self.stat(from: $0)) }
                 let resolve = object["resolve"] as? [String: Any] ?? [:]
                 let group = StatGroupRecord(
                     strategy: resolve["strat"] as? String ?? "",
@@ -268,7 +271,7 @@ final class ParserDataStore {
                 }
                 return (.group(group), matchers, nil)
             }
-            let stat = Self.stat(from: object)
+            let stat = TradeStatSupplement.corrected(Self.stat(from: object))
             let matchers = stat.matchers.flatMap { matcher -> [String] in
                 var values = [matcher.string]
                 if let advanced = matcher.advanced { values.append(advanced) }
@@ -344,7 +347,8 @@ final class ParserDataStore {
             dp: object["dp"] as? Bool ?? false,
             better: intValue(object["better"]) ?? 0,
             matchers: matchers,
-            tradeIds: ids
+            tradeIds: ids,
+            id: object["id"] as? String ?? ""
         )
     }
 

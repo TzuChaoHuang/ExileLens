@@ -12,8 +12,8 @@ enum SearchNumber {
     }
 
     static func parseInt(_ raw: String) -> Int? {
-        guard let value = parse(raw), value.rounded() == value, value >= Double(Int.min), value <= Double(Int.max) else { return nil }
-        return Int(value)
+        guard let value = parse(raw) else { return nil }
+        return SafeNumber.exactInt(value)
     }
 
     static func invalidReason(minText: String, maxText: String) -> String? {

@@ -9,6 +9,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var clickThroughHotkeyName = "⌃⌥T"
     private var currentItem: ParsedItemResult?
     private var currentClipboard = ""
+    private var lastParseError: (code: String, clipboardPresent: Bool)?
     private var filterOverrides: [String: Bool] = [:]
     private var priceFilters: [PriceFilterRow] = []
     private var pricePhase: PriceCheckPhase = .idle
@@ -120,6 +121,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         case .success(let item):
             currentItem = item
             currentClipboard = text
+            lastParseError = nil
             filterOverrides = [:]
             priceFilters = []
             fixtureNote = nil
@@ -133,11 +135,12 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         case .failure(let error):
             currentItem = nil
             priceGeneration += 1
-            let message: String
+            let code: String
             switch error {
-            case .message(let detail): message = UIStrings.parseMessage(detail)
+            case .message(let detail): code = detail
             }
-            itemView.showError(message, detail: text.isEmpty ? nil : UIStrings.text(.clipboardNoParse))
+            lastParseError = (code, !text.isEmpty)
+            itemView.showError(code: code, clipboardPresent: !text.isEmpty)
             resizePanel(expanded: false)
         }
     }
@@ -149,6 +152,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     func showEmpty() {
         currentItem = nil
+        lastParseError = nil
         priceGeneration += 1
         fixtureNote = nil
         resultsStale = false
@@ -161,6 +165,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         case .success(let item):
             currentItem = item
             currentClipboard = text
+            lastParseError = nil
             filterOverrides = [:]
             priceGeneration += 1
             fixtureNote = UIStrings.text(.fixtureNote)
@@ -178,11 +183,12 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             }
         case .failure(let error):
             currentItem = nil
-            let message: String
+            let code: String
             switch error {
-            case .message(let detail): message = UIStrings.parseMessage(detail)
+            case .message(let detail): code = detail
             }
-            itemView.showError(message, detail: nil)
+            lastParseError = (code, false)
+            itemView.showError(code: code, clipboardPresent: false)
         }
     }
 
@@ -626,13 +632,26 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         refreshHint()
         if fixtureNote != nil {
             fixtureNote = UIStrings.text(.fixtureNote)
+            pricePhase = .listings(PriceFixture.maceListings())
         }
         if case .loading = pricePhase {
             pricePhase = .loading(UIStrings.text(.priceLoading))
         }
+        if case .listings(var result) = pricePhase, fixtureNote == nil, let item = currentItem {
+            result.note = TradeQueryBuilder.build(
+                item: item,
+                overrides: filterOverrides,
+                weightedMode: "client",
+                matchMode: matchMode,
+                highTierOnly: highTierOnly
+            ).note
+            pricePhase = .listings(result)
+        }
         if currentItem != nil {
             rebuildDisplayedFilters()
             refreshPriceView()
+        } else if let lastParseError {
+            itemView.showError(code: lastParseError.code, clipboardPresent: lastParseError.clipboardPresent)
         } else {
             itemView.refreshLanguage()
         }

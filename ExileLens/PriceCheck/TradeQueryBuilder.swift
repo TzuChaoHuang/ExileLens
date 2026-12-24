@@ -112,6 +112,9 @@ enum TradeQueryBuilder {
                let found = data.items(namespace: "ITEM", name: base, translated: true)?.first {
                 return found.refName
             }
+            if let supplied = item.baseType, !supplied.isEmpty {
+                return nil
+            }
             return record(for: item)?.uniqueBase
         }
         return item.infoRef
@@ -225,8 +228,8 @@ enum TradeQueryBuilder {
                     return ["id": id, "value": ["weight": flatDamage[id] ?? 1]]
                 }
                 var weightedValue: [String: Any] = [:]
-                if damageWeight > 0 {
-                    weightedValue["min"] = Int(damageWeight.rounded())
+                if damageWeight > 0, let minimum = SafeNumber.exactInt(damageWeight.rounded()) {
+                    weightedValue["min"] = minimum
                 }
                 stats.append([
                     "type": "weight2",
@@ -476,10 +479,17 @@ enum TradeQueryBuilder {
         var ids: [String] = []
         for key in keys {
             for id in stat.tradeIds[key] ?? [] where !ids.contains(id) {
-                ids.append(id)
+                ids.append(qualifiedTradeId(id, option: stat.roll?.option))
             }
         }
         return ids
+    }
+
+    static func qualifiedTradeId(_ id: String, option: Double?) -> String {
+        guard let option, let key = SafeNumber.exactInt(option.rounded()), abs(option - Double(key)) < 0.000_1 else { return id }
+        if id.contains("|") { return id }
+        let qualified = "\(id)|\(key)"
+        return OfficialTradeData.hasStat(qualified) ? qualified : id
     }
 
     private static func searchBound(

@@ -178,6 +178,28 @@ enum UIStrings {
         case statChest
         case statEquipment
         case statOtherSource
+        case statMinion
+        case statMap
+        case statSpell
+        case statAttack
+        case statStaff
+        case statWand
+        case statFocus
+        case statGloves
+        case statFlask
+        case statCharm
+        case statJewel
+        case statGranted
+        case statInnate
+        case statMilliseconds
+        case statSeconds
+        case statPowerfulBoss
+        case statAdditional
+        case statTriggered
+        case statReservation
+        case statLightning
+        case statCold
+        case statOtherSkill
         case statGroupAnd
         case statGroupNot
         case statGroupCount
@@ -249,6 +271,8 @@ enum UIStrings {
         case tradeLoginRequiredDetail
         case tradeSearchFailed
         case noErrorDetail
+        case httpStatusDetail
+        case reloadTime
         case medianBasis
         case damageSearchNote
         case waystoneSearchNote
@@ -456,6 +480,28 @@ enum UIStrings {
             case .statChest: return "胸甲"
             case .statEquipment: return "裝備"
             case .statOtherSource: return "其他來源"
+            case .statMinion: return "召喚物"
+            case .statMap: return "地圖"
+            case .statSpell: return "法術"
+            case .statAttack: return "攻擊"
+            case .statStaff: return "長杖"
+            case .statWand: return "法杖"
+            case .statFocus: return "法器"
+            case .statGloves: return "手套"
+            case .statFlask: return "藥劑"
+            case .statCharm: return "護符"
+            case .statJewel: return "珠寶"
+            case .statGranted: return "賦予"
+            case .statInnate: return "固有"
+            case .statMilliseconds: return "毫秒"
+            case .statSeconds: return "秒"
+            case .statPowerfulBoss: return "強力頭目"
+            case .statAdditional: return "額外"
+            case .statTriggered: return "觸發"
+            case .statReservation: return "保留"
+            case .statLightning: return "閃電"
+            case .statCold: return "冰冷"
+            case .statOtherSkill: return "另一技能"
             case .statGroupAnd: return "全部符合"
             case .statGroupNot: return "排除"
             case .statGroupCount: return "計數"
@@ -527,6 +573,8 @@ enum UIStrings {
             case .tradeLoginRequiredDetail: return "HTTP %d。%@ 可從選單列登入 Path of Exile 後再查。"
             case .tradeSearchFailed: return "交易搜尋失敗"
             case .noErrorDetail: return "沒有錯誤說明。"
+            case .httpStatusDetail: return "HTTP %d。%@"
+            case .reloadTime: return "裝填時間"
             case .medianBasis: return "已讀取的 %d 筆%@掛單中位數。這不是全市場最低價。"
             case .damageSearchNote: return "附加傷害目前以「至少有一條」搜尋。加權總和需要交易市集登入。"
             case .waystoneSearchNote: return "換界石只用品類與基底搜尋。"
@@ -736,6 +784,28 @@ enum UIStrings {
             case .statChest: return "Body armour"
             case .statEquipment: return "Equipment"
             case .statOtherSource: return "Other source"
+            case .statMinion: return "Minion"
+            case .statMap: return "Map"
+            case .statSpell: return "Spell"
+            case .statAttack: return "Attack"
+            case .statStaff: return "Staff"
+            case .statWand: return "Wand"
+            case .statFocus: return "Focus"
+            case .statGloves: return "Gloves"
+            case .statFlask: return "Flask"
+            case .statCharm: return "Charm"
+            case .statJewel: return "Jewel"
+            case .statGranted: return "Granted"
+            case .statInnate: return "Innate"
+            case .statMilliseconds: return "Milliseconds"
+            case .statSeconds: return "Seconds"
+            case .statPowerfulBoss: return "Powerful bosses"
+            case .statAdditional: return "Additional"
+            case .statTriggered: return "Triggered"
+            case .statReservation: return "Reservation"
+            case .statLightning: return "Lightning"
+            case .statCold: return "Cold"
+            case .statOtherSkill: return "Other skill"
             case .statGroupAnd: return "And"
             case .statGroupNot: return "Not"
             case .statGroupCount: return "Count"
@@ -807,6 +877,8 @@ enum UIStrings {
             case .tradeLoginRequiredDetail: return "HTTP %d. %@ Log in to Path of Exile from the menu bar, then search again."
             case .tradeSearchFailed: return "Trade search failed"
             case .noErrorDetail: return "No error detail."
+            case .httpStatusDetail: return "HTTP %d. %@"
+            case .reloadTime: return "Reload Time"
             case .medianBasis: return "Median of %d loaded %@ listings. This is not the lowest market price."
             case .damageSearchNote: return "Added damage is searched as “at least one line”. A weighted total needs a trade login."
             case .waystoneSearchNote: return "Waystones are searched by category and base only."

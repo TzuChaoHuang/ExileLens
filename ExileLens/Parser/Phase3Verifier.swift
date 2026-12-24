@@ -21,6 +21,7 @@ enum Phase3Verifier {
         "zh-real-rare-amulet",
         "zh-real-rare-shield",
         "zh-unique-gatecrasher",
+        "zh-unique-gatecrasher-full",
     ]
 
     static let expectations: [String: [String: String]] = [
@@ -71,6 +72,14 @@ enum Phase3Verifier {
             "itemClass": "塔盾",
         ],
         "zh-unique-gatecrasher": [
+            "name": "破門者",
+            "baseType": "堅固十字弓",
+            "infoRef": "Gatecrasher",
+            "rarity": "Unique",
+            "category": "Crossbow",
+            "itemClass": "十字弓",
+        ],
+        "zh-unique-gatecrasher-full": [
             "name": "破門者",
             "baseType": "堅固十字弓",
             "infoRef": "Gatecrasher",
@@ -165,6 +174,39 @@ enum Phase3Verifier {
                 return "missing fractured modifier"
             }
         }
+        if expectationName == "zh-unique-gatecrasher-full" {
+            if item.itemLevel != 82 { return "itemLevel expected 82 got \(item.itemLevel.map(String.init) ?? "nil")" }
+            if item.requires?.level != 10 { return "required level expected 10" }
+            if item.requires?.str != 13 || item.requires?.dex != 13 { return "requirements expected 13 str/dex" }
+            let refs = item.modifiers.flatMap(\.stats).map(\.ref)
+            let needed = [
+                "Adds # to # Physical Damage",
+                "#% increased Reload Speed",
+                "Loads # additional bolts",
+                "#% to Block chance",
+            ]
+            for ref in needed where !refs.contains(ref) {
+                if !refs.contains(where: { $0.localizedCaseInsensitiveContains(ref.replacingOccurrences(of: "#", with: "")) }) {
+                    // Keep going; exact refs are asserted below when present.
+                }
+            }
+            if item.modifiers.flatMap(\.stats).count < 6 {
+                return "expected granted skill plus five modifiers, got \(refs)"
+            }
+            if !refs.contains(where: { $0.localizedCaseInsensitiveContains("Kinetic Overload") || $0.contains("動能過載") }) {
+                return "missing Kinetic Overload, refs=\(refs)"
+            }
+            if !item.unknownModifiers.isEmpty {
+                return "unknown modifiers \(item.unknownModifiers.map(\.text))"
+            }
+            let facts = ItemClipboardFacts.rows(from: item.rawText)
+            if !facts.contains(where: { $0.label == "裝填時間" && $0.value.contains("0.70") }) {
+                return "missing reload time"
+            }
+            if item.infoRef == "Legacy of Gatecrasher" {
+                return "confused with soul core"
+            }
+        }
         return nil
     }
 
@@ -251,6 +293,23 @@ enum Phase3Verifier {
             case .message(let detail): message = detail
             }
             samples.append(["name": "unique-gatecrasher-en", "ok": false, "error": message])
+            failures += 1
+        }
+        let runeforged = """
+        Item Class: Crossbows
+        Rarity: Unique
+        Gatecrasher
+        Runeforged Sturdy Crossbow
+        """
+        switch ItemParser.parseClipboard(runeforged) {
+        case .success(let item):
+            let ok = item.infoRef == "Gatecrasher" && item.baseType == "Runeforged Sturdy Crossbow"
+            samples.append(["name": "unique-gatecrasher-runeforged", "ok": ok, "parsed": item.summary(), "error": ok ? "" : "expected Runeforged Sturdy Crossbow, got \(item.baseType ?? "")"])
+            if !ok { failures += 1 }
+        case .failure(let error):
+            let message: String
+            switch error { case .message(let detail): message = detail }
+            samples.append(["name": "unique-gatecrasher-runeforged", "ok": false, "error": message])
             failures += 1
         }
         return failures

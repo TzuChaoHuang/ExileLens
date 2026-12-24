@@ -520,9 +520,15 @@ private final class ParserSession {
             if !matched.isEmpty {
                 variants = matched
             } else if let baseType,
-                      let baseInfo = data.items(namespace: "ITEM", name: baseType, translated: true),
+                      let baseInfo = data.items(namespace: "ITEM", name: baseType, translated: true)
+                        ?? data.items(namespace: "ITEM", name: baseType, translated: false),
                       let ref = baseInfo.first?.refName {
                 variants = variants.filter { $0.uniqueBase == ref }
+            } else if baseType != nil {
+                throw ItemParserError.message("item.unknown")
+            }
+            if variants.isEmpty {
+                throw ItemParserError.message("item.unknown")
             }
         }
         guard let chosen = variants.first else { throw ItemParserError.message("item.unknown") }
@@ -571,7 +577,7 @@ private final class ParserSession {
     private func parseItemLevel(_ section: [String]) throws -> SectionResult {
         let prefix = info?.refName == "Filled Coffin" ? strings.string("CORPSE_LEVEL") : strings.string("ITEM_LEVEL")
         for line in section where line.hasPrefix(prefix) {
-            itemLevel = Int(line.dropFirst(prefix.count))
+            itemLevel = SafeNumber.exactInt(line.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces))
             return .parsed
         }
         return .skipped
@@ -1261,8 +1267,9 @@ private final class ParserSession {
         let raw = span == 0 ? (roll < bounds.0 ? -Double.infinity : (roll > bounds.0 ? Double.infinity : Double.nan)) : ((roll - bounds.0) / span) * 100
         if raw.isNaN { return 0 }
         if raw.isInfinite { return raw > 0 ? 100 : 0 }
-        let rounded = Int(raw.rounded())
-        return min(max(rounded, 0), 100)
+        let rounded = raw.rounded()
+        guard rounded.isFinite, let value = SafeNumber.exactInt(rounded) else { return rounded > 0 ? 100 : 0 }
+        return min(max(value, 0), 100)
     }
 
     private func parseIntPrefix(_ line: String, _ prefix: String) -> Int {

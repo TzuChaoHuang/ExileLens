@@ -9,9 +9,49 @@ enum PriceCheckPhase: Equatable {
 }
 
 struct PriceCheckFailure: Equatable {
-    var title: String
-    var detail: String
+    enum Kind: Equatable {
+        case priceCheckFailed
+        case exaltedUnit
+        case tradeNoQueryId
+        case rateLimited
+        case loginRequired(status: Int, message: String)
+        case tradeSearchFailed(status: Int, message: String)
+        case transport(String)
+    }
+
+    var kind: Kind
     var needsLogin: Bool
+
+    var title: String {
+        switch kind {
+        case .priceCheckFailed, .transport: return UIStrings.text(.priceCheckFailed)
+        case .exaltedUnit: return UIStrings.text(.exaltedUnitTitle)
+        case .tradeNoQueryId: return UIStrings.text(.tradeNoQueryId)
+        case .rateLimited: return UIStrings.text(.rateLimitedTitle)
+        case .loginRequired: return UIStrings.text(.tradeLoginRequiredTitle)
+        case .tradeSearchFailed: return UIStrings.text(.tradeSearchFailed)
+        }
+    }
+
+    var detail: String {
+        switch kind {
+        case .priceCheckFailed: return UIStrings.text(.priceCheckFailed)
+        case .exaltedUnit: return UIStrings.text(.exaltedUnitDetail)
+        case .tradeNoQueryId: return UIStrings.text(.tradeNoQueryDetail)
+        case .rateLimited: return UIStrings.text(.rateLimitedDetail)
+        case .loginRequired(let status, let message):
+            return UIStrings.format(.tradeLoginRequiredDetail, status, message.isEmpty ? UIStrings.text(.noErrorDetail) : message)
+        case .tradeSearchFailed(let status, let message):
+            return UIStrings.format(.httpStatusDetail, status, message.isEmpty ? UIStrings.text(.noErrorDetail) : message)
+        case .transport(let message):
+            return message.isEmpty ? UIStrings.text(.noErrorDetail) : message
+        }
+    }
+}
+
+enum CurrencyQuoteNote: Equatable {
+    case scoutFailed
+    case scoutMissing
 }
 
 struct CurrencyQuote: Equatable {
@@ -21,7 +61,15 @@ struct CurrencyQuote: Equatable {
     var stackCount: Int
     var divineExalted: Double?
     var source: String
-    var note: String?
+    var noteKind: CurrencyQuoteNote?
+
+    var note: String? {
+        switch noteKind {
+        case .scoutFailed: return UIStrings.text(.scoutFallbackFailed)
+        case .scoutMissing: return UIStrings.text(.scoutFallbackMissing)
+        case nil: return nil
+        }
+    }
 }
 
 struct TradeListingPrice: Equatable {
@@ -90,7 +138,13 @@ enum PriceMatchMode: String, Equatable {
 struct PriceSuggestion: Equatable {
     var amount: Double
     var currency: String
-    var basis: String
+    var sampleCount: Int = 0
+    var fixture: Bool = false
+
+    var basis: String {
+        if fixture { return UIStrings.text(.fixtureMedian) }
+        return UIStrings.format(.medianBasis, sampleCount, PriceFormat.currencyName(currency))
+    }
 }
 
 struct TradePriceResult: Equatable {
@@ -157,7 +211,7 @@ enum PriceJSON {
     static func int(_ value: Any?) -> Int? {
         if let number = value as? Int { return number }
         if let number = value as? NSNumber { return number.intValue }
-        if let number = value as? Double { return Int(number) }
+        if let number = value as? Double { return SafeNumber.exactInt(number) }
         return nil
     }
 

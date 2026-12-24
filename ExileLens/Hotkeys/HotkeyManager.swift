@@ -1,9 +1,35 @@
 import Carbon
 import Foundation
 
+enum HotkeyConflict: Equatable {
+    case needModifier
+    case duplicate(action: HotkeyAction, other: HotkeyAction, chord: String)
+    case taken(chord: String, action: HotkeyAction)
+    case registerFailed(action: HotkeyAction, chord: String, status: Int)
+    case handlerFailed(status: Int)
+    case settingsConflict(other: HotkeyAction)
+
+    var message: String {
+        switch self {
+        case .needModifier:
+            return UIStrings.text(.hotkeyNeedModifier)
+        case .duplicate(let action, let other, let chord):
+            return UIStrings.format(.hotkeyDuplicate, action.title, other.title, chord)
+        case .taken(let chord, let action):
+            return UIStrings.format(.hotkeyTaken, chord, action.title)
+        case .registerFailed(let action, let chord, let status):
+            return UIStrings.format(.hotkeyRegisterFailed, action.title, chord, status)
+        case .handlerFailed(let status):
+            return UIStrings.format(.hotkeyHandlerFailed, status)
+        case .settingsConflict(let other):
+            return UIStrings.format(.hotkeyConflict, other.title)
+        }
+    }
+}
+
 struct HotkeyRegistrationResult {
     var registered: [HotkeyAction: HotkeyChord] = [:]
-    var conflicts: [String] = []
+    var conflicts: [HotkeyConflict] = []
 }
 
 final class HotkeyManager {
@@ -17,8 +43,11 @@ final class HotkeyManager {
         var result = HotkeyRegistrationResult()
         do {
             try installHandlerIfNeeded()
+        } catch let error as HotkeyInstallError {
+            result.conflicts.append(.handlerFailed(status: error.status))
+            return result
         } catch {
-            result.conflicts.append(error.localizedDescription)
+            result.conflicts.append(.handlerFailed(status: -1))
             return result
         }
 
@@ -27,7 +56,7 @@ final class HotkeyManager {
         var seen: [HotkeyChord: HotkeyAction] = [:]
         for (action, chord) in bindings {
             if let other = seen[chord] {
-                result.conflicts.append(UIStrings.format(.hotkeyDuplicate, action.title, other.title, chord.displayName))
+                result.conflicts.append(.duplicate(action: action, other: other, chord: chord.displayName))
                 continue
             }
             seen[chord] = action
@@ -46,9 +75,9 @@ final class HotkeyManager {
                 refs[action] = ref
                 result.registered[action] = chord
             } else if status == eventHotKeyExistsErr {
-                result.conflicts.append(UIStrings.format(.hotkeyTaken, chord.displayName, action.title))
+                result.conflicts.append(.taken(chord: chord.displayName, action: action))
             } else {
-                result.conflicts.append(UIStrings.format(.hotkeyRegisterFailed, action.title, chord.displayName, Int(status)))
+                result.conflicts.append(.registerFailed(action: action, chord: chord.displayName, status: Int(status)))
             }
         }
         return result
@@ -107,9 +136,11 @@ final class HotkeyManager {
             &handlerRef
         )
         if status != noErr {
-            throw NSError(domain: "HotkeyManager", code: Int(status), userInfo: [
-                NSLocalizedDescriptionKey: UIStrings.format(.hotkeyHandlerFailed, Int(status))
-            ])
+            throw HotkeyInstallError(status: Int(status))
         }
     }
+}
+
+private struct HotkeyInstallError: Error {
+    var status: Int
 }

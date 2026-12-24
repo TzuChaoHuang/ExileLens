@@ -70,7 +70,7 @@ enum ItemTranslator {
             return stat.matcher
         }
         if let source = sourceMatcher(stat, clipboardLanguage: clipboardLanguage),
-           let aligned = alignedMatcher(source, in: currentStat) {
+           let aligned = alignedMatcher(source, in: currentStat, roll: stat.roll?.value) {
             return aligned.string
         }
         if let option = stat.roll?.option,
@@ -259,7 +259,7 @@ enum ItemTranslator {
         return nil
     }
 
-    private static func alignedMatcher(_ source: StatMatcherRecord, in target: StatRecord) -> StatMatcherRecord? {
+    private static func alignedMatcher(_ source: StatMatcherRecord, in target: StatRecord, roll: Double? = nil) -> StatMatcherRecord? {
         var candidates = target.matchers
         if let value = source.value {
             let valued = candidates.filter { sameOption($0.value, value) }
@@ -275,6 +275,16 @@ enum ItemTranslator {
         if candidates.count == 1 { return candidates[0] }
         if source.value != nil {
             return candidates.first { sameOption($0.value, source.value) && $0.negate == source.negate }
+        }
+        if let roll, candidates.count > 1 {
+            let singular = abs(roll) == 1
+            if let picked = candidates.first(where: { matcher in
+                let text = matcher.string
+                let isPlural = text.contains("Modifiers") || text.contains("條")
+                return singular ? !text.contains("Modifiers") : isPlural || text.contains("Modifiers")
+            }) {
+                return picked
+            }
         }
         return nil
     }
@@ -336,6 +346,7 @@ enum PropertyIdentity {
         ("itemLevel", ["Item Level", "物品等級"]),
         ("dps", ["Damage per Second", "每秒造成傷害"]),
         ("block", ["Chance to Block", "Block chance", "格擋率", "格擋機率"]),
+        ("reload", ["Reload Time", "裝填時間"]),
         ("req.level", ["Level", "等級", "需求等級"]),
         ("req.str", ["Str", "Strength", "力量"]),
         ("req.dex", ["Dex", "Dexterity", "敏捷"]),
@@ -355,6 +366,7 @@ enum PropertyIdentity {
         case "itemLevel": return UIStrings.text(.itemLevel)
         case "quality": return UIStrings.text(.quality)
         case "dps": return UIStrings.text(.damagePerSecond)
+        case "reload": return UIStrings.text(.reloadTime)
         case "req.level": return UIStrings.text(.requiredLevel)
         case "req.str": return UIStrings.text(.strength)
         case "req.dex": return UIStrings.text(.dexterity)
@@ -377,6 +389,8 @@ enum PropertyIdentity {
             return false
         case "physical", "fire", "cold", "lightning", "chaos", "elemental", "crit", "aps", "armour", "evasion", "energyShield", "quality", "itemLevel", "block":
             return true
+        case "reload":
+            return false
         default:
             return nil
         }

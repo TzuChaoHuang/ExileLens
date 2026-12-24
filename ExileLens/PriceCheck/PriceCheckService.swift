@@ -19,11 +19,7 @@ final class PriceCheckService {
                 AppLog.shared.write("currency price failed \(error.localizedDescription)")
             }
         } else if TradeQueryBuilder.tradeTag(for: item) == "exalted" {
-            return (.failed(PriceCheckFailure(
-                title: UIStrings.text(.exaltedUnitTitle),
-                detail: UIStrings.text(.exaltedUnitDetail),
-                needsLogin: false
-            )), [])
+            return (.failed(PriceCheckFailure(kind: .exaltedUnit, needsLogin: false)), [])
         }
 
         return await search(item: item, overrides: overrides, matchMode: matchMode, highTierOnly: highTierOnly)
@@ -34,11 +30,7 @@ final class PriceCheckService {
             let league = try await currency.currentLeague()
             return await listings(league: league, body: body, note: nil)
         } catch {
-            return .failed(PriceCheckFailure(
-                title: UIStrings.text(.priceCheckFailed),
-                detail: error.localizedDescription,
-                needsLogin: false
-            ))
+            return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
         }
     }
 
@@ -70,11 +62,7 @@ final class PriceCheckService {
             let phase = await listings(league: league, body: built.body, note: built.note)
             return (phase, built.filters)
         } catch {
-            return (.failed(PriceCheckFailure(
-                title: UIStrings.text(.priceCheckFailed),
-                detail: error.localizedDescription,
-                needsLogin: false
-            )), preview.filters)
+            return (.failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false)), preview.filters)
         }
     }
 
@@ -83,11 +71,7 @@ final class PriceCheckService {
             let response = try await trade.search(league: league, query: body)
             return await listings(league: league, response: response, note: note)
         } catch {
-            return .failed(PriceCheckFailure(
-                title: UIStrings.text(.priceCheckFailed),
-                detail: error.localizedDescription,
-                needsLogin: false
-            ))
+            return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
         }
     }
 
@@ -97,11 +81,7 @@ final class PriceCheckService {
         }
         guard let object = response.json as? [String: Any],
               let queryId = object["id"] as? String else {
-            return .failed(PriceCheckFailure(
-                title: UIStrings.text(.tradeNoQueryId),
-                detail: UIStrings.text(.tradeNoQueryDetail),
-                needsLogin: false
-            ))
+            return .failed(PriceCheckFailure(kind: .tradeNoQueryId, needsLogin: false))
         }
         let total = PriceJSON.int(object["total"]) ?? 0
         let ids = (object["result"] as? [String]) ?? []
@@ -132,11 +112,7 @@ final class PriceCheckService {
                 tradeURL: tradeURL(league: league, queryId: queryId)
             ))
         } catch {
-            return .failed(PriceCheckFailure(
-                title: UIStrings.text(.priceCheckFailed),
-                detail: error.localizedDescription,
-                needsLogin: false
-            ))
+            return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
         }
     }
 
@@ -151,7 +127,7 @@ final class PriceCheckService {
     private func failure(from response: HTTPResponse) -> PriceCheckFailure? {
         if response.status == 200 { return nil }
         if response.status == 429 {
-            return PriceCheckFailure(title: UIStrings.text(.rateLimitedTitle), detail: UIStrings.text(.rateLimitedDetail), needsLogin: false)
+            return PriceCheckFailure(kind: .rateLimited, needsLogin: false)
         }
         let message = errorMessage(response)
         let login = response.status == 401
@@ -159,13 +135,9 @@ final class PriceCheckService {
             || message.localizedCaseInsensitiveContains("log")
             || message.contains("登入")
         if login {
-            return PriceCheckFailure(
-                title: UIStrings.text(.tradeLoginRequiredTitle),
-                detail: UIStrings.format(.tradeLoginRequiredDetail, response.status, message),
-                needsLogin: true
-            )
+            return PriceCheckFailure(kind: .loginRequired(status: response.status, message: message), needsLogin: true)
         }
-        return PriceCheckFailure(title: UIStrings.text(.tradeSearchFailed), detail: "HTTP \(response.status). \(message)", needsLogin: false)
+        return PriceCheckFailure(kind: .tradeSearchFailed(status: response.status, message: message), needsLogin: false)
     }
 
     private func isComplexQuery(_ response: HTTPResponse) -> Bool {
@@ -180,7 +152,7 @@ final class PriceCheckService {
             return message
         }
         let text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? UIStrings.text(.noErrorDetail) : String(text.prefix(180))
+        return text.isEmpty ? "" : String(text.prefix(180))
     }
 
     private func suggest(_ listings: [TradeListing]) -> PriceSuggestion? {
@@ -197,7 +169,8 @@ final class PriceCheckService {
         return PriceSuggestion(
             amount: median,
             currency: currency,
-            basis: UIStrings.format(.medianBasis, same.count, PriceFormat.currencyName(currency))
+            sampleCount: same.count,
+            fixture: false
         )
     }
 

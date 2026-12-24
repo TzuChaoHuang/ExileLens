@@ -151,7 +151,7 @@ enum ItemCompare {
         for property in ItemClipboardFacts.rows(from: item.rawText) {
             guard let identity = PropertyIdentity.id(for: property.label),
                   identity != "itemLevel", identity != "quality" else { continue }
-            add(identity, PropertyIdentity.label(identity), property.value)
+            add(identity, PropertyIdentity.label(identity), ItemClipboardFacts.displayedValue(property.value))
         }
         if let quality = item.quality {
             add("quality", UIStrings.text(.quality), "\(quality)%")
@@ -185,7 +185,7 @@ enum ItemCompare {
         }
         for fact in listing.properties {
             let identity = PropertyIdentity.id(for: fact.label) ?? "prop:\(fact.label)"
-            add(identity, ItemTranslator.propertyLabel(fact.label), fact.value)
+            add(identity, ItemTranslator.propertyLabel(fact.label), ItemClipboardFacts.displayedValue(fact.value))
         }
         return rows
     }

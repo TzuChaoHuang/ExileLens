@@ -258,10 +258,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         StatNameIndex.shared.reload()
         guard languageReady else { return }
         if startedNormalUI || previewLaunch {
-            installChrome()
+            refreshLocalizedChrome()
         }
         refreshLocalizedWindows()
         applySettings()
+    }
+
+    private func refreshLocalizedChrome() {
+        NSApp.mainMenu = buildMainMenu()
+        setupStatusItem()
     }
 
     private func refreshLocalizedWindows() {
@@ -334,11 +339,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let bindings = AppSettings.shared.userHotkeyBindings
         let result = hotkeys.register(bindings)
         registeredBindings = result.registered
-        settingsWindow.conflictMessages = result.conflicts
+        settingsWindow.conflicts = result.conflicts
         if result.conflicts.isEmpty {
             AppLog.shared.write("hotkeys registered toggle=\(AppSettings.shared.toggleHotkey.displayName) copy=\(AppSettings.shared.copyHotkey.displayName) clickThrough=\(AppSettings.shared.clickThroughHotkey.displayName) search=\(AppSettings.shared.searchHotkey.displayName)")
         } else {
-            AppLog.shared.write("hotkey conflicts: \(result.conflicts.joined(separator: " | "))")
+            AppLog.shared.write("hotkey conflicts: \(result.conflicts.map(\.message).joined(separator: " | "))")
             settingsWindow.show()
         }
         if overlay.isVisible {

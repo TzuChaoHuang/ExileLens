@@ -5,6 +5,9 @@ enum OfficialTradeData {
     private static var filterCache: [String: [[String: Any]]] = [:]
     private static var itemCache: [String: [[String: Any]]] = [:]
     private static var statsCache: [[String: Any]]?
+    private static var statsENCache: [[String: Any]]?
+    private static var statsENTextCache: [String: String]?
+    private static var statIdCache: Set<String>?
     private static var filterTextCache: [String: String] = [:]
     private static var optionCache: [String: [(String, String)]] = [:]
 
@@ -42,6 +45,41 @@ enum OfficialTradeData {
         let result = object?["result"] as? [[String: Any]] ?? []
         statsCache = result
         return result
+    }
+
+    static func statsEN() -> [[String: Any]] {
+        if let statsENCache { return statsENCache }
+        let object = json(named: "stats-en") as? [String: Any]
+        let result = object?["result"] as? [[String: Any]] ?? []
+        statsENCache = result
+        return result
+    }
+
+    static func englishStatText(group: String, tradeId: String) -> String? {
+        if statsENTextCache == nil {
+            var map: [String: String] = [:]
+            for groupEntry in statsEN() {
+                let groupId = groupEntry["id"] as? String ?? ""
+                for entry in groupEntry["entries"] as? [[String: Any]] ?? [] {
+                    guard let tradeId = entry["id"] as? String, let text = entry["text"] as? String, !text.isEmpty else { continue }
+                    map["\(groupId)::\(tradeId)"] = text
+                }
+            }
+            statsENTextCache = map
+        }
+        return statsENTextCache?["\(group)::\(tradeId)"]
+    }
+
+    static func hasStat(_ id: String) -> Bool {
+        if let statIdCache { return statIdCache.contains(id) }
+        var ids = Set<String>()
+        for group in statsZH() {
+            for entry in group["entries"] as? [[String: Any]] ?? [] {
+                if let tradeId = entry["id"] as? String { ids.insert(tradeId) }
+            }
+        }
+        statIdCache = ids
+        return ids.contains(id)
     }
 
     static func filterText(group: String, id: String) -> String? {

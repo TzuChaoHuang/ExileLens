@@ -101,7 +101,8 @@ enum PriceFixture {
         return PriceSuggestion(
             amount: amounts[amounts.count / 2],
             currency: "exalted",
-            basis: UIStrings.text(.fixtureMedian)
+            sampleCount: amounts.count,
+            fixture: true
         )
     }
 }

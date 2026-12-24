@@ -30,7 +30,7 @@ final class ItemCheckView: NSView {
     private enum Presentation {
         case empty
         case status(String)
-        case error(String, String?)
+        case error(code: String, clipboardPresent: Bool)
         case item(ParsedItemResult)
     }
 
@@ -83,6 +83,7 @@ final class ItemCheckView: NSView {
         if permissionNote != nil {
             permissionNote = UIStrings.text(.permissionNote)
         }
+        history = PriceHistoryStore.shared.entries()
         render()
     }
 
@@ -104,8 +105,8 @@ final class ItemCheckView: NSView {
         render()
     }
 
-    func showError(_ message: String, detail: String?) {
-        presentation = .error(message, detail)
+    func showError(code: String, clipboardPresent: Bool) {
+        presentation = .error(code: code, clipboardPresent: clipboardPresent)
         selectedListing = nil
         selectedListingID = nil
         render()
@@ -185,12 +186,12 @@ final class ItemCheckView: NSView {
                 addBody(ItemCheckStyle.label(message, font: .systemFont(ofSize: 13), color: ItemCheckStyle.muted, wrap: true))
             }
             onPreferredWidth?(420)
-        case .error(let message, let detail):
+        case .error(let code, let clipboardPresent):
             rebuild {
                 addBody(ItemCheckStyle.label(UIStrings.text(.parseFailed), font: .systemFont(ofSize: 14, weight: .medium), color: ItemCheckStyle.negative, wrap: true))
-                addBody(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
-                if let detail, !detail.isEmpty {
-                    addBody(ItemCheckStyle.label(detail, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
+                addBody(ItemCheckStyle.label(UIStrings.parseMessage(code), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+                if clipboardPresent {
+                    addBody(ItemCheckStyle.label(UIStrings.text(.clipboardNoParse), font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
                 }
             }
             onPreferredWidth?(420)
@@ -304,7 +305,7 @@ final class ItemCheckView: NSView {
                 if requires.int > 0 { addFact(UIStrings.text(.intelligence), String(requires.int), to: content) }
             }
             for property in ItemClipboardFacts.rows(from: item.rawText) where property.label != "物品等級" && property.label != "Item Level" && property.label != "品質" && property.label != "Quality" {
-                addFact(ItemTranslator.propertyLabel(property.label), property.value, to: content)
+                addFact(ItemTranslator.propertyLabel(property.label), ItemClipboardFacts.displayedValue(property.value), to: content)
             }
             if let quality = item.quality { addFact(UIStrings.text(.quality), "\(quality)%", to: content) }
             if let stackSize = item.stackSize { addFact(UIStrings.text(.stack), "\(stackSize.value) / \(stackSize.max)", to: content) }
@@ -446,6 +447,7 @@ final class ItemCheckView: NSView {
         switch pricePhase {
         case .idle:
             views.append(ItemCheckStyle.label(UIStrings.text(.priceIdle), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true))
+            views.append(matchModeRow())
             views.append(resultActionRow())
         case .loading(let message):
             views.append(ItemCheckStyle.label(message, font: .systemFont(ofSize: 12), color: ItemCheckStyle.goldSoft, wrap: true))

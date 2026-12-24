@@ -30,7 +30,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     var onHotkeysChanged: (() -> Void)?
     var onRequestPermission: (() -> Void)?
     var onOpenAccessibilitySettings: (() -> Void)?
-    var conflictMessages: [String] = [] {
+    var conflicts: [HotkeyConflict] = [] {
         didSet { refreshConflictLabel() }
     }
 
@@ -104,6 +104,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         }
         rebuildLanguagePopup()
         refreshPermission()
+        refreshConflictLabel()
     }
 
     func refreshPermission() {
@@ -242,7 +243,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func refreshConflictLabel() {
-        conflictLabel.stringValue = conflictMessages.joined(separator: "\n")
+        conflictLabel.stringValue = conflicts.map(\.message).joined(separator: "\n")
     }
 
     private func startRecording(_ action: HotkeyAction) {
@@ -263,13 +264,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         guard let chord = HotkeyChord.from(event: event) else {
-            conflictMessages = [UIStrings.text(.hotkeyNeedModifier)]
+            conflicts = [.needModifier]
             return
         }
 
         let settings = AppSettings.shared
         if let other = settings.conflictingAction(for: chord, excluding: action) {
-            conflictMessages = [UIStrings.format(.hotkeyConflict, other.title)]
+            conflicts = [.settingsConflict(other: other)]
             stopRecording()
             reloadFromSettings()
             return

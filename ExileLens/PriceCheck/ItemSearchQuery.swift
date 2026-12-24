@@ -231,8 +231,8 @@ enum ItemSearchQuery {
             if !stat.countIds.isEmpty {
                 extra.append([
                     "type": "count",
-                    "value": ["min": stat.min ?? 1],
-                    "filters": stat.countIds.map { statFilter(id: $0, min: nil, max: stat.max, weight: nil) },
+                    "value": ["min": group.kind == .count ? (group.min ?? 1) : 1],
+                    "filters": stat.countIds.map { statFilter(id: $0, min: nil, max: nil, weight: nil) },
                 ])
                 continue
             }

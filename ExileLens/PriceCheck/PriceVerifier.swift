@@ -71,18 +71,22 @@ enum PriceVerifier {
             record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
 
             record("mace-query", true, "filters=\(built.filters.count)")
-            let t3 = built.filters.filter { $0.title.contains("附加") && $0.modifierIndex != nil }
+            let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
             record("mace-t3-enabled", !t3.isEmpty && t3.allSatisfy(\.enabled), t3.map { "\($0.title)=\($0.enabled)" }.joined(separator: ","))
             let highTier = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
-            let highTierT3 = highTier.filters.filter { $0.detail == "未納入高階預設" }
+            let highTierT3 = highTier.filters.filter { $0.detail == UIStrings.text(.excludedHighTier) }
             record("mace-high-tier-preset", !highTierT3.isEmpty && highTierT3.allSatisfy { !$0.enabled }, highTierT3.map(\.title).joined(separator: ","))
             verifyGearQueries(record: record)
             verifyAutocomplete(record: record)
             verifyBilingual(record: record)
+            verifyReviewFindings(item: item, record: record)
 
             if let reduced = item.modifiers.flatMap(\.stats).first(where: { $0.ref == "#% increased Attribute Requirements" }) {
-                let text = ItemCheckStyle.statText(reduced)
-                record("reduced-text", text == "減少30%能力值需求", text)
+                let text = ItemTranslator.displayedStat(reduced, clipboardLanguage: item.language)
+                let reducedOK = DisplayLanguage.current == .english
+                    ? text.localizedCaseInsensitiveContains("reduced") && text.contains("30") && !text.contains("減少")
+                    : text == "減少30%能力值需求"
+                record("reduced-text", reducedOK, text)
                 let row = built.filters.first(where: { $0.title == text })
                 record(
                     "reduced-search",
@@ -98,17 +102,30 @@ enum PriceVerifier {
                 let hits = ListingMatch.hits(for: item, listing: listing)
                 record("match-count", hits.count == 6, "hits=\(hits.count)")
                 let title = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
-                record("translate-title", title == "Amber Strike 鬥爭鎬", title)
+                let expectedTitle = DisplayLanguage.current == .english ? "Amber Strike Strife Pick" : "Amber Strike 鬥爭鎬"
+                record("translate-title", title == expectedTitle, title)
                 let translated = listing.modLines.map(ItemTranslator.modifierText)
-                record("translate-physical", translated.contains("附加16至34物理傷害"), translated.joined(separator: " | "))
-                record("translate-reduced", translated.contains("減少25%能力值需求"), translated.joined(separator: " | "))
-                record("translate-grouped", translated.contains(where: { $0.contains("命中值") && $0.contains("112") }), translated.joined(separator: " | "))
-                record("keep-rare-name", listing.name.contains("Amber Strike") && ItemTranslator.translatedItemName("Amber Strike") == nil, listing.name)
+                if DisplayLanguage.current == .english {
+                    record("translate-physical", translated.contains(where: { $0.localizedCaseInsensitiveContains("Adds 16 to 34 Physical Damage") }), translated.joined(separator: " | "))
+                    record("translate-reduced", translated.contains(where: { $0.localizedCaseInsensitiveContains("reduced") && $0.contains("25") }), translated.joined(separator: " | "))
+                    record("translate-grouped", translated.contains(where: { $0.localizedCaseInsensitiveContains("Accuracy") && $0.contains("112") }), translated.joined(separator: " | "))
+                } else {
+                    record("translate-physical", translated.contains("附加16至34物理傷害"), translated.joined(separator: " | "))
+                    record("translate-reduced", translated.contains("減少25%能力值需求"), translated.joined(separator: " | "))
+                    record("translate-grouped", translated.contains(where: { $0.contains("命中值") && $0.contains("112") }), translated.joined(separator: " | "))
+                }
+                let rareTranslation = ItemTranslator.translatedItemName("Amber Strike")
+                record("keep-rare-name", listing.name.contains("Amber Strike") && (rareTranslation == nil || rareTranslation == "Amber Strike"), listing.name)
                 let rows = ItemCompare.rows(item: item, listing: listing, filters: built.filters)
                 let leftBlank = rows.contains { $0.left == nil && $0.right != nil }
                 let rightBlank = rows.contains { $0.left != nil && $0.right == nil }
                 record("blank-rows", leftBlank && rightBlank, "leftBlank=\(leftBlank) rightBlank=\(rightBlank)")
-                let reduced = rows.first { $0.left?.text == "減少30%能力值需求" }
+                let reduced = rows.first { row in
+                    guard let text = row.left?.text else { return false }
+                    return DisplayLanguage.current == .english
+                        ? text.localizedCaseInsensitiveContains("reduced") && text.contains("30")
+                        : text == "減少30%能力值需求"
+                }
                 record("reduced-arrow", reduced?.direction == .leftBetter, "direction=\(String(describing: reduced?.direction))")
                 let crit = rows.first { $0.identity == "crit" }
                 record("equal-no-arrow", crit?.direction == nil && crit?.left?.numeric == crit?.right?.numeric, "crit=\(String(describing: crit?.direction))")
@@ -120,7 +137,7 @@ enum PriceVerifier {
                     physical?.direction == .rightBetter,
                     "left=\(physical?.left?.numeric.map { String($0) } ?? "nil") right=\(physical?.right?.numeric.map { String($0) } ?? "nil") direction=\(String(describing: physical?.direction))"
                 )
-                record("req-level-label", rows.first { $0.identity == "req.level" }?.right?.text == "需求等級", rows.first { $0.identity == "req.level" }?.right?.text ?? "missing")
+                record("req-level-label", rows.first { $0.identity == "req.level" }?.right?.text == UIStrings.text(.requiredLevel), rows.first { $0.identity == "req.level" }?.right?.text ?? "missing")
                 let indexes = hits.values.map(\.lineIndex)
                 record("match-unique-lines", Set(indexes).count == indexes.count, "lines=\(indexes)")
             } else {
@@ -234,12 +251,12 @@ enum PriceVerifier {
         record("amulet-resistance-rows-independent", resistanceRows.count >= 2 && Set(resistanceRows.map(\.rowId)).count == resistanceRows.count && resistanceRows.allSatisfy(\.enabled), resistanceRows.map { "\($0.rowId)=\($0.title)" }.joined(separator: ","))
         let high = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
         let highTotal = high.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
-        let lightning = high.filters.first(where: { $0.title.contains("閃電") })
-        let fire = high.filters.first(where: { $0.title.contains("火焰") })
+        let lightning = high.filters.first(where: { titleHas($0.title, zh: "閃電", en: "Lightning") })
+        let fire = high.filters.first(where: { titleHas($0.title, zh: "火焰", en: "Fire") })
         record("amulet-high-tier-excludes-t3-resistance", lightning?.enabled == false && fire?.enabled == true && highTotal?.searchMin == 27, "lightning=\(lightning?.enabled ?? false) fire=\(fire?.enabled ?? false) total=\(highTotal?.searchMin.map { String($0) } ?? "nil")")
-        if let lightningQuick = quickBuilt.filters.first(where: { $0.title.contains("閃電") }) {
+        if let lightningQuick = quickBuilt.filters.first(where: { titleHas($0.title, zh: "閃電", en: "Lightning") }) {
             let withoutLightning = TradeQueryBuilder.build(item: item, overrides: [lightningQuick.rowId: false], weightedMode: "client", matchMode: .quick)
-            let keptFire = withoutLightning.filters.first(where: { $0.title.contains("火焰") })
+            let keptFire = withoutLightning.filters.first(where: { titleHas($0.title, zh: "火焰", en: "Fire") })
             let reduced = withoutLightning.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
             let stats = ItemSearchQuery.statIds(in: withoutLightning.body)
             record("amulet-lightning-toggle-keeps-fire", keptFire?.enabled == true && reduced?.searchMin == 27 && stats.contains("pseudo.pseudo_total_resistance"), "fire=\(keptFire?.enabled ?? false) total=\(reduced?.searchMin.map { String($0) } ?? "nil") stats=\(stats.joined(separator: ","))")
@@ -281,7 +298,7 @@ enum PriceVerifier {
         let withoutArmour = TradeQueryBuilder.build(item: item, overrides: ["equipment.ar": false], weightedMode: "client", matchMode: .quick)
         let armourFilter = (((withoutArmour.body["query"] as? [String: Any])?["filters"] as? [String: Any])?["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any]
         record("shield-armour-removable", armourFilter?["ar"] == nil, "ar=\(armourFilter?["ar"] ?? "nil")")
-        let stunRows = built.filters.filter { $0.title.contains("暈眩門檻") }
+        let stunRows = built.filters.filter { titleHas($0.title, zh: "暈眩門檻", en: "Stun Threshold") }
         let stunIds = Set(stunRows.map(\.rowId))
         record("shield-stun-row-ids", stunRows.count >= 2 && stunIds.count == stunRows.count, stunRows.map { "\($0.rowId)=\($0.id)" }.joined(separator: ","))
         if let t3 = stunRows.first(where: { $0.title.contains("201") }), let t2 = stunRows.first(where: { $0.title.contains("85") }) {
@@ -341,11 +358,18 @@ enum PriceVerifier {
         record("autocomplete-shield", shield.contains(where: { $0.enName == "Tawhoan Tower Shield" }), shield.map(\.displayTitle).joined(separator: " | "))
         record("autocomplete-partial-unresolved", ItemNameIndex.shared.resolvedSelection(text: "Gold Amu", selected: nil) == nil, "partial Gold Amu")
         let short = ItemNameIndex.shared.suggest("項")
-        record("autocomplete-contains-xiang", short.contains(where: { $0.displayName.contains("項") }) && short.allSatisfy { $0.displayName.contains("項") }, short.map(\.displayName).joined(separator: " | "))
+        if DisplayLanguage.current == .english {
+            record("autocomplete-contains-xiang", !short.isEmpty && short.allSatisfy { !$0.displayName.contains("項") }, short.map(\.displayName).joined(separator: " | "))
+        } else {
+            record("autocomplete-contains-xiang", short.contains(where: { $0.displayName.contains("項") }) && short.allSatisfy { $0.displayName.contains("項") }, short.map(\.displayName).joined(separator: " | "))
+        }
         let variant = ItemNameIndex.shared.suggest("項鏈")
         record("autocomplete-no-variant-lian", !variant.contains(where: { $0.displayName.contains("項鍊") && !$0.displayName.contains("項鏈") }), variant.map(\.displayName).joined(separator: " | "))
         if let gold = ItemNameIndex.shared.exactMatch("帝金護身符") {
-            record("autocomplete-current-language", gold.displayTitle == gold.zhName && !gold.displayTitle.contains(gold.enName), gold.displayTitle)
+            let currentOK = DisplayLanguage.current == .english
+                ? gold.displayTitle == gold.enName && !gold.displayTitle.contains(gold.zhName)
+                : gold.displayTitle == gold.zhName && !gold.displayTitle.contains(gold.enName)
+            record("autocomplete-current-language", currentOK, gold.displayTitle)
             record("autocomplete-locked-selection", ItemNameIndex.shared.resolvedSelection(text: "別的名字", selected: gold)?.enName == "Gold Amulet", "locked")
         } else {
             record("autocomplete-current-language", false, "exact Gold Amulet missing")
@@ -376,24 +400,30 @@ enum PriceVerifier {
         record("match-mode-widening", PriceMatchMode.quick.lowerPercent == 10 && PriceMatchMode.loose.lowerPercent == 15 && PriceMatchMode.exact.lowerPercent == 0, "quick=\(PriceMatchMode.quick.lowerPercent) loose=\(PriceMatchMode.loose.lowerPercent)")
         let compact = ItemNameIndex.shared.suggest("限制之令毒蛇便帽")
         let spaced = ItemNameIndex.shared.suggest("限制之令 毒蛇便帽")
-        let unique = spaced.first(where: { $0.displayName == "限制之令 毒蛇便帽" })
-        record("unique-requires-space", unique != nil && !compact.contains(where: { $0.displayName == "限制之令 毒蛇便帽" }), "compact=\(compact.map(\.displayName).joined(separator: " | ")) spaced=\(spaced.map(\.displayName).joined(separator: " | "))")
+        let unique = spaced.first(where: { $0.enName == "Constricting Command" || $0.zhName == "限制之令" || $0.displayName.contains("限制之令") || $0.displayName.localizedCaseInsensitiveContains("Constricting Command") })
+        record("unique-requires-space", unique != nil && !compact.contains(where: { $0.enName == "Constricting Command" }), "compact=\(compact.map(\.displayName).joined(separator: " | ")) spaced=\(spaced.map(\.displayName).joined(separator: " | "))")
         if let unique {
             let body = ItemSearchQuery.body(selection: unique, filters: ItemSearchFilters())
             let query = body["query"] as? [String: Any] ?? [:]
             record("unique-search-name-and-base", query["name"] as? String == "Constricting Command" && query["type"] as? String == "Viper Cap", "name=\(query["name"] ?? "nil") type=\(query["type"] ?? "nil")")
-            record("unique-display-language", !unique.displayName.contains("Constricting") && !unique.displayName.contains("Viper"), unique.displayName)
+            let uniqueLanguageOK = DisplayLanguage.current == .english
+                ? unique.displayName.localizedCaseInsensitiveContains("Constricting")
+                : !unique.displayName.contains("Constricting") && !unique.displayName.contains("Viper")
+            record("unique-display-language", uniqueLanguageOK, unique.displayName)
         } else {
             record("unique-search-name-and-base", false, "unique missing")
         }
         let plague = ItemNameIndex.shared.suggest("疫源", limit: 40)
         let unrelated = ["瘟疫", "染疫齊射", "爆裂瘟疫", "病疫之難"]
-        let officialHasPlagueSource = ItemNameIndex.shared.officialCount > 0 && (ItemNameIndex.shared.suggest("瘟疫", limit: 40).contains { $0.displayName.contains("瘟疫") })
+        let officialHasPlagueSource = ItemNameIndex.shared.officialCount > 0 && !ItemNameIndex.shared.suggest("瘟疫", limit: 40).isEmpty
+        let plagueDisplayOK = DisplayLanguage.current == .english
+            ? plague.allSatisfy { !$0.displayName.contains("疫源") || $0.zhName.contains("疫源") }
+            : plague.allSatisfy { $0.displayName.contains("疫源") }
         record(
             "autocomplete-plague-source",
             officialHasPlagueSource
-                && plague.allSatisfy { $0.displayName.contains("疫源") }
-                && !plague.contains(where: { item in unrelated.contains(where: { item.displayName.contains($0) }) }),
+                && plagueDisplayOK
+                && !plague.contains(where: { item in unrelated.contains(where: { item.displayName.contains($0) || item.zhName.contains($0) }) }),
             "matches=\(plague.map(\.displayName).joined(separator: " | ")) plague=\(ItemNameIndex.shared.suggest("瘟疫", limit: 8).map(\.displayName).joined(separator: " | "))"
         )
         let missingNames = ["熔火信條 板甲腰帶", "赦免宣言 拋光護手", "艾許特拉之路 戒指", "符鍛排列輕盾"]
@@ -401,9 +431,10 @@ enum PriceVerifier {
         record("official-missing-items", missingFound.allSatisfy { $0.1 != nil } && ItemNameIndex.shared.officialCount == 4516, "count=\(ItemNameIndex.shared.officialCount) " + missingFound.map { "\($0.0)=\($0.1?.enName ?? "nil")" }.joined(separator: ","))
         let plagueFinger = ItemNameIndex.shared.suggest("瘟疫之指", limit: 20)
         let plagueFingerNames = plagueFinger.map(\.displayName)
+        let legacyMarker = DisplayLanguage.current == .english ? "Legacy" : "舊版"
         record(
             "legacy-display-discriminator",
-            plagueFinger.contains(where: { $0.legacy && $0.displayName.contains("舊版") })
+            plagueFinger.contains(where: { $0.legacy && $0.displayName.contains(legacyMarker) })
                 && Set(plagueFingerNames).count == plagueFingerNames.count,
             plagueFinger.map { "\($0.displayName) legacy=\($0.legacy)" }.joined(separator: " | ")
         )
@@ -464,7 +495,7 @@ enum PriceVerifier {
             case .success(let item):
                 let rendered = item.modifiers.flatMap(\.stats).map { ItemCheckStyle.statText($0) }.joined(separator: " | ")
                 let rows = TradeQueryBuilder.filterRows(for: item, matchMode: .quick)
-                record("huge-modifier-display", !rendered.isEmpty && rows.contains(where: { $0.title.contains("最大生命") || $0.title.contains("生命") }), rendered)
+                record("huge-modifier-display", !rendered.isEmpty && rows.contains(where: { titleHas($0.title, zh: "生命", en: "Life") }), rendered)
             case .failure:
                 record("huge-modifier-display", false, "parse failed")
             }
@@ -521,21 +552,12 @@ enum PriceVerifier {
                 record("blink-skill-\(tag)", false, "skill matcher missing")
             }
 
-            if let block = try? ParserDataStore.shared.languageData("cmn-Hant"),
-               let stat = block.stat(ref: "# Life gained when you Block"),
-               let lost = stat.matchers.first(where: { $0.negate }),
-               let gained = stat.matchers.first(where: { !$0.negate }) {
-                let lostRoll = ParsedRoll(unscalable: false, legacy: false, dp: false, value: 5, min: 5, max: 5, option: nil, hasRange: false, parts: [ParsedRollPart(value: 5, min: nil, max: nil)])
-                let gainedRoll = lostRoll
-                let lostText = ItemTranslator.displayedStat(ParsedStatLine(ref: stat.ref, matcher: lost.string, roll: lostRoll, tradeIds: stat.tradeIds), clipboardLanguage: "cmn-Hant")
-                let gainedText = ItemTranslator.displayedStat(ParsedStatLine(ref: stat.ref, matcher: gained.string, roll: gainedRoll, tradeIds: stat.tradeIds), clipboardLanguage: "cmn-Hant")
-                let lostOK = language == .english ? lostText.localizedCaseInsensitiveContains("Lose") : lostText.contains("失去")
-                let gainedOK = language == .english ? gainedText.localizedCaseInsensitiveContains("gained") && !gainedText.localizedCaseInsensitiveContains("Lose") : gainedText.contains("獲得") && !gainedText.contains("失去")
-                record("polarity-lost-\(tag)", lostOK, lostText)
-                record("polarity-gained-\(tag)", gainedOK, gainedText)
-            } else {
-                record("polarity-lost-\(tag)", false, "block matcher missing")
-            }
+            let lostText = displayedParsed(negativeClipboard("你格擋時失去5生命 (enchant)"), refContains: "Life gained when you Block")
+            let gainedText = displayedParsed(negativeClipboard("你格擋時獲得5生命 (enchant)"), refContains: "Life gained when you Block")
+            let lostOK = !lostText.hasPrefix("missing") && !lostText.hasPrefix("parse-failed") && (language == .english ? lostText.localizedCaseInsensitiveContains("Lose") && lostText.contains("5") && !lostText.contains("-5") : lostText.contains("失去") && lostText.contains("5") && !lostText.contains("-5"))
+            let gainedOK = !gainedText.hasPrefix("missing") && !gainedText.hasPrefix("parse-failed") && (language == .english ? gainedText.localizedCaseInsensitiveContains("gained") && !gainedText.localizedCaseInsensitiveContains("Lose") : gainedText.contains("獲得") && !gainedText.contains("失去"))
+            record("polarity-lost-\(tag)", lostOK, lostText)
+            record("polarity-gained-\(tag)", gainedOK, gainedText)
 
             let gold = ItemNameIndex.shared.suggest(language == .english ? "Gold Amu" : "帝金")
             let goldOK = gold.contains(where: { $0.enName == "Gold Amulet" }) && gold.allSatisfy { suggestion in
@@ -586,6 +608,183 @@ enum PriceVerifier {
                 record("parse-gatecrasher-\(tag)", false, "item.unknown")
             }
         }
+    }
+
+    private static func titleHas(_ title: String, zh: String, en: String) -> Bool {
+        title.contains(zh) || title.localizedCaseInsensitiveContains(en)
+    }
+
+    private static func titleLooksAdded(_ title: String) -> Bool {
+        title.contains("附加") || title.localizedCaseInsensitiveContains("Adds")
+    }
+
+    private static func rareShieldClipboard(_ modifier: String) -> String {
+        let base = Phase3Verifier.loadSample("zh-real-rare-shield") ?? ""
+        return base + "\n" + modifier + "\n"
+    }
+
+    private static func negativeClipboard(_ modifier: String) -> String {
+        """
+        物品種類: 塔盾
+        稀有度: 稀有
+        心靈 榮耀之紋
+        塔赫亞塔盾
+        --------
+        物品等級: 80
+        --------
+        \(modifier)
+        """
+    }
+
+    private static func displayedParsed(_ text: String, refContains: String) -> String {
+        displayedAppended(text, refContains: refContains)
+    }
+
+    private static func rareAmuletClipboard(_ modifier: String) -> String {
+        let base = Phase3Verifier.loadSample("zh-real-rare-amulet") ?? ""
+        return base + "\n" + modifier + "\n"
+    }
+
+    private static func displayedAppended(_ text: String, refContains: String) -> String {
+        switch ItemParser.parseClipboard(text) {
+        case .success(let item):
+            guard let stat = item.modifiers.flatMap(\.stats).first(where: { $0.ref.localizedCaseInsensitiveContains(refContains) }) else {
+                return "missing \(refContains); unknown=\(item.unknownModifiers.map(\.text).joined(separator: ","))"
+            }
+            return ItemTranslator.displayedStat(stat, clipboardLanguage: item.language)
+        case .failure(let error):
+            switch error {
+            case .message(let message): return "parse-failed \(message)"
+            }
+        }
+    }
+
+    private static func verifyReviewFindings(item: ParsedItemResult, record: (String, Bool, String) -> Void) {
+        let facts = ItemClipboardFacts.rows(from: item.rawText)
+        let physical = facts.first(where: { $0.label == "物理傷害" })?.value ?? ""
+        let cold = facts.first(where: { $0.label == "冰冷傷害" })?.value ?? ""
+        let shownPhysical = ItemClipboardFacts.displayedValue(physical)
+        let shownCold = ItemClipboardFacts.displayedValue(cold)
+        if DisplayLanguage.current == .english {
+            record("range-wording-physical", shownPhysical.contains("69 to 106") && !shownPhysical.contains("到") && !shownPhysical.contains("至"), shownPhysical)
+            record("range-wording-cold", shownCold.contains("52 to 63") && !shownCold.contains("到") && !shownCold.contains("至"), shownCold)
+        } else {
+            record("range-wording-physical", shownPhysical.contains("69 到 106") || shownPhysical.contains("69到106"), shownPhysical)
+            record("range-wording-cold", shownCold.contains("52 到 63") || shownCold.contains("52到63"), shownCold)
+        }
+
+        let lost = displayedParsed(negativeClipboard("你格擋時失去5生命 (enchant)"), refContains: "Life gained when you Block")
+        let mana = displayedParsed(negativeClipboard("你格擋時失去5魔力 (enchant)"), refContains: "Mana gained when you Block")
+        let curse = displayedParsed(negativeClipboard("{ 後綴 \"測試\"(階層：1) }\n詛咒啟動速度減緩10%"), refContains: "Curse Activation")
+        let lostOK = !lost.hasPrefix("missing") && !lost.hasPrefix("parse-failed") && lost.contains("5") && !lost.contains("-5") && (DisplayLanguage.current == .english ? lost.localizedCaseInsensitiveContains("Lose") : lost.contains("失去"))
+        let manaOK = !mana.hasPrefix("missing") && !mana.hasPrefix("parse-failed") && mana.contains("5") && !mana.contains("-5") && (DisplayLanguage.current == .english ? mana.localizedCaseInsensitiveContains("Lose") : mana.contains("失去"))
+        let curseOK = !curse.hasPrefix("missing") && !curse.hasPrefix("parse-failed") && curse.contains("10") && !curse.contains("-10") && (DisplayLanguage.current == .english ? curse.localizedCaseInsensitiveContains("slower") : curse.contains("減緩"))
+        record("parsed-lose-life", lostOK, lost)
+        record("parsed-lose-mana", manaOK, mana)
+        record("parsed-curse-slower", curseOK, curse)
+
+        let blink = parsedItem(rareAmuletClipboard("全部閃現技能+2等級"))
+        let arc = parsedItem(rareAmuletClipboard("全部電弧技能+2等級"))
+        if let blink, let arc {
+            let blinkIds = ItemSearchQuery.statIds(in: TradeQueryBuilder.build(item: blink, overrides: [:], weightedMode: "client", matchMode: .exact).body)
+            let arcIds = ItemSearchQuery.statIds(in: TradeQueryBuilder.build(item: arc, overrides: [:], weightedMode: "client", matchMode: .exact).body)
+            record("blink-arc-query-distinct", blinkIds.contains(where: { $0.contains("stat_448592698|3") }) && arcIds.contains(where: { $0.contains("stat_448592698|98") }) && Set(blinkIds) != Set(arcIds), "blink=\(blinkIds.joined(separator: ",")) arc=\(arcIds.joined(separator: ","))")
+            let blinkOption = blink.modifiers.flatMap(\.stats).first(where: { $0.ref.contains("Level of all") })?.roll?.option
+            let arcOption = arc.modifiers.flatMap(\.stats).first(where: { $0.ref.contains("Level of all") })?.roll?.option
+            record("blink-arc-option", blinkOption == 3 && arcOption == 98, "blink=\(blinkOption.map { String($0) } ?? "nil") arc=\(arcOption.map { String($0) } ?? "nil")")
+        } else {
+            record("blink-arc-query-distinct", false, "skill parse failed")
+            record("blink-arc-option", false, "skill parse failed")
+        }
+
+        let countRows = TradeQueryBuilder.filterRows(for: item, matchMode: .quick).filter { $0.id.hasPrefix("count:") }
+        if let countRow = countRows.first {
+            var filters = ItemSearchFilters()
+            let ids = countRow.id.dropFirst(6).split(separator: ",").map(String.init)
+            filters.statGroups = [ItemSearchStatGroup(kind: .count, min: 1, stats: [
+                ItemSearchStatFilter(tradeId: countRow.id, title: countRow.title, min: nil, max: nil, countIds: ids),
+            ])]
+            let body = ItemSearchQuery.body(filters: filters)
+            let groups = ItemSearchQuery.statGroups(in: body)
+            let countMin = groups.compactMap { group -> Int? in
+                guard (group["type"] as? String) == "count" else { return nil }
+                return PriceJSON.int((group["value"] as? [String: Any])?["min"])
+            }.first
+            record("pasted-count-min", countMin == 1, "min=\(countMin.map(String.init) ?? "nil") rowMin=\(countRow.searchMin.map { String($0) } ?? "nil")")
+        } else {
+            record("pasted-count-min", true, "no alternative count row")
+        }
+
+        record("int-boundary", SafeNumber.exactInt(Double(Int.max)) == nil && SafeNumber.exactInt(String(Int.max)) == Int.max, "doubleMax=\(String(describing: SafeNumber.exactInt(Double(Int.max))))")
+        let hugeLevel = item.rawText.replacingOccurrences(of: "物品等級: 84", with: "物品等級: 9223372036854775808")
+        switch ItemParser.parseClipboard(hugeLevel) {
+        case .success(let parsed):
+            record("malformed-item-level", parsed.itemLevel == nil || parsed.itemLevel == 84, "ilvl=\(parsed.itemLevel.map(String.init) ?? "nil")")
+        case .failure:
+            record("malformed-item-level", true, "rejected")
+        }
+
+        let kinetic = StatNameIndex.shared.suggest(DisplayLanguage.current == .english ? "Kinetic Overload" : "動能過載", limit: 8)
+        let kineticCross = StatNameIndex.shared.suggest("動能過載", limit: 8)
+        record("kinetic-overload-suggestion", kinetic.contains(where: { $0.tradeId == "skill.kinetic_overload" && $0.isDisplayable }) && kineticCross.contains(where: { $0.tradeId == "skill.kinetic_overload" && $0.isDisplayable }), kinetic.map(\.displayText).joined(separator: " | "))
+        let englishMissing = StatNameIndex.shared.allDisplayTexts()
+        record("stat-suggestions-complete", !englishMissing.isEmpty && StatNameIndex.shared.suggestion(tradeId: "skill.kinetic_overload")?.isDisplayable == true, "count=\(englishMissing.count)")
+
+        let crit = StatNameIndex.shared.suggest(DisplayLanguage.current == .english ? "Critical Hit Chance" : "暴擊率", limit: 12)
+        record("crit-collision-explained", crit.count >= 2 && crit.allSatisfy { !$0.displayText.contains("（1）") && !$0.displayText.contains("(1)") && !$0.displayText.contains($0.tradeId) }, crit.map(\.displayText).joined(separator: " | "))
+
+        if let full = Phase3Verifier.loadSample("zh-unique-gatecrasher-full") {
+            switch ItemParser.parseClipboard(full) {
+            case .success(let unique):
+                let refs = unique.modifiers.flatMap(\.stats).map(\.ref)
+                let facts = ItemClipboardFacts.rows(from: unique.rawText)
+                record(
+                    "gatecrasher-full-parse",
+                    unique.infoRef == "Gatecrasher" && unique.baseType == "堅固十字弓" && unique.itemLevel == 82 && unique.unknownModifiers.isEmpty && refs.contains(where: { $0.localizedCaseInsensitiveContains("Kinetic Overload") }) && facts.contains(where: { $0.label == "裝填時間" && $0.value.contains("0.70") }),
+                    "unknown=\(unique.unknownModifiers.map(\.text).joined(separator: ",")) refs=\(refs.joined(separator: ",")) facts=\(facts.map { "\($0.label)=\($0.value)" }.joined(separator: ","))"
+                )
+            case .failure(let error):
+                let detail: String
+                switch error { case .message(let message): detail = message }
+                record("gatecrasher-full-parse", false, detail)
+            }
+        } else {
+            record("gatecrasher-full-parse", false, "missing full fixture")
+        }
+
+        let runeforged = """
+        Item Class: Crossbows
+        Rarity: Unique
+        Gatecrasher
+        Runeforged Sturdy Crossbow
+        """
+        switch ItemParser.parseClipboard(runeforged) {
+        case .success(let unique):
+            let base = TradeQueryBuilder.englishBase(for: unique)
+            let query = (TradeQueryBuilder.build(item: unique, overrides: [:], weightedMode: "client", matchMode: .exact).body["query"] as? [String: Any]) ?? [:]
+            record("runeforged-gatecrasher", unique.infoRef == "Gatecrasher" && base == "Runeforged Sturdy Crossbow" && query["type"] as? String == "Runeforged Sturdy Crossbow", "base=\(base ?? "nil") type=\(query["type"] ?? "nil") parsed=\(unique.baseType ?? "")")
+        case .failure:
+            record("runeforged-gatecrasher", false, "rejected official English variant")
+        }
+
+        let unmatched = """
+        物品種類: 十字弓
+        稀有度: 傳奇
+        破門者
+        符鍛堅固十字弓
+        """
+        switch ItemParser.parseClipboard(unmatched) {
+        case .success(let unique):
+            let base = TradeQueryBuilder.englishBase(for: unique)
+            record("unmatched-unique-base-rejected", base != "Sturdy Crossbow", "parsed \(unique.baseType ?? "") base=\(base ?? "nil")")
+        case .failure:
+            record("unmatched-unique-base-rejected", true, "item.unknown")
+        }
+    }
+
+    private static func parsedItem(_ text: String) -> ParsedItemResult? {
+        if case .success(let item) = ItemParser.parseClipboard(text) { return item }
+        return nil
     }
 
     private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {

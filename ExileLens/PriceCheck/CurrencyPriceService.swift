@@ -43,7 +43,7 @@ actor CurrencyPriceService {
                     stackCount: max(stackCount, 1),
                     divineExalted: divinePrice,
                     source: "poe2scout",
-                    note: nil
+                    noteKind: nil
                 )
             }
         } catch {
@@ -58,7 +58,7 @@ actor CurrencyPriceService {
                 stackCount: max(stackCount, 1),
                 divineExalted: divinePrice,
                 source: "currency-exchange",
-                note: scoutFailed ? UIStrings.text(.scoutFallbackFailed) : UIStrings.text(.scoutFallbackMissing)
+                noteKind: scoutFailed ? .scoutFailed : .scoutMissing
             )
         }
         return nil

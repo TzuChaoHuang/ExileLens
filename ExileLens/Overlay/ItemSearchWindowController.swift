@@ -158,16 +158,18 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
                 baseDisplay = localizedBase(pastedItem)
             }
         }
-        if let selectedStat, let refreshed = StatNameIndex.shared.suggestion(tradeId: selectedStat.tradeId) {
-            self.selectedStat = refreshed
-            statField.stringValue = refreshed.displayText
+        if let selectedStat {
+            let title = StatNameIndex.shared.displayTitle(tradeId: selectedStat.tradeId, fallback: selectedStat.displayText)
+            if let refreshed = StatNameIndex.shared.suggestion(tradeId: selectedStat.tradeId) {
+                self.selectedStat = refreshed
+            }
+            statField.stringValue = title
         }
         for groupIndex in statGroups.indices {
             for statIndex in statGroups[groupIndex].stats.indices {
                 let tradeId = statGroups[groupIndex].stats[statIndex].tradeId
-                if let refreshed = StatNameIndex.shared.suggestion(tradeId: tradeId) {
-                    statGroups[groupIndex].stats[statIndex].title = refreshed.displayText
-                }
+                let fallback = statGroups[groupIndex].stats[statIndex].title
+                statGroups[groupIndex].stats[statIndex].title = StatNameIndex.shared.displayTitle(tradeId: tradeId, fallback: fallback)
             }
         }
         let selectedGroup = statTargetPopup.selectedItem?.representedObject as? String
@@ -351,12 +353,16 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             selectedSuggestion = nil
             baseRestriction = nil
             baseDisplay = nil
+            suggestions = []
+            suggestionTable.reloadData()
             scheduleSuggestionRefresh()
             conditionsEdited()
             return
         }
         if field === statField {
             selectedStat = nil
+            statSuggestions = []
+            statSuggestionTable.reloadData()
             scheduleStatSuggestionRefresh()
             conditionsEdited()
             return
@@ -373,6 +379,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
                 return true
             }
             if commandSelector == #selector(NSResponder.insertNewline(_:)) {
+                refreshSuggestionsNow()
                 if let selectedSuggestion {
                     selectSuggestion(selectedSuggestion)
                 } else if suggestions.count == 1 {
@@ -382,6 +389,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             }
         }
         if control === statField, commandSelector == #selector(NSResponder.insertNewline(_:)) {
+            refreshStatSuggestionsNow()
             if let selectedStat {
                 lockStat(selectedStat)
             } else if statSuggestions.count == 1 {
@@ -514,7 +522,13 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         categoryPopup.toolTip = UIStrings.text(.category)
         rarityPopup.toolTip = UIStrings.text(.rarity)
         currencyPopup.toolTip = UIStrings.text(.price)
-        categoryPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 150).isActive = true
+        categoryPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 120).isActive = true
+        categoryPopup.widthAnchor.constraint(lessThanOrEqualToConstant: 210).isActive = true
+        rarityPopup.widthAnchor.constraint(lessThanOrEqualToConstant: 140).isActive = true
+        currencyPopup.widthAnchor.constraint(lessThanOrEqualToConstant: 190).isActive = true
+        categoryPopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        rarityPopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        currencyPopup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         configureNumberField(priceMinField, placeholder: "≥", tip: UIStrings.text(.price))
         configureNumberField(priceMaxField, placeholder: "≤", tip: UIStrings.text(.price))
@@ -657,7 +671,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             queryRow.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
             queryRow.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
             queryField.heightAnchor.constraint(equalToConstant: 28),
-            queryField.widthAnchor.constraint(greaterThanOrEqualToConstant: 420),
+            queryField.widthAnchor.constraint(greaterThanOrEqualToConstant: 280),
             statField.widthAnchor.constraint(greaterThanOrEqualToConstant: 220),
 
             suggestionScroll.topAnchor.constraint(equalTo: queryRow.bottomAnchor, constant: 8),
@@ -667,7 +681,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
 
             commonRow.topAnchor.constraint(equalTo: suggestionScroll.bottomAnchor, constant: 10),
             commonRow.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-            commonRow.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
+            commonRow.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
 
             chipScroll.topAnchor.constraint(equalTo: commonRow.bottomAnchor, constant: 8),
             chipScroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
@@ -827,8 +841,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func rangeRow(key: String, group: String, filter: String) -> NSView {
-        let label = ItemCheckStyle.label(fieldTitle(group: group, id: filter), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
-        label.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        let label = fieldLabel(fieldTitle(group: group, id: filter))
         fieldLabels[key] = label
         fieldFilters[key] = (group, filter)
         let minField = NSTextField()
@@ -844,8 +857,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func optionRow(key: String, group: String, filter: String) -> NSView {
-        let label = ItemCheckStyle.label(fieldTitle(group: group, id: filter), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
-        label.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        let label = fieldLabel(fieldTitle(group: group, id: filter))
         fieldLabels[key] = label
         fieldFilters[key] = (group, filter)
         let popup = NSPopUpButton()
@@ -862,8 +874,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func textRow(key: String, group: String, filter: String) -> NSView {
-        let label = ItemCheckStyle.label(fieldTitle(group: group, id: filter), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
-        label.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        let label = fieldLabel(fieldTitle(group: group, id: filter))
         fieldLabels[key] = label
         fieldFilters[key] = (group, filter)
         let field = NSTextField()
@@ -876,6 +887,14 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         row.orientation = .horizontal
         row.spacing = 6
         return row
+    }
+
+    private func fieldLabel(_ title: String) -> NSTextField {
+        let label = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text, wrap: true)
+        label.maximumNumberOfLines = 2
+        label.widthAnchor.constraint(equalToConstant: 176).isActive = true
+        label.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return label
     }
 
     private func fieldTitle(group: String, id: String) -> String {
@@ -985,6 +1004,18 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         }
         statSuggestionWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
+    }
+
+    private func refreshSuggestionsNow() {
+        suggestionWork?.cancel()
+        suggestionGeneration += 1
+        refreshSuggestions(updateStatus: false)
+    }
+
+    private func refreshStatSuggestionsNow() {
+        statSuggestionWork?.cancel()
+        statSuggestionGeneration += 1
+        refreshStatSuggestions()
     }
 
     private func refreshSuggestions(updateStatus: Bool = true) {
@@ -1117,6 +1148,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func currentFilters() -> ItemSearchFilters? {
+        commitDisplayedGroupEdits()
         if validationError() != nil {
             setStatus(.validation)
             return nil
@@ -1276,7 +1308,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             if row.id.hasPrefix("count:") {
                 let ids = row.id.dropFirst(6).split(separator: ",").map(String.init)
                 extras.append(ItemSearchStatGroup(kind: .count, min: 1, stats: [
-                    ItemSearchStatFilter(tradeId: row.id, title: row.title, min: row.searchMin, max: row.searchMax, countIds: ids),
+                    ItemSearchStatFilter(tradeId: row.id, title: row.title, min: nil, max: nil, countIds: ids),
                 ]))
                 continue
             }
@@ -1290,6 +1322,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             ))
         }
         statGroups = [imported] + extras
+        recomputeCalculatedResistance()
         refreshStatTargetPopup()
         if item.rarity == "Unique" {
             baseRestriction = TradeQueryBuilder.englishBase(for: item)
@@ -1430,7 +1463,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             let name = String(key.dropFirst("misc.".count))
             row.isHidden = !visible.contains("misc") || !(miscNumbers.contains(name) || miscFlags.contains(name))
         }
-        groupHeight?.constant = expandedGroups.isEmpty ? 132 : 210
+        groupHeight?.constant = expandedGroups.isEmpty ? 132 : 248
     }
 
     private func refreshStatEditorVisibility() {
@@ -1526,6 +1559,21 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private func currentStatGroupIndex() -> Int {
         let raw = statTargetPopup.selectedItem?.representedObject as? String ?? "0"
         return Int(raw) ?? 0
+    }
+
+    private func commitDisplayedGroupEdits() {
+        let index = currentStatGroupIndex()
+        guard statGroups.indices.contains(index) else { return }
+        let raw = statThresholdField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.isEmpty {
+            if statGroups[index].kind == .count || statGroups[index].kind == .weight {
+                statGroups[index].min = nil
+            }
+            return
+        }
+        if let value = SearchNumber.parse(raw) {
+            statGroups[index].min = value
+        }
     }
 
     private func refreshStatTargetPopup() {
@@ -1763,7 +1811,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             statusLabel.stringValue = UIStrings.text(.noListingsShort)
         case .failed(let failure):
             let separator = DisplayLanguage.current == .english ? ". " : "。"
-            statusLabel.stringValue = "\(UIStrings.relocalized(failure.title))\(separator)\(UIStrings.relocalized(failure.detail))"
+            statusLabel.stringValue = "\(failure.title)\(separator)\(failure.detail)"
         case .quote(let amount):
             statusLabel.stringValue = "\(PriceFormat.amount(amount)) \(UIStrings.text(.exalted))"
         }

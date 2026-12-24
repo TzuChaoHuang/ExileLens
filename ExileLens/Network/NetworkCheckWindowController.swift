@@ -7,6 +7,7 @@ final class NetworkCheckWindowController: NSWindowController {
     private let loginButton = NSButton(title: "", target: nil, action: nil)
     private var running = false
     private var finished = false
+    private var lastReport: [String: Any]?
     var onLogin: (() -> Void)?
 
     init() {
@@ -45,6 +46,9 @@ final class NetworkCheckWindowController: NSWindowController {
             textView.string = UIStrings.text(.networkRunningDetail)
         } else if finished {
             statusLabel.stringValue = UIStrings.text(.networkDone)
+            if let lastReport {
+                textView.string = Phase2Verifier.summaryText(lastReport)
+            }
         } else {
             statusLabel.stringValue = UIStrings.text(.networkIdle)
             textView.string = UIStrings.text(.networkIntro)
@@ -97,6 +101,7 @@ final class NetworkCheckWindowController: NSWindowController {
         textView.string = UIStrings.text(.networkRunningDetail)
         Task { @MainActor in
             let report = await Phase2Verifier.run()
+            lastReport = report
             textView.string = Phase2Verifier.summaryText(report)
             statusLabel.stringValue = UIStrings.text(.networkDone)
             running = false
