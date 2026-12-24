@@ -17,13 +17,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.4.16-dev.22</string>
+	<string>0.4.16</string>
 	<key>CFBundleVersion</key>
-	<string>22</string>
+	<string>23</string>
 	<key>ExileLensUpdateChannel</key>
-	<string>develop</string>
+	<string>release</string>
 	<key>SUFeedURL</key>
-	<string>https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-develop/appcast.xml</string>
+	<string>https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-release/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>ZGpQiCItY11+4btPWmfEf+Kyj0PFQGn0vFzhIVWEpck=</string>
 	<key>SUEnableAutomaticChecks</key>

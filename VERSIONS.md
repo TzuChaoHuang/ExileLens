@@ -13,19 +13,18 @@ Documented project rule:
 Current repository state for this versioning setup:
 
 - `develop` holds ongoing development.
-- `main` has not yet received those confirmed versions.
+- `main` holds the confirmed stable version `0.4.16`.
 - A branch named `release` still exists from an earlier setup. The documented project rule is `develop` plus `main`.
 
 ## Version scheme
 
-Confirmed versions use a plain version and an integer build. Example:
+Confirmed versions use a plain version and an integer build. Current stable release:
 
-- Display version (`CFBundleShortVersionString`): `0.4.15`
-- Build (`CFBundleVersion`): `20`
-- Git tag on `main`: `v0.4.15`
-- GitHub release: stable. No stable release has been published on `main` yet.
-
-The current `main` commit in this repository is still 0.4.1 build 6.
+- Display version (`CFBundleShortVersionString`): `0.4.16`
+- Build (`CFBundleVersion`): `23`
+- Git tag on `main`: `v0.4.16`
+- GitHub release: stable
+- Zip name: `ExileLens-0.4.16.app.zip`
 
 Develop builds use a prerelease suffix plus the build number:
 
@@ -34,7 +33,7 @@ Develop builds use a prerelease suffix plus the build number:
 - Git tag and GitHub prerelease: `v0.4.16-dev.22`
 - Zip name: `ExileLens-0.4.16-dev.22.app.zip`
 
-`0.4.16` is the next intended release line. `-dev.22` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates.
+`-dev.22` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. The stable `0.4.16` build uses build `23`, which is newer than develop build `22`.
 
 ## Update channels
 
@@ -52,4 +51,4 @@ The matching private key is not stored in this repository. Keep it offline and u
 
 Sparkle 2.11.1 is vendored at `Vendor/Sparkle.framework` because this environment could not finish Swift Package Manager's Sparkle download. The framework license is `Vendor/Sparkle-LICENSE.txt`.
 
-No stable release has been published on `main` yet.
+The current stable release on `main` is `0.4.16` build `23`. Stable builds read the release appcast at `https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-release/appcast.xml`.

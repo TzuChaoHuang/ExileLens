@@ -13,19 +13,18 @@
 這次版本設定的目前儲存庫狀態：
 
 - `develop` 放持續開發。
-- `main` 尚未收到這些已確認版本。
+- `main` 放已確認的穩定版 `0.4.16`。
 - 名為 `release` 的分支仍因先前設定而存在。文件記載的專案規則是 `develop` 加 `main`。
 
 ## 版本規則
 
-已確認的版本使用單純版本號與整數 build。例如：
+已確認的版本使用單純版本號與整數 build。目前的穩定版：
 
-- 顯示版本（`CFBundleShortVersionString`）：`0.4.15`
-- Build（`CFBundleVersion`）：`20`
-- `main` 上的 Git 標籤：`v0.4.15`
-- GitHub 發行：穩定版。目前尚未在 `main` 發佈穩定版。
-
-這個儲存庫目前的 `main` commit 仍是 0.4.1 build 6。
+- 顯示版本（`CFBundleShortVersionString`）：`0.4.16`
+- Build（`CFBundleVersion`）：`23`
+- `main` 上的 Git 標籤：`v0.4.16`
+- GitHub 發行：穩定版
+- 壓縮檔名：`ExileLens-0.4.16.app.zip`
 
 develop 建置使用預發行後綴加上 build 號：
 
@@ -34,7 +33,7 @@ develop 建置使用預發行後綴加上 build 號：
 - Git 標籤與 GitHub 預發行：`v0.4.16-dev.22`
 - 壓縮檔名：`ExileLens-0.4.16-dev.22.app.zip`
 
-`0.4.16` 是下一個預定正式版本線。`-dev.22` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。
+`-dev.22` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。穩定版 `0.4.16` 使用 build `23`，比 develop build `22` 新。
 
 ## 更新通道
 
@@ -52,4 +51,4 @@ Sparkle 公鑰（`SUPublicEDKey`）：`ZGpQiCItY11+4btPWmfEf+Kyj0PFQGn0vFzhIVWEp
 
 Sparkle 2.11.1 放在 `Vendor/Sparkle.framework`。授權全文在 `Vendor/Sparkle-LICENSE.txt`。
 
-`main` 上目前尚未發佈穩定版。
+`main` 上目前的穩定版是 `0.4.16` build `23`。穩定版建置讀取 release appcast：`https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-release/appcast.xml`。
