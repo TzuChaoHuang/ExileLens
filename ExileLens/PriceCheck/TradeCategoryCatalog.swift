@@ -2,7 +2,7 @@ import Foundation
 
 enum TradeCategoryCatalog {
     static let options: [(id: String, zh: String, en: String)] = [
-        ("weapon", "任何武器", "Any Weapon"),
+        ("weapon", "武器", "Any Weapon"),
         ("weapon.onemelee", "任何單手近戰武器", "Any One-Handed Melee Weapon"),
         ("weapon.unarmed", "空手", "Unarmed"),
         ("weapon.claw", "爪", "Claw"),
@@ -27,19 +27,19 @@ enum TradeCategoryCatalog {
         ("weapon.staff", "長杖", "Staff"),
         ("weapon.rod", "魚竿", "Fishing Rod"),
         ("weapon.trap", "陷阱", "Trap"),
-        ("armour", "任何護甲", "Any Armour"),
+        ("armour", "任意護甲", "Any Armour"),
         ("armour.helmet", "頭盔", "Helmet"),
         ("armour.chest", "胸甲", "Body Armour"),
         ("armour.gloves", "手套", "Gloves"),
         ("armour.boots", "鞋子", "Boots"),
         ("armour.quiver", "箭袋", "Quiver"),
-        ("armour.shield", "任何盾", "Any Shield"),
+        ("armour.shield", "任何盾牌", "Any Shield"),
         ("armour.towershield", "塔盾", "Tower Shield"),
-        ("armour.targe", "輕盾", "Targe"),
+        ("armour.targe", "圓盾", "Targe"),
         ("armour.crestshield", "紋章盾", "Crest Shield"),
         ("armour.focus", "法器", "Focus"),
-        ("armour.buckler", "圓盾", "Buckler"),
-        ("accessory", "任何飾品", "Any Accessory"),
+        ("armour.buckler", "輕盾", "Buckler"),
+        ("accessory", "配件", "Any Accessory"),
         ("accessory.amulet", "項鍊", "Amulet"),
         ("accessory.belt", "腰帶", "Belt"),
         ("accessory.ring", "戒指", "Ring"),
@@ -72,8 +72,21 @@ enum TradeCategoryCatalog {
     ]
 
     static func label(_ id: String) -> String {
+        if let official = officialLabel(id) { return official }
         guard let option = options.first(where: { $0.id == id }) else { return id }
         return DisplayLanguage.current == .zhHant ? option.zh.trimmingCharacters(in: .whitespaces) : option.en
+    }
+
+    private static func officialLabel(_ id: String) -> String? {
+        for group in OfficialTradeData.filters(language: DisplayLanguage.current) where (group["id"] as? String) == "type_filters" {
+            for filter in group["filters"] as? [[String: Any]] ?? [] where (filter["id"] as? String) == "category" {
+                let options = (filter["option"] as? [String: Any])?["options"] as? [[String: Any]] ?? []
+                if let match = options.first(where: { ($0["id"] as? String) == id }) {
+                    return match["text"] as? String
+                }
+            }
+        }
+        return nil
     }
 
     static func label(forItemCategory category: String?) -> String {

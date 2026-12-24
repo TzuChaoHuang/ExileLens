@@ -112,6 +112,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
         let message = result.notes.isEmpty ? "沒有複製到新的物品文字。" : result.notes
         itemView.showStatus(message)
+        resizePanel(expanded: false)
     }
 
     func showParseResult(_ text: String) {
@@ -140,6 +141,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
 
     func showCopyError(_ message: String) {
         itemView.showStatus(message)
+        resizePanel(expanded: false)
     }
 
     func showEmpty() {

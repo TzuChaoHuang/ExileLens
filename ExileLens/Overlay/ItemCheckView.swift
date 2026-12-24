@@ -10,6 +10,7 @@ final class ItemCheckView: NSView {
     private var quickMode = false
     private var matchMode: PriceMatchMode = .quick
     private var selectedListing: Int?
+    private var selectedListingID: String?
     private var history: [PriceHistoryEntry] = []
     private var fixtureNote: String?
     private var resultsStale = false
@@ -83,6 +84,7 @@ final class ItemCheckView: NSView {
         pricePhase = .idle
         filters = []
         selectedListing = nil
+        selectedListingID = nil
         fixtureNote = nil
         history = PriceHistoryStore.shared.entries()
         render()
@@ -90,11 +92,15 @@ final class ItemCheckView: NSView {
 
     func showStatus(_ message: String) {
         presentation = .status(message)
+        selectedListing = nil
+        selectedListingID = nil
         render()
     }
 
     func showError(_ message: String, detail: String?) {
         presentation = .error(message, detail)
+        selectedListing = nil
+        selectedListingID = nil
         render()
     }
 
@@ -103,6 +109,7 @@ final class ItemCheckView: NSView {
         pricePhase = .loading(UIStrings.text(.priceLoading))
         filters = []
         selectedListing = nil
+        selectedListingID = nil
         fixtureNote = nil
         resultsStale = false
         render()
@@ -124,14 +131,29 @@ final class ItemCheckView: NSView {
         self.fixtureNote = fixtureNote
         self.resultsStale = resultsStale
         self.highTierOnly = highTierOnly
-        if case .listings(let result) = phase, let selectedListing, !result.listings.indices.contains(selectedListing) {
-            self.selectedListing = nil
+        if case .listings(let result) = phase {
+            if let selectedListingID, let index = result.listings.firstIndex(where: { $0.id == selectedListingID }) {
+                selectedListing = index
+            } else if selectedListingID != nil || selectedListing != nil {
+                selectedListing = nil
+                selectedListingID = nil
+            }
+        } else if case .loading = phase {
+            // Keep the compared listing while a refresh is in flight.
+        } else if selectedListingID != nil {
+            selectedListing = nil
+            selectedListingID = nil
         }
         render()
     }
 
     func selectListing(_ index: Int?) {
         selectedListing = index
+        if let index, case .listings(let result) = pricePhase, result.listings.indices.contains(index) {
+            selectedListingID = result.listings[index].id
+        } else {
+            selectedListingID = nil
+        }
         render()
     }
 
@@ -179,15 +201,13 @@ final class ItemCheckView: NSView {
                 stack.addArrangedSubview(columns)
                 pinWidth(columns)
             }
-            onPreferredWidth?(selectedListing == nil ? 470 : 900)
+            onPreferredWidth?(selectedListingValue() == nil ? 470 : 900)
         }
     }
 
     private func selectedListingValue() -> TradeListing? {
-        guard case .listings(let result) = pricePhase,
-              let selectedListing,
-              result.listings.indices.contains(selectedListing) else { return nil }
-        return result.listings[selectedListing]
+        guard case .listings(let result) = pricePhase, let selectedListingID else { return nil }
+        return result.listings.first(where: { $0.id == selectedListingID })
     }
 
     private func rebuild(body: () -> Void) {
@@ -574,7 +594,7 @@ final class ItemCheckView: NSView {
         let title = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
         row.toolTip = title
         row.setAccessibilityLabel(title)
-        row.selected = selectedListing == index
+        row.selected = selectedListingID == listing.id
         row.onClick = { [weak self] in
             self?.onSelectListing?(index)
         }
@@ -635,19 +655,10 @@ final class ItemCheckView: NSView {
     }
 
     private func filter(forModifier modifierIndex: Int, statIndex: Int) -> PriceFilterRow? {
-        if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail != "已併入總抗性" }) {
-            return direct
-        }
-        if filters.contains(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail == "已併入總抗性" }) {
-            return filters.first(where: { $0.id == "pseudo.pseudo_total_resistance" })
-        }
-        return nil
+        filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex })
     }
 
     private func toggleIds(forModifier modifierIndex: Int, statIndex: Int) -> [String] {
-        if filters.contains(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail == "已併入總抗性" }) {
-            return ["pseudo.pseudo_total_resistance"]
-        }
         if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex }) {
             return [direct.rowId]
         }

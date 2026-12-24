@@ -130,6 +130,7 @@ enum TradeQueryBuilder {
                 rows[index].enabled = enabled
             }
         }
+        refreshResistanceAggregate(item: item, rows: &rows, matchMode: matchMode)
 
         var query: [String: Any] = [
             "status": ["option": "securable"],
@@ -174,8 +175,10 @@ enum TradeQueryBuilder {
         var damageWeight = 0.0
         var grouped: [String: PriceFilterRow] = [:]
         var groupedOrder: [String] = []
+        let aggregateResistance = rows.contains { $0.rowId == "pseudo.pseudo_total_resistance" && $0.enabled }
         for row in rows where row.enabled {
             if row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") { continue }
+            if aggregateResistance && isResistance(row) { continue }
             if flatDamage[row.id] != nil {
                 if grouped[row.id] == nil { groupedOrder.append(row.id) }
                 grouped[row.id] = stricter(grouped[row.id], row)
@@ -268,26 +271,28 @@ enum TradeQueryBuilder {
                 let value = stat.roll?.value
                 let title = ItemCheckStyle.statText(stat)
                 let bound = searchBound(item: item, stat: stat, matchMode: matchMode)
+                let grants = stat.ref.hasPrefix("Grants Skill")
+                let rune = modifier.type == "rune" || modifier.type == "added-rune"
+                let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
+                let enabled = !grants && !rune && (!highTierOnly || highTier)
                 if let rule = resistance[hash], let value {
-                    resistanceTotal += value * rule.mult
-                    if rule.chaos { sawChaos = true }
+                    if enabled {
+                        resistanceTotal += value * rule.mult
+                        if rule.chaos { sawChaos = true }
+                    }
                     resistanceRows.append(PriceFilterRow(
                         id: primary,
                         rowId: "mod.\(modifierIndex).\(statIndex)",
                         title: title,
                         searchMin: bound.min,
                         searchMax: bound.max,
-                        enabled: false,
-                        detail: "已併入總抗性",
+                        enabled: enabled,
+                        detail: enabled ? "抗性" : (highTierOnly && !highTier ? "未納入高階預設" : "搜尋範圍"),
                         modifierIndex: modifierIndex,
                         statIndex: statIndex
                     ))
                     continue
                 }
-                let grants = stat.ref.hasPrefix("Grants Skill")
-                let rune = modifier.type == "rune" || modifier.type == "added-rune"
-                let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
-                let enabled = !grants && !rune && (!highTierOnly || highTier)
                 let id = ids.count > 1 ? "count:" + ids.joined(separator: ",") : primary
                 let excludedDetail: String
                 if rune {
@@ -347,7 +352,39 @@ enum TradeQueryBuilder {
             }
             rows.append(contentsOf: resistanceRows)
         }
+        refreshResistanceAggregate(item: item, rows: &rows, matchMode: matchMode)
         return rows
+    }
+
+    static func isResistance(_ row: PriceFilterRow) -> Bool {
+        let hash = row.id.split(separator: ".").last.map(String.init) ?? row.id
+        return resistance[hash] != nil
+    }
+
+    private static func refreshResistanceAggregate(item: ParsedItemResult, rows: inout [PriceFilterRow], matchMode: PriceMatchMode) {
+        var total = 0.0
+        var sawChaos = false
+        var contributors = 0
+        for row in rows where isResistance(row) && row.enabled {
+            guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
+                  item.modifiers.indices.contains(modifierIndex),
+                  item.modifiers[modifierIndex].stats.indices.contains(statIndex),
+                  let value = item.modifiers[modifierIndex].stats[statIndex].roll?.value else { continue }
+            let hash = row.id.split(separator: ".").last.map(String.init) ?? row.id
+            guard let rule = resistance[hash] else { continue }
+            total += value * rule.mult
+            if rule.chaos { sawChaos = true }
+            contributors += 1
+        }
+        if let index = rows.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_resistance" }) {
+            let rounded = total.rounded()
+            rows[index].title = "總抗性 \(PriceFormat.amount(rounded))%"
+            rows[index].searchMin = contributors == 0 ? nil : lowered(rounded, percent: matchMode.lowerPercent)
+            if contributors == 0 { rows[index].enabled = false }
+        }
+        if let index = rows.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_chaos_resistance" }), !sawChaos {
+            rows[index].enabled = false
+        }
     }
 
     static func better(for stat: ParsedStatLine) -> Int {

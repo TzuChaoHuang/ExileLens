@@ -209,19 +209,10 @@ enum ItemCompare {
     }
 
     private static func filterRow(_ filters: [PriceFilterRow], modifierIndex: Int, statIndex: Int) -> PriceFilterRow? {
-        if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail != "已併入總抗性" }) {
-            return direct
-        }
-        if filters.contains(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail == "已併入總抗性" }) {
-            return filters.first(where: { $0.id == "pseudo.pseudo_total_resistance" })
-        }
-        return nil
+        filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex })
     }
 
     private static func toggleIds(_ filters: [PriceFilterRow], modifierIndex: Int, statIndex: Int) -> [String] {
-        if filters.contains(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex && $0.detail == "已併入總抗性" }) {
-            return ["pseudo.pseudo_total_resistance"]
-        }
         if let direct = filters.first(where: { $0.modifierIndex == modifierIndex && $0.statIndex == statIndex }) {
             return [direct.rowId]
         }

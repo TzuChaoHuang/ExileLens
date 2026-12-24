@@ -168,7 +168,14 @@ enum PriceJSON {
 
 enum PriceFormat {
     static func amount(_ value: Double) -> String {
-        if value >= 100 { return String(Int(value.rounded())) }
+        if !value.isFinite { return "—" }
+        if value >= 100 {
+            let rounded = value.rounded()
+            if rounded >= Double(Int.min) && rounded <= Double(Int.max) {
+                return String(Int(rounded))
+            }
+            return String(format: "%.0f", value)
+        }
         if value >= 10 { return String(format: "%.1f", value) }
         if value >= 1 { return String(format: "%.2f", value) }
         if value >= 0.01 { return String(format: "%.3f", value) }

@@ -29,6 +29,9 @@ targets:
       - path: Resources/ParserSamples
         type: folder
         buildPhase: resources
+      - path: Resources/TradeData
+        type: folder
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: ExileLens/Info.plist

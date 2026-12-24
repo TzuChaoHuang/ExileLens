@@ -97,6 +97,44 @@ enum UIStrings {
         case listingCount
         case noListingSummary
         case openHistory
+        case invalidNumber
+        case invertedRange
+        case searchLocked
+        case pasteLocked
+        case searchNeedSelection
+        case searchNeedStat
+        case conditionsChanged
+        case searching
+        case searchFound
+        case clearSelection
+        case pasteItem
+        case addStat
+        case removeCondition
+        case baseRestriction
+        case searchHint
+        case searchNoMatch
+        case searchChoose
+        case itemName
+        case category
+        case any
+        case groupType
+        case groupEquipment
+        case groupRequirements
+        case groupEndgame
+        case groupMisc
+        case groupTrade
+        case groupStats
+        case statGroup
+        case noListingsShort
+        case pastedItem
+        case nameColumn
+        case kindColumn
+        case priceColumn
+        case levelColumn
+        case statPseudo
+        case statExplicit
+        case statSanctum
+        case statSkill
 
         var zhHant: String {
             switch self {
@@ -177,6 +215,44 @@ enum UIStrings {
             case .listingCount: return "%d 筆掛單"
             case .noListingSummary: return "沒有掛單"
             case .openHistory: return "開啟 %@"
+            case .invalidNumber: return "數字無效"
+            case .invertedRange: return "最小值大於最大值"
+            case .searchLocked: return "已鎖定 %@。要更換請先清除。"
+            case .pasteLocked: return "已鎖定。要更換請先清除。"
+            case .searchNeedSelection: return "請先選擇物品，或清空名稱後只設條件。"
+            case .searchNeedStat: return "請先選擇詞綴。"
+            case .conditionsChanged: return "條件已改。按下搜尋後才會重新查詢。"
+            case .searching: return "正在搜尋…"
+            case .searchFound: return "找到 %d 筆，顯示 %d 筆。"
+            case .clearSelection: return "清除已選物品"
+            case .pasteItem: return "貼上物品文字"
+            case .addStat: return "加入詞綴條件"
+            case .removeCondition: return "移除條件"
+            case .baseRestriction: return "基底 %@"
+            case .searchHint: return "輸入名稱，從建議清單選擇後再搜尋。"
+            case .searchNoMatch: return "沒有符合的物品名稱。"
+            case .searchChoose: return "從建議清單選擇一件物品。"
+            case .itemName: return "物品名稱"
+            case .category: return "品類"
+            case .any: return "不限"
+            case .groupType: return "類型"
+            case .groupEquipment: return "裝備"
+            case .groupRequirements: return "需求"
+            case .groupEndgame: return "終局"
+            case .groupMisc: return "其它"
+            case .groupTrade: return "交易"
+            case .groupStats: return "詞綴"
+            case .statGroup: return "詞綴種類"
+            case .noListingsShort: return "沒有符合的掛單。"
+            case .pastedItem: return "已貼上 %@。"
+            case .nameColumn: return "名稱"
+            case .kindColumn: return "種類"
+            case .priceColumn: return "價格"
+            case .levelColumn: return "等級"
+            case .statPseudo: return "偽"
+            case .statExplicit: return "隨機"
+            case .statSanctum: return "聖域"
+            case .statSkill: return "技能"
             }
         }
 
@@ -259,6 +335,44 @@ enum UIStrings {
             case .listingCount: return "%d listings"
             case .noListingSummary: return "No listings"
             case .openHistory: return "Open %@"
+            case .invalidNumber: return "Invalid number"
+            case .invertedRange: return "Minimum is greater than maximum"
+            case .searchLocked: return "Locked %@. Clear it before changing."
+            case .pasteLocked: return "Selection is locked. Clear it before changing."
+            case .searchNeedSelection: return "Choose an item, or clear the name and search by conditions."
+            case .searchNeedStat: return "Choose a modifier first."
+            case .conditionsChanged: return "Conditions changed. Press search to query again."
+            case .searching: return "Searching…"
+            case .searchFound: return "Found %d, showing %d."
+            case .clearSelection: return "Clear selected item"
+            case .pasteItem: return "Paste item text"
+            case .addStat: return "Add modifier condition"
+            case .removeCondition: return "Remove condition"
+            case .baseRestriction: return "Base %@"
+            case .searchHint: return "Type a name, choose a suggestion, then search."
+            case .searchNoMatch: return "No matching item name."
+            case .searchChoose: return "Choose an item from the suggestion list."
+            case .itemName: return "Item name"
+            case .category: return "Category"
+            case .any: return "Any"
+            case .groupType: return "Type"
+            case .groupEquipment: return "Equipment"
+            case .groupRequirements: return "Requirements"
+            case .groupEndgame: return "Endgame"
+            case .groupMisc: return "Misc"
+            case .groupTrade: return "Trade"
+            case .groupStats: return "Modifiers"
+            case .statGroup: return "Modifier group"
+            case .noListingsShort: return "No matching listings."
+            case .pastedItem: return "Pasted %@."
+            case .nameColumn: return "Name"
+            case .kindColumn: return "Kind"
+            case .priceColumn: return "Price"
+            case .levelColumn: return "Level"
+            case .statPseudo: return "Pseudo"
+            case .statExplicit: return "Explicit"
+            case .statSanctum: return "Sanctum"
+            case .statSkill: return "Skill"
             }
         }
     }

@@ -226,8 +226,27 @@ enum PriceVerifier {
         record("amulet-category", categoryOption(quick) == "accessory.amulet", "category=\(categoryOption(quick) ?? "nil")")
         record("amulet-quick-omits-ilvl", typeFilter(quick, "ilvl") == nil, "ilvl=\(typeFilter(quick, "ilvl") ?? "nil")")
         record("amulet-exact-keeps-ilvl", typeFilter(exact, "ilvl") != nil, "ilvl=\(typeFilter(exact, "ilvl") ?? "nil")")
-        let enabled = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick).filters.filter(\.enabled)
-        record("amulet-quick-query", true, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
+        let quickBuilt = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
+        let total = quickBuilt.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+        record("amulet-quick-resistance", total?.searchMin == 58 && total?.enabled == true, "min=\(total?.searchMin.map { String($0) } ?? "nil")")
+        let resistanceRows = quickBuilt.filters.filter { TradeQueryBuilder.isResistance($0) }
+        record("amulet-resistance-rows-independent", resistanceRows.count >= 2 && Set(resistanceRows.map(\.rowId)).count == resistanceRows.count && resistanceRows.allSatisfy(\.enabled), resistanceRows.map { "\($0.rowId)=\($0.title)" }.joined(separator: ","))
+        let high = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
+        let highTotal = high.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+        let lightning = high.filters.first(where: { $0.title.contains("閃電") })
+        let fire = high.filters.first(where: { $0.title.contains("火焰") })
+        record("amulet-high-tier-excludes-t3-resistance", lightning?.enabled == false && fire?.enabled == true && highTotal?.searchMin == 27, "lightning=\(lightning?.enabled ?? false) fire=\(fire?.enabled ?? false) total=\(highTotal?.searchMin.map { String($0) } ?? "nil")")
+        if let lightningQuick = quickBuilt.filters.first(where: { $0.title.contains("閃電") }) {
+            let withoutLightning = TradeQueryBuilder.build(item: item, overrides: [lightningQuick.rowId: false], weightedMode: "client", matchMode: .quick)
+            let keptFire = withoutLightning.filters.first(where: { $0.title.contains("火焰") })
+            let reduced = withoutLightning.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+            let stats = ItemSearchQuery.statIds(in: withoutLightning.body)
+            record("amulet-lightning-toggle-keeps-fire", keptFire?.enabled == true && reduced?.searchMin == 27 && stats.contains("pseudo.pseudo_total_resistance"), "fire=\(keptFire?.enabled ?? false) total=\(reduced?.searchMin.map { String($0) } ?? "nil") stats=\(stats.joined(separator: ","))")
+        } else {
+            record("amulet-lightning-toggle-keeps-fire", false, "lightning row missing")
+        }
+        let enabled = quickBuilt.filters.filter(\.enabled)
+        record("amulet-quick-query", total?.searchMin == 58, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
     }
 
     private static func verifyShield(record: (String, Bool, String) -> Void) {
@@ -333,18 +352,59 @@ enum PriceVerifier {
         if let life = StatNameIndex.shared.suggest("最大生命").first {
             var filters = ItemSearchFilters()
             filters.category = "weapon.onemace"
-            filters.armourMin = 200
+            filters.equipment["ar"] = (200, nil)
             filters.stats = [ItemSearchStatFilter(tradeId: life.tradeId, title: life.displayText, min: 80, max: nil)]
             let body = ItemSearchQuery.body(filters: filters)
             let query = body["query"] as? [String: Any] ?? [:]
             let category = (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?["category"] as? [String: Any]
             let armour = (((query["filters"] as? [String: Any])?["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any])?["ar"] as? [String: Any]
-            record("search-stat-and-category", category?["option"] as? String == "weapon.onemace" && ItemSearchQuery.statIds(in: body).contains(life.tradeId) && armour?["min"] as? Int == 200, "stat=\(life.tradeId) category=\(category?["option"] ?? "nil")")
+            record("search-stat-and-category", category?["option"] as? String == "weapon.onemace" && ItemSearchQuery.statIds(in: body).contains(life.tradeId) && PriceJSON.int(armour?["min"]) == 200, "stat=\(life.tradeId) category=\(category?["option"] ?? "nil")")
             record("search-stat-current-language", !life.displayText.contains("maximum Life") || DisplayLanguage.current == .english, life.displayText)
         } else {
             record("search-stat-and-category", false, "life stat missing")
         }
         record("match-mode-widening", PriceMatchMode.quick.lowerPercent == 10 && PriceMatchMode.loose.lowerPercent == 15 && PriceMatchMode.exact.lowerPercent == 0, "quick=\(PriceMatchMode.quick.lowerPercent) loose=\(PriceMatchMode.loose.lowerPercent)")
+        let compact = ItemNameIndex.shared.suggest("限制之令毒蛇便帽")
+        let spaced = ItemNameIndex.shared.suggest("限制之令 毒蛇便帽")
+        let unique = compact.first(where: { $0.displayName == "限制之令 毒蛇便帽" }) ?? spaced.first(where: { $0.displayName == "限制之令 毒蛇便帽" })
+        record("unique-compact-label", unique != nil && compact.contains(where: { $0.displayName == "限制之令 毒蛇便帽" }), compact.map(\.displayName).joined(separator: " | "))
+        if let unique {
+            var filters = ItemSearchFilters()
+            filters.uniqueName = unique.enName
+            filters.baseName = unique.enBase
+            let body = ItemSearchQuery.body(selection: unique, filters: ItemSearchFilters())
+            let query = body["query"] as? [String: Any] ?? [:]
+            record("unique-search-name-and-base", query["name"] as? String == "Constricting Command" && query["type"] as? String == "Viper Cap", "name=\(query["name"] ?? "nil") type=\(query["type"] ?? "nil")")
+            record("unique-display-language", !unique.displayName.contains("Constricting") && !unique.displayName.contains("Viper"), unique.displayName)
+        } else {
+            record("unique-search-name-and-base", false, "unique missing")
+        }
+        let spirit = StatNameIndex.shared.suggest("精魂", group: "explicit", limit: 8).map(\.displayText)
+        let armourLabels = StatNameIndex.shared.suggest("護甲值", group: "explicit", limit: 8).map(\.displayText)
+        let shieldLabels = StatNameIndex.shared.suggest("最大能量護盾", group: "explicit", limit: 8).map(\.displayText)
+        record("stat-labels-distinguished", Set(spirit).count == spirit.count && spirit.count >= 2 && Set(armourLabels).count == armourLabels.count && Set(shieldLabels).count == shieldLabels.count, "spirit=\(spirit.joined(separator: " | ")) armour=\(armourLabels.joined(separator: " | "))")
+        record("reject-huge-number", SearchNumber.parse("1e20") == nil && SearchNumber.invalidReason(minText: "1e20", maxText: "") != nil, SearchNumber.invalidReason(minText: "1e20", maxText: "") ?? "nil")
+        record("reject-inverted-range", SearchNumber.invalidReason(minText: "9", maxText: "3") != nil, SearchNumber.invalidReason(minText: "9", maxText: "3") ?? "nil")
+        var official = ItemSearchFilters()
+        official.status = "any"
+        official.requirements["lvl"] = (60, nil)
+        official.map["map_tier"] = (15, nil)
+        official.miscFlags["corrupted"] = "true"
+        official.seller = "seller"
+        official.collapse = "true"
+        official.listed = "1day"
+        official.saleType = "priced_with_info"
+        official.feeMin = 10
+        official.priceMin = 1
+        official.priceCurrency = "exalted"
+        let officialBody = ItemSearchQuery.body(filters: official)
+        let officialQuery = officialBody["query"] as? [String: Any] ?? [:]
+        let officialFilters = officialQuery["filters"] as? [String: Any] ?? [:]
+        let req = ((officialFilters["req_filters"] as? [String: Any])?["filters"] as? [String: Any])?["lvl"] as? [String: Any]
+        let tier = ((officialFilters["map_filters"] as? [String: Any])?["filters"] as? [String: Any])?["map_tier"] as? [String: Any]
+        let corrupted = ((officialFilters["misc_filters"] as? [String: Any])?["filters"] as? [String: Any])?["corrupted"] as? [String: Any]
+        let trade = (officialFilters["trade_filters"] as? [String: Any])?["filters"] as? [String: Any]
+        record("official-filter-groups", (officialQuery["status"] as? [String: Any])?["option"] as? String == "any" && PriceJSON.int(req?["min"]) == 60 && PriceJSON.int(tier?["min"]) == 15 && corrupted?["option"] as? String == "true" && (trade?["account"] as? [String: Any])?["input"] as? String == "seller" && (trade?["collapse"] as? [String: Any])?["option"] as? String == "true", jsonText(officialQuery))
     }
 
     private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {

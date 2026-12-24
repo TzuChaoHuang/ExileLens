@@ -58,6 +58,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 searchWindow.showPreviewFilters()
                 return
             }
+            if case .searchDefault = preview {
+                searchWindow.showPreviewDefault()
+                return
+            }
+            if case .searchCollapsed = preview {
+                searchWindow.showPreviewCollapsed()
+                return
+            }
+            if case .searchExpanded = preview {
+                searchWindow.showPreviewExpanded()
+                return
+            }
+            if case .searchConditions = preview {
+                searchWindow.showPreviewConditions()
+                return
+            }
             overlay.show(reason: "preview")
             switch preview {
             case .empty:
@@ -66,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.showParseResult(text)
             case .fixture(let text, let listing):
                 overlay.showFixtureListings(text, select: listing)
-            case .search, .searchSelected, .searchFilters:
+            case .search, .searchSelected, .searchFilters, .searchDefault, .searchCollapsed, .searchExpanded, .searchConditions:
                 break
             }
             return
@@ -375,6 +391,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case search(String)
         case searchSelected(String)
         case searchFilters
+        case searchDefault
+        case searchCollapsed
+        case searchExpanded
+        case searchConditions
     }
 
     private func previewRequest() -> PreviewRequest? {
@@ -384,6 +404,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if args.contains("--preview-search-filters") {
             return .searchFilters
+        }
+        if args.contains("--preview-search-default") {
+            return .searchDefault
+        }
+        if args.contains("--preview-search-collapsed") {
+            return .searchCollapsed
+        }
+        if args.contains("--preview-search-expanded") {
+            return .searchExpanded
+        }
+        if args.contains("--preview-search-conditions") {
+            return .searchConditions
         }
         if let index = args.firstIndex(of: "--preview-search-selected") {
             let name = args.indices.contains(index + 1) ? args[index + 1] : "帝金護身符"
