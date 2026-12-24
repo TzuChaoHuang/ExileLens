@@ -60,6 +60,26 @@ enum PriceVerifier {
             "P2",
         ]
         record("listing-extended-tiers", extendedTiers == expectedExtendedTiers, extendedTiers.joined(separator: " | "))
+        record(
+            "listing-extended-tier-identity",
+            tier(for: "Adds 16 to 34 Physical Damage", in: extendedListing) == "P3"
+                && tier(for: "+3 to Level of all Melee Skills", in: extendedListing) == "S1"
+                && tier(for: "+112 to Accuracy Rating", in: extendedListing) == "P2",
+            tierSummary(extendedListing)
+        )
+
+        let reorderedListing = TradeListingParser.parse(PriceFixture.reorderedHashPayload()).first
+        record(
+            "listing-reordered-hash-tiers",
+            tier(for: "Adds 16 to 34 Physical Damage", in: reorderedListing) == "P3"
+                && tier(for: "+3 to Level of all Melee Skills", in: reorderedListing) == "S1"
+                && tier(for: "+112 to Accuracy Rating", in: reorderedListing) == "P2",
+            tierSummary(reorderedListing)
+        )
+
+        let unresolved = TradeListingParser.parse(PriceFixture.unresolvedStringPayload()).first
+        let unresolvedTiers = unresolved?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: unresolved?.rarity) } ?? []
+        record("listing-unresolved-string-no-tier", unresolvedTiers == [""], unresolvedTiers.joined(separator: " | "))
 
         let uniqueListing = TradeListingParser.parse(PriceFixture.uniqueTierPayload()).first
         let uniqueTiers = uniqueListing?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: uniqueListing?.rarity) } ?? []
@@ -180,6 +200,25 @@ enum PriceVerifier {
                     comparedRightTiers.contains("P3") && comparedRightTiers.contains("S1") && comparedRightTiers.contains(UIStrings.text(.markRune)),
                     comparedRightTiers.joined(separator: " | ")
                 )
+                if let reorderedListing {
+                    let aligned = ItemCompare.rows(item: item, listing: reorderedListing, filters: built.filters)
+                    let physical = aligned.first { row in
+                        guard row.identity.hasPrefix("stat:"), let text = row.left?.text else { return false }
+                        return (text.localizedCaseInsensitiveContains("Adds") && text.localizedCaseInsensitiveContains("Physical Damage"))
+                            || (text.contains("附加") && text.contains("物理"))
+                    }
+                    let melee = aligned.first { row in
+                        guard row.identity.hasPrefix("stat:"), let text = row.left?.text else { return false }
+                        return text.localizedCaseInsensitiveContains("Melee") || text.contains("近戰")
+                    }
+                    record(
+                        "compare-reordered-hash-alignment",
+                        physical?.right?.tier == "P3" && melee?.right?.tier == "S1" && physical?.left != nil && melee?.left != nil,
+                        "physical=\(physical?.right?.tier ?? "nil") melee=\(melee?.right?.tier ?? "nil") leftPhysical=\(physical?.left?.text ?? "nil") leftMelee=\(melee?.left?.text ?? "nil") rightPhysical=\(physical?.right?.text ?? "nil") rightMelee=\(melee?.right?.text ?? "nil")"
+                    )
+                } else {
+                    record("compare-reordered-hash-alignment", false, "missing reordered listing")
+                }
             } else {
                 record("match-count", false, "no object listing")
             }
@@ -856,6 +895,16 @@ enum PriceVerifier {
     private static func typeFilter(_ query: [String: Any], _ key: String) -> String? {
         guard let value = (((query["filters"] as? [String: Any])?["type_filters"] as? [String: Any])?["filters"] as? [String: Any])?[key] else { return nil }
         return String(describing: value)
+    }
+
+    private static func tier(for text: String, in listing: TradeListing?) -> String? {
+        guard let listing, let mod = listing.modLines.first(where: { $0.text == text }) else { return nil }
+        return ItemCheckStyle.listingTierLabel(mod, rarity: listing.rarity)
+    }
+
+    private static func tierSummary(_ listing: TradeListing?) -> String {
+        guard let listing else { return "missing listing" }
+        return listing.modLines.map { "\($0.text)=\(ItemCheckStyle.listingTierLabel($0, rarity: listing.rarity))" }.joined(separator: " | ")
     }
 
     private static func jsonText(_ object: [String: Any]) -> String {

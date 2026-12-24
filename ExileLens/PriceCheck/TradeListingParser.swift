@@ -65,15 +65,16 @@ enum TradeListingParser {
 
     static func modLines(_ raw: Any?, kind: String? = nil, extended: [String: Any]? = nil) -> [TradeListingMod] {
         guard let array = raw as? [Any] else { return [] }
-        return array.enumerated().compactMap { index, entry in
+        return array.compactMap { entry in
             if let text = entry as? String {
                 let cleaned = plain(text)
                 guard !cleaned.isEmpty else { return nil }
+                let hashes = identityHashes(text: cleaned, hash: nil, tradeId: nil, kind: kind)
                 return TradeListingMod(
                     text: cleaned,
                     hash: nil,
                     tradeId: nil,
-                    tier: extendedTier(kind: kind, displayIndex: index, hash: nil, extended: extended),
+                    tier: extendedTier(kind: kind, hashes: hashes, extended: extended),
                     kind: kind
                 )
             }
@@ -81,9 +82,9 @@ enum TradeListingParser {
                 let cleaned = plain(description)
                 guard !cleaned.isEmpty else { return nil }
                 let hash = object["hash"] as? String
-                let tier = nestedTier(object["mods"])
-                    ?? normalizedTier(object["tier"])
-                    ?? extendedTier(kind: kind, displayIndex: index, hash: hash, extended: extended)
+                let attached = nestedTier(object["mods"]) ?? normalizedTier(object["tier"])
+                let hashes = identityHashes(text: cleaned, hash: hash, tradeId: tradeId(from: hash), kind: kind)
+                let tier = attached ?? extendedTier(kind: kind, hashes: hashes, extended: extended)
                 return TradeListingMod(text: cleaned, hash: hash, tradeId: tradeId(from: hash), tier: tier, kind: kind)
             }
             return nil
@@ -103,36 +104,69 @@ enum TradeListingParser {
         return labels.isEmpty ? nil : labels.joined(separator: " + ")
     }
 
-    private static func extendedTier(kind: String?, displayIndex: Int, hash: String?, extended: [String: Any]?) -> String? {
-        guard let kind, let extended else { return nil }
+    private static func identityHashes(text: String, hash: String?, tradeId: String?, kind: String?) -> [String] {
+        var hashes: [String] = []
+        if let hash, !hash.isEmpty { hashes.append(hash) }
+        if let tradeId, !tradeId.isEmpty { hashes.append(tradeId) }
+        if hashes.isEmpty {
+            for stat in ItemTranslator.matchingStats(line: text) {
+                if let kind, let ids = stat.tradeIds[kind], !ids.isEmpty {
+                    hashes.append(contentsOf: ids)
+                } else {
+                    hashes.append(contentsOf: stat.tradeIds.values.flatMap { $0 })
+                }
+            }
+        }
+        var seen = Set<String>()
+        return hashes.filter { seen.insert(normalizedHash($0)).inserted }
+    }
+
+    private static func extendedTier(kind: String?, hashes: [String], extended: [String: Any]?) -> String? {
+        guard let kind, let extended, !hashes.isEmpty else { return nil }
         let mods = ((extended["mods"] as? [String: Any])?[kind] as? [[String: Any]]) ?? []
         guard !mods.isEmpty else { return nil }
-        if let hashes = (extended["hashes"] as? [String: Any])?[kind] as? [Any],
-           hashes.indices.contains(displayIndex),
-           let entry = hashes[displayIndex] as? [Any],
-           entry.count >= 2 {
-            if entry[1] is NSNull { return nil }
-            if let indexes = entry[1] as? [Any] {
-                let labels = indexes.compactMap { value -> String? in
-                    guard let index = PriceJSON.int(value), mods.indices.contains(index) else { return nil }
-                    return normalizedTier(mods[index]["tier"])
+        if let entries = (extended["hashes"] as? [String: Any])?[kind] as? [Any] {
+            var labels: [String] = []
+            var matchedHashes = Set<String>()
+            for entry in entries {
+                guard let pair = entry as? [Any], pair.count >= 2, let entryHash = pair[0] as? String else { continue }
+                guard hashes.contains(where: { sameHash($0, entryHash) }) else { continue }
+                if pair[1] is NSNull { continue }
+                guard let indexes = pair[1] as? [Any] else { continue }
+                var entryLabels: [String] = []
+                for value in indexes {
+                    guard let index = PriceJSON.int(value), mods.indices.contains(index),
+                          let label = normalizedTier(mods[index]["tier"]) else { continue }
+                    if !entryLabels.contains(label) { entryLabels.append(label) }
+                    if !labels.contains(label) { labels.append(label) }
                 }
-                if !labels.isEmpty { return labels.joined(separator: " + ") }
-            }
-        }
-        if let hash, !hash.isEmpty {
-            let bare = hash.hasPrefix("stat.") ? String(hash.dropFirst(5)) : hash
-            let matches = mods.compactMap { mod -> String? in
-                let magnitudes = mod["magnitudes"] as? [[String: Any]] ?? []
-                let matched = magnitudes.contains { magnitude in
-                    let value = magnitude["hash"] as? String ?? ""
-                    return value == hash || value == bare || "stat.\(value)" == hash
+                if !entryLabels.isEmpty {
+                    matchedHashes.insert(normalizedHash(entryHash))
                 }
-                return matched ? normalizedTier(mod["tier"]) : nil
             }
-            if matches.count == 1 { return matches[0] }
+            if matchedHashes.count > 1 && labels.count > 1 { return nil }
+            if labels.count == 1 { return labels[0] }
+            if labels.count > 1 { return labels.joined(separator: " + ") }
         }
+        let magnitudeMatches = mods.compactMap { mod -> String? in
+            let magnitudes = mod["magnitudes"] as? [[String: Any]] ?? []
+            let matched = magnitudes.contains { magnitude in
+                guard let value = magnitude["hash"] as? String else { return false }
+                return hashes.contains(where: { sameHash($0, value) })
+            }
+            return matched ? normalizedTier(mod["tier"]) : nil
+        }
+        let unique = Array(Set(magnitudeMatches))
+        if unique.count == 1 { return unique[0] }
         return nil
+    }
+
+    static func normalizedHash(_ raw: String) -> String {
+        raw.hasPrefix("stat.") ? String(raw.dropFirst(5)) : raw
+    }
+
+    static func sameHash(_ left: String, _ right: String) -> Bool {
+        normalizedHash(left) == normalizedHash(right)
     }
 
     static func normalizedTier(_ raw: Any?) -> String? {

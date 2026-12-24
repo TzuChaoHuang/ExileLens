@@ -193,6 +193,27 @@ enum ItemTranslator {
         return best.stat
     }
 
+    static func matchingStats(line: String) -> [StatRecord] {
+        let cleaned = TradeListingParser.plain(line)
+        var found: [StatRecord] = []
+        var seen = Set<String>()
+        var uniqueLanguages: [String] = []
+        for language in [DisplayLanguage.current.parserLanguage, "en", "cmn-Hant"] where !uniqueLanguages.contains(language) {
+            uniqueLanguages.append(language)
+        }
+        for language in uniqueLanguages {
+            guard let data = try? ParserDataStore.shared.languageData(language) else { continue }
+            for stat in data.allStats {
+                guard stat.matchers.contains(where: { ListingMatch.matcherMatches($0.string, line: cleaned) }) else { continue }
+                let key = language + ":" + (stat.id.isEmpty ? stat.ref : stat.id)
+                if seen.insert(key).inserted {
+                    found.append(stat)
+                }
+            }
+        }
+        return found
+    }
+
     static func better(for ref: String) -> Int {
         (try? ParserDataStore.shared.languageData("en"))?.stat(ref: ref)?.better ?? 1
     }

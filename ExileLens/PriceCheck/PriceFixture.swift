@@ -43,6 +43,14 @@ enum PriceFixture {
         ["result": [untieredRollListing()]]
     }
 
+    static func reorderedHashPayload() -> [String: Any] {
+        ["result": [reorderedHashListing()]]
+    }
+
+    static func unresolvedStringPayload() -> [String: Any] {
+        ["result": [unresolvedStringListing()]]
+    }
+
     private static func objectListing() -> [String: Any] {
         [
             "id": "fixture-object",
@@ -184,6 +192,53 @@ enum PriceFixture {
             "listing": [
                 "price": ["amount": 7, "currency": "exalted"],
                 "account": ["name": "fixture-extended"],
+            ],
+        ]
+    }
+
+    private static func reorderedHashListing() -> [String: Any] {
+        var listing = extendedTierListing()
+        var item = listing["item"] as? [String: Any] ?? [:]
+        var extended = item["extended"] as? [String: Any] ?? [:]
+        var hashes = extended["hashes"] as? [String: Any] ?? [:]
+        hashes["explicit"] = [
+            ["explicit.stat_9187492", [0]],
+            ["explicit.stat_1940865751", [1]],
+            ["explicit.stat_803737631", [2]],
+        ]
+        extended["hashes"] = hashes
+        item["extended"] = extended
+        listing["item"] = item
+        listing["id"] = "fixture-reordered-hashes"
+        return listing
+    }
+
+    private static func unresolvedStringListing() -> [String: Any] {
+        [
+            "id": "fixture-unresolved-string",
+            "item": [
+                "name": "Unknown Line",
+                "typeLine": "Strife Pick",
+                "baseType": "Strife Pick",
+                "rarity": "Rare",
+                "explicitMods": [
+                    "Totally unknown listing line",
+                ],
+                "extended": [
+                    "mods": [
+                        "explicit": [
+                            ["name": "Heavy", "tier": "P3", "magnitudes": [["hash": "explicit.stat_1940865751", "min": "16", "max": "34"]]],
+                        ],
+                    ],
+                    "hashes": [
+                        "explicit": [
+                            ["explicit.stat_1940865751", [0]],
+                        ],
+                    ],
+                ],
+            ],
+            "listing": [
+                "price": ["amount": 1, "currency": "exalted"],
             ],
         ]
     }
