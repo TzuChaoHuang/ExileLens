@@ -3,7 +3,7 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This feed is not publicly downloadable while the repository is private.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.16-dev.21 build 21.</description>
     <language>en</language>
     <item>
       <title>ExileLens 0.4.16-dev.21</title>
