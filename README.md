@@ -1,45 +1,112 @@
 # ExileLens
 
-Mac 原生版 Path of Exile 2 覆蓋工具。這個儲存庫目前包含：
+English | [繁體中文](README.zh-Hant.md)
 
-- 階段 0 測試 App：`POE2 Copy Probe`
-- 正式 App：`ExileLens`
-- 階段 2 資料層與網路層：內建 overlay / EE2 資料、poe2scout、通貨交易所摘要、trade2 與登入
-- 階段 3 物品解析：Swift 重寫 Exiled Exchange 2 解析器，支援英文與繁體中文
+ExileLens is a Mac-native, open-source Path of Exile 2 price-check overlay. It reads copied item text, shows the parsed item, and checks prices. It does not read game memory or hook the game.
 
-只支援 Apple Silicon。介面使用繁體中文與英文。不讀遊戲記憶體、不掛鉤。
+## Requirements
 
-版本分支與 develop 預發行說明見 [VERSIONS.md](VERSIONS.md)。
+- Apple Silicon Mac
+- macOS 13 or later
+- Interface languages: Traditional Chinese and English
 
-## 階段 3 建置
+## Default hotkeys
+
+These are the current defaults. They can be changed in Settings.
+
+| Hotkey | Action |
+| --- | --- |
+| Control+Option+P | Show or hide the overlay |
+| Control+Option+C | Simulate an item copy. The default game copy shortcut is Ctrl+C |
+| Control+Option+T | Toggle click-through |
+| Control+Option+F | Open item search |
+| Esc | Close the overlay while it is visible |
+
+Simulated copy needs Accessibility permission.
+
+## Download
+
+Develop builds are published as GitHub prereleases:
+
+- Releases: https://github.com/TzuChaoHuang/ExileLens/releases
+- Current develop prerelease: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.16-dev.21
+- Current develop zip: `ExileLens-0.4.16-dev.21.app.zip`
+
+The repository is private, so downloading a prerelease requires signing in to GitHub with access to the repository.
+
+The app is ad-hoc signed. If Gatekeeper blocks it, right-click the app and choose Open, or clear the quarantine attribute:
 
 ```bash
-python3 Scripts/sync-upstream-data.py
+xattr -dr com.apple.quarantine /path/to/ExileLens.app
+open /path/to/ExileLens.app
+```
+
+## Build
+
+On an Apple Silicon Mac with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```bash
 ./Scripts/build-overlay.sh
 ```
 
-產出：
+The script generates `ExileLens.xcodeproj`, builds a Release arm64 app, and writes `dist/ExileLens.app`.
 
-- `dist/ExileLens.app`（arm64，ad-hoc 簽名）
-- Xcode 專案：`ExileLens.xcodeproj`
+Bundled overlay and Exiled Exchange 2 data already live in `Resources/UpstreamData`. To refresh that data from the pinned upstream commits:
 
-使用說明見 [PHASE3-TEST-GUIDE.md](PHASE3-TEST-GUIDE.md)。解析比對見 [PHASE3-PARSER-COMPARE.md](PHASE3-PARSER-COMPARE.md)。階段 2 說明仍在 [PHASE2-TEST-GUIDE.md](PHASE2-TEST-GUIDE.md)。
+```bash
+python3 Scripts/sync-upstream-data.py
+```
 
-物品解析參考 Exiled Exchange 2。MIT License，Copyright (c) 2020 Alexander Drozdov。授權全文在 `Resources/UpstreamData/ee2/LICENSE`。
+That sync script needs Python 3 and Node.
 
-## 階段 0 測試 App
+The older phase 0 probe app is still in the repository:
 
 ```bash
 ./Scripts/build-app.sh
 ```
 
-見 [TEST-GUIDE.md](TEST-GUIDE.md)。
+## Branches
 
-## 預設快速鍵
+- `develop` is the development branch. Contributor pull requests target `develop`.
+- `main` is the stable branch. After a version on `develop` is confirmed, it is merged into `main`.
+- Release versions are marked with tags on `main`, for example `v0.4.15`.
 
-| 快速鍵 | 作用 |
-| --- | --- |
-| `⌃⌥P` | 顯示 / 隱藏覆蓋視窗 |
-| `⌃⌥C` | 模擬複製物品，預設送出 `Ctrl+C` |
-| `⌃⌥T` | 切換滑鼠穿透 |
-| `Esc` | 覆蓋視窗顯示時關閉它 |
+Develop builds use a prerelease version such as `0.4.16-dev.21`. See [VERSIONS.md](VERSIONS.md).
+
+## Checks
+
+After building:
+
+```bash
+./dist/ExileLens.app/Contents/MacOS/ExileLens --verify-parser
+./dist/ExileLens.app/Contents/MacOS/ExileLens --verify-price
+```
+
+`--verify-parser` prints a JSON report and writes `~/Library/Application Support/POE2NativeOverlay/phase3-parser.json`.
+
+`--verify-price` writes `~/Library/Application Support/POE2NativeOverlay/price-check.json`.
+
+Both reports use an `"ok"` field. The app currently ends these verification launches without changing the process exit status for a failed check, so read the report.
+
+## Documents
+
+- [Traditional Chinese README](README.zh-Hant.md)
+- [Contributing](CONTRIBUTING.md) / [貢獻指南](CONTRIBUTING.zh-Hant.md)
+- [Code of conduct](CODE_OF_CONDUCT.md) / [行為準則](CODE_OF_CONDUCT.zh-Hant.md)
+- [Versions](VERSIONS.md) / [版本說明](VERSIONS.zh-Hant.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md) / [第三方聲明](THIRD_PARTY_NOTICES.zh-Hant.md)
+- [License](LICENSE)
+
+Older phase notes remain in the repository: [TEST-GUIDE.md](TEST-GUIDE.md), [PHASE1-TEST-GUIDE.md](PHASE1-TEST-GUIDE.md), [PHASE2-TEST-GUIDE.md](PHASE2-TEST-GUIDE.md), [PHASE2-ENDPOINTS.md](PHASE2-ENDPOINTS.md), [PHASE3-TEST-GUIDE.md](PHASE3-TEST-GUIDE.md), and [PHASE3-PARSER-COMPARE.md](PHASE3-PARSER-COMPARE.md). Those notes describe earlier builds.
+
+## License
+
+ExileLens is licensed under the GNU General Public License version 3 or later. See [LICENSE](LICENSE).
+
+The item parser rewrite follows Exiled Exchange 2. That parser material remains under the MIT License, Copyright (c) 2020 Alexander Drozdov. The license text is [Resources/UpstreamData/ee2/LICENSE](Resources/UpstreamData/ee2/LICENSE).
+
+Sparkle is vendored at `Vendor/Sparkle.framework`. Its license is [Vendor/Sparkle-LICENSE.txt](Vendor/Sparkle-LICENSE.txt).
+
+More attribution is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+ExileLens is not affiliated with Grinding Gear Games.

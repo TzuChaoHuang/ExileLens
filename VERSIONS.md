@@ -1,19 +1,31 @@
 # ExileLens versions
 
+English | [繁體中文](VERSIONS.zh-Hant.md)
+
 ## Branches
 
-- `develop` is ongoing development.
-- `release` is for confirmed releases.
-- `main` is left unchanged by this setup.
+Documented project rule:
+
+- `develop` is the development branch. Contributor pull requests target `develop`.
+- `main` is the stable branch. After a version on `develop` is confirmed, it is merged into `main`.
+- Release versions are marked with tags on `main`, for example `v0.4.15`.
+
+Current repository state for this versioning setup:
+
+- `develop` holds ongoing development.
+- `main` has not yet received those confirmed versions.
+- A branch named `release` still exists from an earlier setup. The documented project rule is `develop` plus `main`.
 
 ## Version scheme
 
-Release builds use a plain version and an integer build:
+Confirmed versions use a plain version and an integer build. Example:
 
 - Display version (`CFBundleShortVersionString`): `0.4.15`
 - Build (`CFBundleVersion`): `20`
-- Git tag: `v0.4.15`
-- GitHub release: stable. No stable release has been published yet.
+- Git tag on `main`: `v0.4.15`
+- GitHub release: stable. No stable release has been published on `main` yet.
+
+The current `main` commit in this repository is still 0.4.1 build 6.
 
 Develop builds use a prerelease suffix plus the build number:
 
@@ -40,4 +52,4 @@ The matching private key is not stored in this repository. Keep it offline and u
 
 Sparkle 2.11.1 is vendored at `Vendor/Sparkle.framework` because this environment could not finish Swift Package Manager's Sparkle download. The framework license is `Vendor/Sparkle-LICENSE.txt`.
 
-The `release` branch stays at 0.4.15 build 20 until a confirmed release is cut from `develop`.
+No stable release has been published on `main` yet.
