@@ -108,6 +108,29 @@ enum ItemCheckStyle {
         }
     }
 
+    static func listingTierLabel(_ mod: TradeListingMod, rarity: String?) -> String {
+        let unique = (rarity ?? "").localizedCaseInsensitiveCompare("Unique") == .orderedSame
+        if let provided = TradeListingParser.normalizedTier(mod.tier) {
+            if unique, isPrefixOrSuffixLabel(provided) { return "" }
+            return provided
+        }
+        switch mod.kind {
+        case "rune":
+            return UIStrings.text(.markRune)
+        case "implicit":
+            return UIStrings.text(.markImplicit)
+        default:
+            return ""
+        }
+    }
+
+    private static func isPrefixOrSuffixLabel(_ label: String) -> Bool {
+        label.split(separator: "+").contains { part in
+            let text = part.trimmingCharacters(in: .whitespaces).uppercased()
+            return text == "P" || text == "S" || text.range(of: #"^[PS]\d+$"#, options: .regularExpression) != nil
+        }
+    }
+
     static func statText(_ stat: ParsedStatLine) -> String {
         guard let roll = stat.roll, !roll.parts.isEmpty else { return stat.matcher }
         var text = stat.matcher

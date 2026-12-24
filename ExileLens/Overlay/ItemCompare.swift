@@ -87,7 +87,7 @@ enum ItemCompare {
                 if let hit {
                     let mod = listing.modLines[hit.lineIndex]
                     right = CompareSide(
-                        tier: "",
+                        tier: ItemCheckStyle.listingTierLabel(mod, rarity: listing.rarity),
                         text: ItemTranslator.modifierText(mod),
                         value: rightValue(hit.value, ref: stat.ref),
                         bound: "",
@@ -109,7 +109,7 @@ enum ItemCompare {
                 identity: "listing:\(ref ?? mod.text):\(index)",
                 left: nil,
                 right: CompareSide(
-                    tier: "",
+                    tier: ItemCheckStyle.listingTierLabel(mod, rarity: listing.rarity),
                     text: ItemTranslator.modifierText(mod),
                     value: rightValue(ref.flatMap { ListingMatch.canonicalValue(in: mod.text, ref: $0) } ?? ListingMatch.comparableValue(in: mod.text), ref: ref),
                     bound: "",

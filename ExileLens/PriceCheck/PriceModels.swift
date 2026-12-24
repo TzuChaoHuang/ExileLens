@@ -86,6 +86,8 @@ struct TradeListingMod: Equatable {
     var text: String
     var hash: String?
     var tradeId: String?
+    var tier: String? = nil
+    var kind: String? = nil
 }
 
 struct TradeListing: Equatable {

@@ -43,8 +43,9 @@ enum TradeListingParser {
             displayName = UIStrings.text(.unnamedListing)
         }
         var mods: [TradeListingMod] = []
+        let extended = item["extended"] as? [String: Any]
         for key in modKeys {
-            mods.append(contentsOf: modLines(item[key]))
+            mods.append(contentsOf: modLines(item[key], kind: kind(for: key), extended: extended))
         }
         return TradeListing(
             id: id,
@@ -62,21 +63,97 @@ enum TradeListingParser {
         )
     }
 
-    static func modLines(_ raw: Any?) -> [TradeListingMod] {
+    static func modLines(_ raw: Any?, kind: String? = nil, extended: [String: Any]? = nil) -> [TradeListingMod] {
         guard let array = raw as? [Any] else { return [] }
-        return array.compactMap { entry in
+        return array.enumerated().compactMap { index, entry in
             if let text = entry as? String {
                 let cleaned = plain(text)
-                return cleaned.isEmpty ? nil : TradeListingMod(text: cleaned, hash: nil, tradeId: nil)
+                guard !cleaned.isEmpty else { return nil }
+                return TradeListingMod(
+                    text: cleaned,
+                    hash: nil,
+                    tradeId: nil,
+                    tier: extendedTier(kind: kind, displayIndex: index, hash: nil, extended: extended),
+                    kind: kind
+                )
             }
             if let object = entry as? [String: Any], let description = object["description"] as? String {
                 let cleaned = plain(description)
                 guard !cleaned.isEmpty else { return nil }
                 let hash = object["hash"] as? String
-                return TradeListingMod(text: cleaned, hash: hash, tradeId: tradeId(from: hash))
+                let tier = nestedTier(object["mods"])
+                    ?? normalizedTier(object["tier"])
+                    ?? extendedTier(kind: kind, displayIndex: index, hash: hash, extended: extended)
+                return TradeListingMod(text: cleaned, hash: hash, tradeId: tradeId(from: hash), tier: tier, kind: kind)
             }
             return nil
         }
+    }
+
+    static func kind(for key: String) -> String {
+        if key.hasSuffix("Mods") {
+            return String(key.dropLast(4))
+        }
+        return key
+    }
+
+    private static func nestedTier(_ raw: Any?) -> String? {
+        guard let mods = raw as? [[String: Any]] else { return nil }
+        let labels = mods.compactMap { normalizedTier($0["tier"]) }
+        return labels.isEmpty ? nil : labels.joined(separator: " + ")
+    }
+
+    private static func extendedTier(kind: String?, displayIndex: Int, hash: String?, extended: [String: Any]?) -> String? {
+        guard let kind, let extended else { return nil }
+        let mods = ((extended["mods"] as? [String: Any])?[kind] as? [[String: Any]]) ?? []
+        guard !mods.isEmpty else { return nil }
+        if let hashes = (extended["hashes"] as? [String: Any])?[kind] as? [Any],
+           hashes.indices.contains(displayIndex),
+           let entry = hashes[displayIndex] as? [Any],
+           entry.count >= 2 {
+            if entry[1] is NSNull { return nil }
+            if let indexes = entry[1] as? [Any] {
+                let labels = indexes.compactMap { value -> String? in
+                    guard let index = PriceJSON.int(value), mods.indices.contains(index) else { return nil }
+                    return normalizedTier(mods[index]["tier"])
+                }
+                if !labels.isEmpty { return labels.joined(separator: " + ") }
+            }
+        }
+        if let hash, !hash.isEmpty {
+            let bare = hash.hasPrefix("stat.") ? String(hash.dropFirst(5)) : hash
+            let matches = mods.compactMap { mod -> String? in
+                let magnitudes = mod["magnitudes"] as? [[String: Any]] ?? []
+                let matched = magnitudes.contains { magnitude in
+                    let value = magnitude["hash"] as? String ?? ""
+                    return value == hash || value == bare || "stat.\(value)" == hash
+                }
+                return matched ? normalizedTier(mod["tier"]) : nil
+            }
+            if matches.count == 1 { return matches[0] }
+        }
+        return nil
+    }
+
+    static func normalizedTier(_ raw: Any?) -> String? {
+        let text: String
+        if let value = raw as? String {
+            text = value
+        } else if let value = PriceJSON.int(raw) {
+            text = String(value)
+        } else {
+            return nil
+        }
+        let parts = text.split(separator: "+").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !parts.isEmpty else { return nil }
+        let labels = parts.map { part -> String in
+            let upper = part.uppercased()
+            if upper.range(of: #"^[PST]\d+$"#, options: .regularExpression) != nil {
+                return upper
+            }
+            return part
+        }
+        return labels.joined(separator: " + ")
     }
 
     static func tradeId(from hash: String?) -> String? {

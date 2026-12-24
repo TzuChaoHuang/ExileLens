@@ -35,6 +35,40 @@ enum PriceVerifier {
         ]).map(\.text)
         record("markup", markup == ["Adds 2 to 152 Lightning Damage"], markup.joined(separator: " | "))
 
+        let objectTiers = objectMods.first?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: objectMods.first?.rarity) } ?? []
+        let expectedObjectTiers = [
+            UIStrings.text(.markImplicit),
+            UIStrings.text(.markRune),
+            "P3",
+            "P1",
+            "S1",
+            "S2",
+            "P2",
+        ]
+        record("listing-object-tiers", objectTiers == expectedObjectTiers, objectTiers.joined(separator: " | "))
+
+        let stringTiers = stringMods.first?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: stringMods.first?.rarity) } ?? []
+        record("listing-string-tiers-empty", !stringTiers.isEmpty && stringTiers.allSatisfy(\.isEmpty), stringTiers.joined(separator: " | "))
+
+        let extendedListing = TradeListingParser.parse(PriceFixture.extendedTierPayload()).first
+        let extendedTiers = extendedListing?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: extendedListing?.rarity) } ?? []
+        let expectedExtendedTiers = [
+            UIStrings.text(.markImplicit),
+            UIStrings.text(.markRune),
+            "P3",
+            "S1",
+            "P2",
+        ]
+        record("listing-extended-tiers", extendedTiers == expectedExtendedTiers, extendedTiers.joined(separator: " | "))
+
+        let uniqueListing = TradeListingParser.parse(PriceFixture.uniqueTierPayload()).first
+        let uniqueTiers = uniqueListing?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: uniqueListing?.rarity) } ?? []
+        record("listing-unique-no-prefix-suffix", uniqueTiers == ["", ""], uniqueTiers.joined(separator: " | "))
+
+        let untiered = TradeListingParser.parse(PriceFixture.untieredRollPayload()).first
+        let untieredTiers = untiered?.modLines.map { ItemCheckStyle.listingTierLabel($0, rarity: untiered?.rarity) } ?? []
+        record("listing-no-guessed-tier", !untieredTiers.isEmpty && untieredTiers.allSatisfy(\.isEmpty), untieredTiers.joined(separator: " | "))
+
         guard let sample = Phase3Verifier.loadSample("zh-real-rare-mace") else {
             record("sample", false, "missing zh-real-rare-mace")
             write(checks, failed: true)
@@ -140,6 +174,12 @@ enum PriceVerifier {
                 record("req-level-label", rows.first { $0.identity == "req.level" }?.right?.text == UIStrings.text(.requiredLevel), rows.first { $0.identity == "req.level" }?.right?.text ?? "missing")
                 let indexes = hits.values.map(\.lineIndex)
                 record("match-unique-lines", Set(indexes).count == indexes.count, "lines=\(indexes)")
+                let comparedRightTiers = rows.compactMap(\.right).map(\.tier).filter { !$0.isEmpty }
+                record(
+                    "compare-right-tiers",
+                    comparedRightTiers.contains("P3") && comparedRightTiers.contains("S1") && comparedRightTiers.contains(UIStrings.text(.markRune)),
+                    comparedRightTiers.joined(separator: " | ")
+                )
             } else {
                 record("match-count", false, "no object listing")
             }
