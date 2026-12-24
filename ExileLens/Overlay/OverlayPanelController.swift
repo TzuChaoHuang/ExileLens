@@ -110,7 +110,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         if result.changed {
             return
         }
-        let message = result.notes.isEmpty ? "沒有複製到新的物品文字。" : result.notes
+        let message = result.notes.isEmpty ? UIStrings.text(.copyNoNewText) : result.notes
         itemView.showStatus(message)
         resizePanel(expanded: false)
     }
@@ -132,9 +132,9 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             priceGeneration += 1
             let message: String
             switch error {
-            case .message(let detail): message = detail
+            case .message(let detail): message = UIStrings.parseMessage(detail)
             }
-            itemView.showError(message, detail: text.isEmpty ? nil : "剪貼簿沒有可顯示的解析結果。")
+            itemView.showError(message, detail: text.isEmpty ? nil : UIStrings.text(.clipboardNoParse))
             resizePanel(expanded: false)
         }
     }
@@ -177,7 +177,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             currentItem = nil
             let message: String
             switch error {
-            case .message(let detail): message = detail
+            case .message(let detail): message = UIStrings.parseMessage(detail)
             }
             itemView.showError(message, detail: nil)
         }
@@ -619,8 +619,25 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         onHide?()
     }
 
+    func refreshLanguage() {
+        refreshHint()
+        if fixtureNote != nil {
+            fixtureNote = UIStrings.text(.fixtureNote)
+        }
+        if case .loading = pricePhase {
+            pricePhase = .loading(UIStrings.text(.priceLoading))
+        }
+        if currentItem != nil {
+            rebuildDisplayedFilters()
+            refreshPriceView()
+        } else {
+            itemView.refreshLanguage()
+        }
+        itemView.updatePermission(trusted: AccessibilityPermission.isTrusted)
+    }
+
     private func refreshHint() {
-        itemView.updateHotkeyHint("\(copyHotkeyName) 複製物品。\(toggleHotkeyName) 顯示或隱藏。\(clickThroughHotkeyName) 切換穿透。Esc 關閉。")
+        itemView.updateHotkeyHint(UIStrings.format(.overlayHotkeyHint, copyHotkeyName, toggleHotkeyName, clickThroughHotkeyName))
     }
 }
 

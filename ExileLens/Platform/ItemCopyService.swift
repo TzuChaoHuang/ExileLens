@@ -22,7 +22,7 @@ final class ItemCopyService {
     func copyItem(using shortcut: GameCopyShortcut, completion: @escaping (Result<ItemCopyResult, Error>) -> Void) {
         guard !busy else {
             completion(.failure(NSError(domain: "ItemCopyService", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "上一次複製還在進行。"
+                NSLocalizedDescriptionKey: UIStrings.text(.copyInProgress)
             ])))
             return
         }
@@ -64,7 +64,7 @@ final class ItemCopyService {
                     if !changed || text == seeded.sentinel {
                         didChange = false
                         text = ""
-                        notes = "逾時：剪貼簿沒有出現新的複製內容。"
+                        notes = UIStrings.text(.copyTimeout)
                     }
 
                     ClipboardService.restore(previous)

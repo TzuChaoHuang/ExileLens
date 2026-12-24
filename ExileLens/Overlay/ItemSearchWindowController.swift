@@ -38,6 +38,10 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private var maxFields: [String: NSTextField] = [:]
     private var optionPopups: [String: NSPopUpButton] = [:]
     private var textFields: [String: NSTextField] = [:]
+    private var fieldLabels: [String: NSTextField] = [:]
+    private var fieldFilters: [String: (String, String)] = [:]
+    private let categoryLabel = NSTextField(labelWithString: "")
+    private let rarityLabel = NSTextField(labelWithString: "")
     private var groupBodies: [String: NSView] = [:]
     private var groupButtons: [String: NSButton] = [:]
     private var equipmentRows: [String: NSView] = [:]
@@ -81,6 +85,144 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         buildContent()
         statusLabel.stringValue = UIStrings.text(.searchHint)
         refreshActionButtons()
+    }
+
+    func refreshLanguage() {
+        window.title = UIStrings.text(.searchWindowTitle)
+        queryField.placeholderString = UIStrings.text(.itemName)
+        statField.placeholderString = UIStrings.text(.groupStats)
+        configureIconButton(clearButton, symbol: "xmark.circle", label: UIStrings.text(.clearSelection), action: #selector(clearSelectionAction))
+        configureIconButton(pasteButton, symbol: "doc.on.clipboard", label: UIStrings.text(.pasteItem), action: #selector(pasteClipboard))
+        configureTextButton(searchButton, title: UIStrings.text(.search), action: #selector(runSearch))
+        configureTextButton(tradeButton, title: UIStrings.text(.goTrade), action: #selector(openTrade))
+        configureIconButton(addStatButton, symbol: "plus.circle", label: UIStrings.text(.addStat), action: #selector(addStatAction))
+        configureTextButton(addGroupButton, title: UIStrings.text(.addStatGroup), action: #selector(addStatGroup))
+        categoryLabel.stringValue = UIStrings.text(.category)
+        rarityLabel.stringValue = UIStrings.text(.rarity)
+        categoryPopup.toolTip = UIStrings.text(.category)
+        rarityPopup.toolTip = UIStrings.text(.rarity)
+        currencyPopup.toolTip = UIStrings.text(.price)
+        priceMinField.toolTip = UIStrings.text(.price)
+        priceMaxField.toolTip = UIStrings.text(.price)
+        statMinField.toolTip = UIStrings.text(.groupStats)
+        statMaxField.toolTip = UIStrings.text(.groupStats)
+        statWeightField.placeholderString = UIStrings.text(.statWeight)
+        statWeightField.toolTip = UIStrings.text(.statWeight)
+        statThresholdField.placeholderString = UIStrings.text(.groupThreshold)
+        statThresholdField.toolTip = UIStrings.text(.groupThreshold)
+        if suggestionTable.tableColumns.count >= 2 {
+            suggestionTable.tableColumns[0].title = UIStrings.text(.nameColumn)
+            suggestionTable.tableColumns[1].title = UIStrings.text(.kindColumn)
+        }
+        if !statSuggestionTable.tableColumns.isEmpty {
+            statSuggestionTable.tableColumns[0].title = UIStrings.text(.groupStats)
+        }
+        if resultTable.tableColumns.count >= 3 {
+            resultTable.tableColumns[0].title = UIStrings.text(.itemName)
+            resultTable.tableColumns[1].title = UIStrings.text(.priceColumn)
+            resultTable.tableColumns[2].title = UIStrings.text(.levelColumn)
+        }
+        rebuildLocalizedPopups()
+        for (key, label) in fieldLabels {
+            if let filter = fieldFilters[key] {
+                label.stringValue = fieldTitle(group: filter.0, id: filter.1)
+            }
+        }
+        if let selectedSuggestion {
+            queryField.stringValue = selectedSuggestion.displayName
+            if selectedSuggestion.usesNameQuery {
+                baseDisplay = DisplayLanguage.current == .zhHant ? selectedSuggestion.zhBase : selectedSuggestion.enBase
+            }
+        } else if let pastedItem {
+            queryField.stringValue = ItemTranslator.displayedItemName(pastedItem)
+            if baseRestriction != nil {
+                baseDisplay = localizedBase(pastedItem)
+            }
+        }
+        if let selectedStat, let refreshed = StatNameIndex.shared.suggestion(tradeId: selectedStat.tradeId) {
+            self.selectedStat = refreshed
+            statField.stringValue = refreshed.displayText
+        }
+        for groupIndex in statGroups.indices {
+            for statIndex in statGroups[groupIndex].stats.indices {
+                let tradeId = statGroups[groupIndex].stats[statIndex].tradeId
+                if let refreshed = StatNameIndex.shared.suggestion(tradeId: tradeId) {
+                    statGroups[groupIndex].stats[statIndex].title = refreshed.displayText
+                }
+            }
+        }
+        refreshStatTargetPopup()
+        refreshGroupVisibility()
+        refreshStatEditorVisibility()
+        suggestionTable.reloadData()
+        statSuggestionTable.reloadData()
+        resultTable.reloadData()
+        refreshChips()
+        if selectionLocked {
+            statusLabel.stringValue = UIStrings.format(.searchLocked, lockedDisplayName())
+        } else if !loading {
+            statusLabel.stringValue = UIStrings.text(.searchHint)
+        }
+        refreshActionButtons()
+    }
+
+    private func rebuildLocalizedPopups() {
+        let category = categoryPopup.selectedItem?.representedObject as? String
+        let rarity = rarityPopup.selectedItem?.representedObject as? String
+        let currency = currencyPopup.selectedItem?.representedObject as? String
+        let statGroup = statGroupPopup.selectedItem?.representedObject as? String
+        let statLogic = statLogicPopup.selectedItem?.representedObject as? String
+        var categories: [(String, String)] = [("", UIStrings.text(.any))]
+        for option in TradeCategoryCatalog.options {
+            categories.append((option.id, TradeCategoryCatalog.label(option.id)))
+        }
+        configurePopup(categoryPopup, items: categories)
+        let rarities = OfficialTradeData.options(group: "type_filters", id: "rarity")
+        configurePopup(rarityPopup, items: rarities.isEmpty ? [("", UIStrings.text(.any))] : rarities.map { ($0.0, $0.0.isEmpty ? UIStrings.text(.any) : $0.1) })
+        let currencies = OfficialTradeData.options(group: "trade_filters", id: "price")
+        configurePopup(currencyPopup, items: currencies.isEmpty ? [("", UIStrings.text(.exalted))] : currencies)
+        configurePopup(statGroupPopup, items: [
+            ("explicit", UIStrings.text(.statExplicit)),
+            ("pseudo", UIStrings.text(.statPseudo)),
+            ("implicit", UIStrings.text(.kindImplicit)),
+            ("fractured", UIStrings.text(.kindFractured)),
+            ("crafted", UIStrings.text(.kindCrafted)),
+            ("enchant", UIStrings.text(.kindEnchant)),
+            ("rune", UIStrings.text(.kindRune)),
+            ("desecrated", UIStrings.text(.kindDesecrated)),
+            ("sanctum", UIStrings.text(.statSanctum)),
+            ("skill", UIStrings.text(.statSkill)),
+        ])
+        configurePopup(statLogicPopup, items: [
+            (StatGroupKind.and.rawValue, UIStrings.text(.statGroupAnd)),
+            (StatGroupKind.not.rawValue, UIStrings.text(.statGroupNot)),
+            (StatGroupKind.count.rawValue, UIStrings.text(.statGroupCount)),
+            (StatGroupKind.weight.rawValue, UIStrings.text(.statGroupWeight)),
+        ])
+        selectPopup(categoryPopup, value: category)
+        selectPopup(rarityPopup, value: rarity)
+        selectPopup(currencyPopup, value: currency)
+        selectPopup(statGroupPopup, value: statGroup)
+        selectPopup(statLogicPopup, value: statLogic)
+        for (key, popup) in optionPopups {
+            let selected = popup.selectedItem?.representedObject as? String
+            guard let filter = fieldFilters[key] else { continue }
+            let options = OfficialTradeData.options(group: filter.0, id: filter.1)
+            configurePopup(popup, items: options.isEmpty ? [("", UIStrings.text(.any))] : options.map { ($0.0, $0.0.isEmpty ? UIStrings.text(.any) : $0.1) })
+            selectPopup(popup, value: selected)
+        }
+    }
+
+    private func groupTitle(for id: String) -> String {
+        switch id {
+        case "type": return UIStrings.text(.groupType)
+        case "equipment": return UIStrings.text(.groupEquipment)
+        case "requirements": return UIStrings.text(.groupRequirements)
+        case "endgame": return UIStrings.text(.groupEndgame)
+        case "misc": return UIStrings.text(.groupMisc)
+        case "trade": return UIStrings.text(.groupTrade)
+        default: return id
+        }
     }
 
     func show() {
@@ -235,7 +377,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             case "ilvl":
                 text = listing.itemLevel.map(String.init) ?? "—"
             default:
-                text = listing.name
+                text = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
             }
         }
         let label = ItemCheckStyle.label(text, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
@@ -390,8 +532,12 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         queryRow.spacing = 8
         queryRow.translatesAutoresizingMaskIntoConstraints = false
 
-        let categoryLabel = ItemCheckStyle.label(UIStrings.text(.category), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
-        let rarityLabel = ItemCheckStyle.label(UIStrings.text(.rarity), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
+        categoryLabel.font = .systemFont(ofSize: 12)
+        categoryLabel.textColor = ItemCheckStyle.muted
+        rarityLabel.font = .systemFont(ofSize: 12)
+        rarityLabel.textColor = ItemCheckStyle.muted
+        categoryLabel.stringValue = UIStrings.text(.category)
+        rarityLabel.stringValue = UIStrings.text(.rarity)
         let commonRow = NSStackView(views: [categoryLabel, categoryPopup, rarityLabel, rarityPopup, priceMinField, priceMaxField, currencyPopup])
         commonRow.orientation = .horizontal
         commonRow.spacing = 8
@@ -642,6 +788,8 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private func rangeRow(key: String, group: String, filter: String) -> NSView {
         let label = ItemCheckStyle.label(fieldTitle(group: group, id: filter), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
         label.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        fieldLabels[key] = label
+        fieldFilters[key] = (group, filter)
         let minField = NSTextField()
         let maxField = NSTextField()
         configureNumberField(minField, placeholder: "≥", tip: label.stringValue)
@@ -657,6 +805,8 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private func optionRow(key: String, group: String, filter: String) -> NSView {
         let label = ItemCheckStyle.label(fieldTitle(group: group, id: filter), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
         label.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        fieldLabels[key] = label
+        fieldFilters[key] = (group, filter)
         let popup = NSPopUpButton()
         let options = OfficialTradeData.options(group: group, id: filter)
         configurePopup(popup, items: options.isEmpty ? [("", UIStrings.text(.any))] : options.map { ($0.0, $0.0.isEmpty ? UIStrings.text(.any) : $0.1) })
@@ -673,6 +823,8 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private func textRow(key: String, group: String, filter: String) -> NSView {
         let label = ItemCheckStyle.label(fieldTitle(group: group, id: filter), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
         label.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        fieldLabels[key] = label
+        fieldFilters[key] = (group, filter)
         let field = NSTextField()
         field.font = .systemFont(ofSize: 12)
         field.delegate = self
@@ -820,7 +972,13 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         guard generation == statSuggestionGeneration else { return }
         statSuggestions = found
         statSuggestionTable.reloadData()
-        statSuggestionHeight?.constant = statEditorExpanded && !statSuggestions.isEmpty ? 64 : 0
+        updateStatSuggestionSpace()
+    }
+
+    private func updateStatSuggestionSpace() {
+        let visible = statEditorExpanded && !statSuggestions.isEmpty
+        statSuggestionTable.enclosingScrollView?.isHidden = !visible
+        statSuggestionHeight?.constant = visible ? 64 : 0
     }
 
     private func updateSuggestionSpace() {
@@ -849,7 +1007,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         updateSuggestionSpace()
         if suggestion.usesNameQuery {
             baseRestriction = suggestion.enBase ?? suggestion.uniqueBase
-            baseDisplay = suggestion.zhBase
+            baseDisplay = DisplayLanguage.current == .zhHant ? suggestion.zhBase : suggestion.enBase
         } else {
             baseRestriction = nil
             baseDisplay = nil
@@ -910,7 +1068,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
 
     private func lockedDisplayName() -> String {
         if let selectedSuggestion { return selectedSuggestion.displayName }
-        if let pastedItem { return pastedItem.name }
+        if let pastedItem { return ItemTranslator.displayedItemName(pastedItem) }
         return queryField.stringValue
     }
 
@@ -1108,12 +1266,8 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     }
 
     private func localizedBase(_ item: ParsedItemResult) -> String? {
-        if let baseType = item.baseType, !baseType.isEmpty, baseType != item.infoRef { return baseType }
-        if let data = try? ParserDataStore.shared.languageData("cmn-Hant"),
-           let record = data.items.first(where: { $0.namespace == "ITEM" && $0.refName == item.infoRef }) {
-            return record.name
-        }
-        return item.baseType ?? item.infoRef
+        let base = ItemTranslator.displayedBase(item)
+        return base.isEmpty ? (item.baseType ?? item.infoRef) : base
     }
 
     private func tradeRarity(_ rarity: String?) -> String? {
@@ -1223,8 +1377,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             button.isHidden = !shown
             let expanded = shown && expandedGroups.contains(id)
             groupBodies[id]?.isHidden = !expanded
-            let title = button.title.replacingOccurrences(of: "▸ ", with: "").replacingOccurrences(of: "▾ ", with: "")
-            button.title = "\(expanded ? "▾" : "▸") \(title)"
+            button.title = "\(expanded ? "▾" : "▸") \(groupTitle(for: id))"
         }
         let equipmentKeys = SearchApplicability.equipmentKeys(for: currentCategory())
         for (key, row) in equipmentRows {
@@ -1243,7 +1396,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
     private func refreshStatEditorVisibility() {
         statEditorButton.title = "\(statEditorExpanded ? "▾" : "▸") \(UIStrings.text(.groupStats))"
         statEditorBody.isHidden = !statEditorExpanded
-        statSuggestionHeight?.constant = statEditorExpanded && !statSuggestions.isEmpty ? 64 : 0
+        updateStatSuggestionSpace()
     }
 
     private func applyCategoryChange() {
@@ -1439,7 +1592,7 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             suggestionTable.reloadData()
             updateSuggestionSpace()
             populateFromPaste(item)
-            statusLabel.stringValue = UIStrings.format(.pastedItem, item.name)
+            statusLabel.stringValue = UIStrings.format(.pastedItem, ItemTranslator.displayedItemName(item))
             conditionsEdited()
         case .failure:
             pastedItem = nil

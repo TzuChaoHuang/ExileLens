@@ -184,7 +184,7 @@ enum ParserDataError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missing(let path):
-            return "解析資料缺少 \(path)。"
+            return UIStrings.format(.parserDataMissing, path)
         }
     }
 }

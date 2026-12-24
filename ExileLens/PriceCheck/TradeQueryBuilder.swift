@@ -241,10 +241,10 @@ enum TradeQueryBuilder {
 
         var notes: [String] = []
         if !damageFilters.isEmpty && weightedMode != "server" {
-            notes.append("附加傷害目前以「至少有一條」搜尋。加權總和需要交易市集登入。")
+            notes.append(UIStrings.text(.damageSearchNote))
         }
         if item.category == "Waystone" || item.category == "Map" {
-            notes.append("換界石只用品類與基底搜尋。")
+            notes.append(UIStrings.text(.waystoneSearchNote))
         }
 
         return BuiltTradeQuery(
@@ -267,7 +267,7 @@ enum TradeQueryBuilder {
                 guard let primary = ids.first else { continue }
                 let hash = primary.split(separator: ".").last.map(String.init) ?? primary
                 let value = stat.roll?.value
-                let title = ItemCheckStyle.statText(stat)
+                let title = ItemTranslator.displayedStat(stat, clipboardLanguage: item.language)
                 let bound = searchBound(item: item, stat: stat, matchMode: matchMode)
                 let grants = stat.ref.hasPrefix("Grants Skill")
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
@@ -285,7 +285,7 @@ enum TradeQueryBuilder {
                         searchMin: bound.min,
                         searchMax: bound.max,
                         enabled: enabled,
-                        detail: enabled ? "抗性" : (highTierOnly && !highTier ? "未納入高階預設" : "搜尋範圍"),
+                        detail: enabled ? UIStrings.text(.resistanceDetail) : (highTierOnly && !highTier ? UIStrings.text(.excludedHighTier) : UIStrings.text(.searchScope)),
                         modifierIndex: modifierIndex,
                         statIndex: statIndex
                     ))
@@ -294,13 +294,13 @@ enum TradeQueryBuilder {
                 let id = ids.count > 1 ? "count:" + ids.joined(separator: ",") : primary
                 let excludedDetail: String
                 if rune {
-                    excludedDetail = "符文預設不搜尋"
+                    excludedDetail = UIStrings.text(.excludedRune)
                 } else if grants {
-                    excludedDetail = "技能詞綴預設不搜尋"
+                    excludedDetail = UIStrings.text(.excludedSkill)
                 } else if highTierOnly && !highTier {
-                    excludedDetail = "未納入高階預設"
+                    excludedDetail = UIStrings.text(.excludedHighTier)
                 } else {
-                    excludedDetail = "搜尋範圍"
+                    excludedDetail = UIStrings.text(.searchScope)
                 }
                 let damageMin: Double?
                 if flatDamage[primary] != nil {
@@ -331,7 +331,7 @@ enum TradeQueryBuilder {
                 searchMin: lowered(total, percent: matchMode.lowerPercent),
                 searchMax: nil,
                 enabled: true,
-                detail: "偽屬性總抗性",
+                detail: UIStrings.text(.pseudoTotalResistanceDetail),
                 modifierIndex: nil,
                 statIndex: nil
             ))
@@ -339,11 +339,11 @@ enum TradeQueryBuilder {
                 rows.append(PriceFilterRow(
                     id: "pseudo.pseudo_total_chaos_resistance",
                     rowId: "pseudo.pseudo_total_chaos_resistance",
-                    title: "混沌抗性需存在",
+                    title: UIStrings.text(.chaosResistancePresent),
                     searchMin: nil,
                     searchMax: nil,
                     enabled: true,
-                    detail: "偽屬性",
+                    detail: UIStrings.text(.pseudoDetail),
                     modifierIndex: nil,
                     statIndex: nil
                 ))
@@ -395,11 +395,11 @@ enum TradeQueryBuilder {
             rows.append(PriceFilterRow(
                 id: "type.ilvl",
                 rowId: "type.ilvl",
-                title: "物品等級 \(itemLevel)",
+                title: "\(UIStrings.text(.itemLevel)) \(itemLevel)",
                 searchMin: Double(itemLevel),
                 searchMax: nil,
                 enabled: matchMode == .exact,
-                detail: matchMode == .exact ? "完全匹配物品等級" : "估價與寬鬆預設不限制物品等級",
+                detail: matchMode == .exact ? UIStrings.text(.itemLevelExactDetail) : UIStrings.text(.itemLevelDefaultDetail),
                 modifierIndex: nil,
                 statIndex: nil
             ))
@@ -409,23 +409,23 @@ enum TradeQueryBuilder {
             rows.append(PriceFilterRow(
                 id: "type.quality",
                 rowId: "type.quality",
-                title: "品質 \(quality)%",
+                title: "\(UIStrings.text(.quality)) \(quality)%",
                 searchMin: Double(quality),
                 searchMax: nil,
                 enabled: enabled,
-                detail: enabled ? "品質下限" : "品質未達 21%，預設不限制",
+                detail: enabled ? UIStrings.text(.qualityFloorDetail) : UIStrings.text(.qualityDefaultDetail),
                 modifierIndex: nil,
                 statIndex: nil
             ))
         }
         if let armour = item.armourAR, armour > 0 {
-            rows.append(equipmentRow(id: "ar", title: "護甲值 \(armour)", value: armour))
+            rows.append(equipmentRow(id: "ar", title: "\(UIStrings.text(.armourValue)) \(armour)", value: armour))
         }
         if let evasion = item.armourEV, evasion > 0 {
-            rows.append(equipmentRow(id: "ev", title: "閃避值 \(evasion)", value: evasion))
+            rows.append(equipmentRow(id: "ev", title: "\(UIStrings.text(.evasionValue)) \(evasion)", value: evasion))
         }
         if let shield = item.armourES, shield > 0 {
-            rows.append(equipmentRow(id: "es", title: "能量護盾 \(shield)", value: shield))
+            rows.append(equipmentRow(id: "es", title: "\(UIStrings.text(.energyShieldValue)) \(shield)", value: shield))
         }
         return rows
     }
@@ -438,7 +438,7 @@ enum TradeQueryBuilder {
             searchMin: Double(value),
             searchMax: nil,
             enabled: true,
-            detail: "裝備數值",
+            detail: UIStrings.text(.equipmentValueDetail),
             modifierIndex: nil,
             statIndex: nil
         )

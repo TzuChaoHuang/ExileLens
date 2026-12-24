@@ -2,7 +2,83 @@ import Foundation
 
 enum ItemTranslator {
     static func itemName(_ englishOrLocal: String) -> String {
-        translatedItemName(englishOrLocal) ?? englishOrLocal
+        localizedName(englishOrLocal)
+    }
+
+    static func localizedName(_ raw: String, namespace: String? = nil) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return raw }
+        let namespaces = namespace.map { [$0] } ?? ["UNIQUE", "ITEM", "GEM"]
+        let current = DisplayLanguage.current.parserLanguage
+        if let data = try? ParserDataStore.shared.languageData(current) {
+            for ns in namespaces {
+                if let found = data.items(namespace: ns, name: trimmed, translated: true)?.first {
+                    return found.name
+                }
+                if let found = data.items(namespace: ns, name: trimmed, translated: false)?.first {
+                    return found.name
+                }
+            }
+        }
+        for language in ["en", "cmn-Hant"] where language != current {
+            guard let other = try? ParserDataStore.shared.languageData(language) else { continue }
+            for ns in namespaces {
+                let record = other.items(namespace: ns, name: trimmed, translated: true)?.first
+                    ?? other.items(namespace: ns, name: trimmed, translated: false)?.first
+                guard let record else { continue }
+                if let data = try? ParserDataStore.shared.languageData(current),
+                   let localized = data.items(namespace: ns, name: record.refName, translated: false)?.first {
+                    return localized.name
+                }
+            }
+        }
+        return trimmed
+    }
+
+    static func displayedItemName(_ item: ParsedItemResult) -> String {
+        if item.infoNamespace == "UNIQUE" {
+            return localizedName(item.name, namespace: "UNIQUE")
+        }
+        return localizedName(item.name)
+    }
+
+    static func displayedBase(_ item: ParsedItemResult) -> String {
+        if let base = item.baseType, !base.isEmpty {
+            return localizedName(base, namespace: "ITEM")
+        }
+        return localizedName(item.infoName, namespace: item.infoNamespace == "GEM" ? "GEM" : "ITEM")
+    }
+
+    static func displayedStat(_ stat: ParsedStatLine, clipboardLanguage: String? = nil) -> String {
+        var localized = stat
+        localized.matcher = displayedMatcher(stat, clipboardLanguage: clipboardLanguage)
+        return ItemCheckStyle.statText(localized)
+    }
+
+    static func displayedUnknown(_ text: String) -> String {
+        let mod = TradeListingMod(text: text, hash: nil, tradeId: nil)
+        let translated = modifierText(mod)
+        return translated.isEmpty ? text : translated
+    }
+
+    private static func displayedMatcher(_ stat: ParsedStatLine, clipboardLanguage: String?) -> String {
+        let current = DisplayLanguage.current.parserLanguage
+        guard let currentData = try? ParserDataStore.shared.languageData(current) else { return stat.matcher }
+        let currentStat = currentData.stat(ref: stat.ref)
+            ?? stat.tradeIds.values.flatMap({ $0 }).compactMap { currentData.stat(tradeId: $0) }.first
+        guard let currentStat else { return stat.matcher }
+        if currentStat.matchers.contains(where: { $0.string == stat.matcher }) {
+            return stat.matcher
+        }
+        let languages = [clipboardLanguage, "cmn-Hant", "en"].compactMap { $0 }
+        for language in languages {
+            guard let data = try? ParserDataStore.shared.languageData(language),
+                  let source = data.stat(ref: stat.ref) ?? stat.tradeIds.values.flatMap({ $0 }).compactMap({ data.stat(tradeId: $0) }).first,
+                  let index = source.matchers.firstIndex(where: { $0.string == stat.matcher }),
+                  currentStat.matchers.indices.contains(index) else { continue }
+            return currentStat.matchers[index].string
+        }
+        return currentStat.matchers.first?.string ?? stat.matcher
     }
 
     static func translatedItemName(_ name: String) -> String? {
@@ -186,6 +262,7 @@ enum PropertyIdentity {
         ("ward", ["Runic Ward", "保護"]),
         ("quality", ["Quality", "品質"]),
         ("itemLevel", ["Item Level", "物品等級"]),
+        ("dps", ["Damage per Second", "每秒造成傷害"]),
         ("block", ["Chance to Block", "Block chance", "格擋率", "格擋機率"]),
         ("req.level", ["Level", "等級", "需求等級"]),
         ("req.str", ["Str", "Strength", "力量"]),
@@ -205,6 +282,7 @@ enum PropertyIdentity {
         case "rarity": return UIStrings.text(.rarity)
         case "itemLevel": return UIStrings.text(.itemLevel)
         case "quality": return UIStrings.text(.quality)
+        case "dps": return UIStrings.text(.damagePerSecond)
         case "req.level": return UIStrings.text(.requiredLevel)
         case "req.str": return UIStrings.text(.strength)
         case "req.dex": return UIStrings.text(.dexterity)

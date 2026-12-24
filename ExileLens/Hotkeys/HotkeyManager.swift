@@ -27,7 +27,7 @@ final class HotkeyManager {
         var seen: [HotkeyChord: HotkeyAction] = [:]
         for (action, chord) in bindings {
             if let other = seen[chord] {
-                result.conflicts.append("「\(action.title)」和「\(other.title)」用了同一個快速鍵 \(chord.displayName)。")
+                result.conflicts.append(UIStrings.format(.hotkeyDuplicate, action.title, other.title, chord.displayName))
                 continue
             }
             seen[chord] = action
@@ -46,9 +46,9 @@ final class HotkeyManager {
                 refs[action] = ref
                 result.registered[action] = chord
             } else if status == eventHotKeyExistsErr {
-                result.conflicts.append("快速鍵 \(chord.displayName) 已被其他程式占用，無法綁定「\(action.title)」。")
+                result.conflicts.append(UIStrings.format(.hotkeyTaken, chord.displayName, action.title))
             } else {
-                result.conflicts.append("無法註冊「\(action.title)」的快速鍵 \(chord.displayName)（\(status)）。")
+                result.conflicts.append(UIStrings.format(.hotkeyRegisterFailed, action.title, chord.displayName, Int(status)))
             }
         }
         return result
@@ -108,7 +108,7 @@ final class HotkeyManager {
         )
         if status != noErr {
             throw NSError(domain: "HotkeyManager", code: Int(status), userInfo: [
-                NSLocalizedDescriptionKey: "無法安裝全域快速鍵處理常式 (\(status))"
+                NSLocalizedDescriptionKey: UIStrings.format(.hotkeyHandlerFailed, Int(status))
             ])
         }
     }

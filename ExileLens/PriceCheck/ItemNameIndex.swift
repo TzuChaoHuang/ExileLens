@@ -35,11 +35,43 @@ struct ItemSuggestion: Equatable {
 
     var kindTitle: String {
         switch kind {
-        case .unique: return DisplayLanguage.current == .zhHant ? "傳奇" : "Unique"
-        case .gem: return DisplayLanguage.current == .zhHant ? "技能" : "Gem"
-        case .base: return DisplayLanguage.current == .zhHant ? "基底" : "Base"
-        case .other: return DisplayLanguage.current == .zhHant ? "物品" : "Item"
+        case .unique: return UIStrings.text(.rarityUnique)
+        case .gem: return UIStrings.text(.kindGem)
+        case .base: return UIStrings.text(.kindBase)
+        case .other: return UIStrings.text(.rarityItem)
         }
+    }
+
+    var matchNames: [String] {
+        var names = [zhName, enName, displayName]
+        if let zhBase, !zhBase.isEmpty { names.append(zhBase) }
+        if let enBase, !enBase.isEmpty { names.append(enBase) }
+        if kind == .unique {
+            if let zhBase, !zhBase.isEmpty, !zhName.contains(zhBase) { names.append("\(zhName) \(zhBase)") }
+            if let enBase, !enBase.isEmpty, !enName.contains(enBase) { names.append("\(enName) \(enBase)") }
+        }
+        return names.filter { !$0.isEmpty }
+    }
+
+    func matches(_ query: String) -> Bool {
+        matchNames.contains { TextMatch.contains(query, in: $0) }
+    }
+
+    func equalsAnyName(_ query: String) -> Bool {
+        matchNames.contains { TextMatch.equals(query, $0) }
+    }
+
+    var exactNames: [String] {
+        var names = [zhName, enName, displayName]
+        if kind == .unique {
+            if let zhBase, !zhBase.isEmpty, !zhName.contains(zhBase) { names.append("\(zhName) \(zhBase)") }
+            if let enBase, !enBase.isEmpty, !enName.contains(enBase) { names.append("\(enName) \(enBase)") }
+        }
+        return names.filter { !$0.isEmpty }
+    }
+
+    func equalsExactName(_ query: String) -> Bool {
+        exactNames.contains { TextMatch.equals(query, $0) }
     }
 }
 
@@ -75,8 +107,8 @@ final class ItemNameIndex {
         var ranked: [(Int, Int, ItemSuggestion)] = []
         for item in suggestions {
             let display = item.displayName
-            guard TextMatch.contains(query, in: display) else { continue }
-            let rank = TextMatch.equals(query, display) ? 0 : (display.lowercased().hasPrefix(query.lowercased()) ? 1 : 2)
+            guard item.matches(query) else { continue }
+            let rank = item.equalsAnyName(query) ? 0 : (item.matchNames.contains { $0.lowercased().hasPrefix(query.lowercased()) } ? 1 : 2)
             ranked.append((rank, display.count, item))
         }
         ranked.sort { left, right in
@@ -100,7 +132,7 @@ final class ItemNameIndex {
         loadIfNeeded()
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
-        let matches = suggestions.filter { TextMatch.equals(query, $0.displayName) }
+        let matches = suggestions.filter { $0.equalsExactName(query) }
         let uniqueKeys = Set(matches.map { "\($0.namespace)::\($0.enName)::\($0.enBase ?? "")::\($0.legacy)" })
         guard uniqueKeys.count == 1 else { return nil }
         return matches.first
@@ -113,7 +145,7 @@ final class ItemNameIndex {
 
     func suggestion(displayName: String) -> ItemSuggestion? {
         loadIfNeeded()
-        return suggestions.first { $0.displayName == displayName }
+        return suggestions.first { $0.displayName == displayName } ?? suggestions.first { $0.equalsExactName(displayName) }
     }
 
     private func loadIfNeeded() {

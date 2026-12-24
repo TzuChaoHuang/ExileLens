@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settingsWindow = SettingsWindowController()
     private let networkCheckWindow = NetworkCheckWindowController()
     private let tradeLoginWindow = TradeLoginWindowController()
+    private let languageChooser = LanguageChooserWindowController()
     private let hotkeys = HotkeyManager()
     private let frontmost = FrontmostTracker()
     private lazy var copyService = ItemCopyService(frontmost: frontmost)
@@ -16,8 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var escapeMonitor: Any?
     private var registeredBindings: [HotkeyAction: HotkeyChord] = [:]
     private var pendingOverlayUpdate: (() -> Void)?
+    private var startedNormalUI = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        applyPreviewLanguage()
+        refreshLocalizedWindows()
         NSApp.mainMenu = buildMainMenu()
         setupStatusItem()
         wireCallbacks()
@@ -42,6 +46,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AppLog.shared.write("price verification launch")
             _ = PriceVerifier.run()
             NSApp.terminate(nil)
+            return
+        }
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(languageDidChange),
+            name: DisplayLanguage.didChangeNotification,
+            object: nil
+        )
+        if CommandLine.arguments.contains("--preview-language-chooser") {
+            languageChooser.showChooser()
+            return
+        }
+        if CommandLine.arguments.contains("--preview-settings") {
+            applySettings()
+            settingsWindow.show()
             return
         }
         if let preview = previewRequest() {
@@ -87,32 +106,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        applySettings()
-        registerHotkeys()
-        overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
-        settingsWindow.refreshPermission()
-
-        if !AccessibilityPermission.isTrusted {
-            AccessibilityPermission.requestTrustPrompt()
+        if !DisplayLanguage.hasChosenLanguage {
+            languageChooser.onChoose = { [weak self] _ in
+                self?.startNormalUI()
+            }
+            languageChooser.showChooser()
+            return
         }
-
-        if AppSettings.shared.showOverlayOnLaunch {
-            overlay.show(reason: "launch")
-            registerEscapeHotkeyIfNeeded()
-        } else {
-            AppLog.shared.write("overlay stays hidden on launch by setting")
-        }
-
-        startPermissionTimer()
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(settingsDidChange),
-            name: AppSettings.didChangeNotification,
-            object: nil
-        )
+        startNormalUI()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !DisplayLanguage.hasChosenLanguage {
+            languageChooser.showChooser()
+            return true
+        }
         overlay.show(reason: "reopen")
         registerEscapeHotkeyIfNeeded()
         return true
@@ -185,7 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.show(reason: "copy")
             registerEscapeHotkeyIfNeeded()
         }
-        overlay.showCopyError("正在模擬 \(AppSettings.shared.gameCopyShortcut.rawValue)…")
+        overlay.showCopyError(UIStrings.format(.copySimulating, AppSettings.shared.gameCopyShortcut.rawValue))
         copyService.copyItem(using: AppSettings.shared.gameCopyShortcut) { [weak self] result in
             guard let self else { return }
             switch result {
@@ -233,6 +241,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applySettings()
     }
 
+    @objc private func languageDidChange() {
+        StatNameIndex.shared.reload()
+        NSApp.mainMenu = buildMainMenu()
+        setupStatusItem()
+        refreshLocalizedWindows()
+        applySettings()
+    }
+
+    private func refreshLocalizedWindows() {
+        settingsWindow.refreshLanguage()
+        overlay.refreshLanguage()
+        searchWindow.refreshLanguage()
+        networkCheckWindow.refreshLanguage()
+        tradeLoginWindow.refreshLanguage()
+    }
+
+    private func startNormalUI() {
+        guard !startedNormalUI else { return }
+        startedNormalUI = true
+        applySettings()
+        registerHotkeys()
+        overlay.updatePermission(trusted: AccessibilityPermission.isTrusted)
+        settingsWindow.refreshPermission()
+
+        if !AccessibilityPermission.isTrusted {
+            AccessibilityPermission.requestTrustPrompt()
+        }
+
+        if AppSettings.shared.showOverlayOnLaunch {
+            overlay.show(reason: "launch")
+            registerEscapeHotkeyIfNeeded()
+        } else {
+            AppLog.shared.write("overlay stays hidden on launch by setting")
+        }
+
+        startPermissionTimer()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(settingsDidChange),
+            name: AppSettings.didChangeNotification,
+            object: nil
+        )
+    }
+
+    private func applyPreviewLanguage() {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "--preview-language"), args.indices.contains(index + 1) else { return }
+        switch args[index + 1] {
+        case "english", "en":
+            DisplayLanguage.previewOverride = .english
+        case "zhHant", "zh-Hant", "zh", "cmn-Hant":
+            DisplayLanguage.previewOverride = .zhHant
+        default:
+            break
+        }
+    }
+
     private func registerHotkeys() {
         let bindings = AppSettings.shared.userHotkeyBindings
         let result = hotkeys.register(bindings)
@@ -270,8 +335,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateClickThroughMenuItem() {
         let settings = AppSettings.shared
-        let state = settings.clickThrough ? "開" : "關"
-        clickThroughMenuItem?.title = "切換滑鼠穿透（目前：\(state)，\(settings.clickThroughHotkey.displayName)）"
+        let state = settings.clickThrough ? UIStrings.text(.clickThroughOn) : UIStrings.text(.clickThroughOff)
+        clickThroughMenuItem?.title = UIStrings.format(.clickThroughMenu, state, settings.clickThroughHotkey.displayName)
         clickThroughMenuItem?.state = settings.clickThrough ? .on : .off
     }
 
@@ -314,25 +379,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let item = statusItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "ExileLens"
         let menu = NSMenu()
-        menu.addItem(withTitle: "顯示覆蓋視窗", action: #selector(showOverlayFromMenu), keyEquivalent: "")
-        menu.addItem(withTitle: "隱藏覆蓋視窗", action: #selector(hideOverlayFromMenu), keyEquivalent: "")
-        menu.addItem(withTitle: "搜尋物品…", action: #selector(openSearchFromMenu), keyEquivalent: "f")
-        let clickItem = NSMenuItem(title: "切換滑鼠穿透", action: #selector(toggleClickThroughFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuShowOverlay), action: #selector(showOverlayFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuHideOverlay), action: #selector(hideOverlayFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuSearchItems), action: #selector(openSearchFromMenu), keyEquivalent: "f")
+        let clickItem = NSMenuItem(title: UIStrings.text(.hotkeyClickThrough), action: #selector(toggleClickThroughFromMenu), keyEquivalent: "")
         menu.addItem(clickItem)
         clickThroughMenuItem = clickItem
-        menu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
-        menu.addItem(withTitle: "測試複製物品", action: #selector(copyFromMenu), keyEquivalent: "")
-        menu.addItem(withTitle: "資料與網路檢查…", action: #selector(openNetworkCheckFromMenu), keyEquivalent: "")
-        menu.addItem(withTitle: "解析剪貼簿物品", action: #selector(parseClipboardFromMenu), keyEquivalent: "")
-        menu.addItem(withTitle: "登入交易市集…", action: #selector(openTradeLoginFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuSettings), action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        menu.addItem(withTitle: UIStrings.text(.menuCopyItem), action: #selector(copyFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuNetworkCheck), action: #selector(openNetworkCheckFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuParseClipboard), action: #selector(parseClipboardFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuTradeLogin), action: #selector(openTradeLoginFromMenu), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(withTitle: "要求輔助使用權限", action: #selector(requestPermissionFromMenu), keyEquivalent: "")
-        menu.addItem(withTitle: "打開輔助使用設定", action: #selector(openAccessibilityFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuRequestPermission), action: #selector(requestPermissionFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: UIStrings.text(.menuOpenAccessibility), action: #selector(openAccessibilityFromMenu), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(withTitle: "結束", action: #selector(quitFromMenu), keyEquivalent: "q")
+        menu.addItem(withTitle: UIStrings.text(.menuQuit), action: #selector(quitFromMenu), keyEquivalent: "q")
         for menuItem in menu.items {
             menuItem.target = self
         }
@@ -345,22 +410,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "關於 ExileLens", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        appMenu.addItem(withTitle: "設定…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        appMenu.addItem(withTitle: UIStrings.text(.menuAbout), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: UIStrings.text(.menuSettings), action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         appMenu.items.last?.target = self
-        appMenu.addItem(withTitle: "搜尋物品…", action: #selector(openSearchFromMenu), keyEquivalent: "f")
+        appMenu.addItem(withTitle: UIStrings.text(.menuSearchItems), action: #selector(openSearchFromMenu), keyEquivalent: "f")
         appMenu.items.last?.target = self
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "結束 ExileLens", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: UIStrings.text(.menuQuitApp), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
-        let editItem = NSMenuItem(title: "編輯", action: nil, keyEquivalent: "")
-        let editMenu = NSMenu(title: "編輯")
-        editMenu.addItem(withTitle: "剪下", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "拷貝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "貼上", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "全選", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem(title: UIStrings.text(.menuEdit), action: nil, keyEquivalent: "")
+        let editMenu = NSMenu(title: UIStrings.text(.menuEdit))
+        editMenu.addItem(withTitle: UIStrings.text(.menuCut), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: UIStrings.text(.menuCopy), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: UIStrings.text(.menuPaste), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: UIStrings.text(.menuSelectAll), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = editMenu
         main.addItem(editItem)
         return main

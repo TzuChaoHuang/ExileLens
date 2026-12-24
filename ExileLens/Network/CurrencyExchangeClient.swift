@@ -22,7 +22,7 @@ final class CurrencyExchangeClient {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                throw NetworkError.transport("通貨交易所摘要沒有回傳 HTTP 回應。")
+                throw NetworkError.transport(UIStrings.text(.exchangeNoResponse))
             }
             return HTTPResponse(status: http.statusCode, headers: HTTPSupport.headers(from: http), data: data, url: url)
         } catch let error as NetworkError {
@@ -46,7 +46,7 @@ final class CurrencyExchangeClient {
         if let last {
             return (hour + 3600, last)
         }
-        throw NetworkError.transport("沒有取得通貨交易所摘要。")
+        throw NetworkError.transport(UIStrings.text(.exchangeNoSummary))
     }
 
     func marketCount(_ response: HTTPResponse) -> Int {

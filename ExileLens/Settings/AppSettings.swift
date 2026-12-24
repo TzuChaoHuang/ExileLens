@@ -25,6 +25,7 @@ final class AppSettings {
         static let copyShortcut = "gameCopyShortcut"
         static let showOnLaunch = "showOverlayOnLaunch"
         static let quickPriceCheck = "priceCheckQuickMode"
+        static let interfaceLanguage = "interfaceLanguage"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -142,6 +143,21 @@ final class AppSettings {
         get { defaults.bool(forKey: Key.quickPriceCheck) }
         set {
             defaults.set(newValue, forKey: Key.quickPriceCheck)
+            notify()
+        }
+    }
+
+    var interfaceLanguage: DisplayLanguage? {
+        get {
+            guard let raw = defaults.string(forKey: Key.interfaceLanguage) else { return nil }
+            return DisplayLanguage(rawValue: raw)
+        }
+        set {
+            if let newValue {
+                defaults.set(newValue.rawValue, forKey: Key.interfaceLanguage)
+            } else {
+                defaults.removeObject(forKey: Key.interfaceLanguage)
+            }
             notify()
         }
     }

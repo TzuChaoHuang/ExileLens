@@ -66,7 +66,7 @@ final class TradeWebFetcher: NSObject, WKNavigationDelegate {
         guard let text = result as? String,
               let data = text.data(using: .utf8),
               let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw NetworkError.unexpectedBody("WKWebView 沒有回傳可讀的交易回應。")
+            throw NetworkError.unexpectedBody(UIStrings.text(.webViewNoResponse))
         }
         let status = object["status"] as? Int ?? 0
         let rawHeaders = object["headers"] as? [String: String] ?? [:]
@@ -97,7 +97,7 @@ final class TradeWebFetcher: NSObject, WKNavigationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "交易市集連線"
+        window.title = UIStrings.text(.tradeConnectionTitle)
         window.isReleasedWhenClosed = false
         window.contentView = view
         window.center()

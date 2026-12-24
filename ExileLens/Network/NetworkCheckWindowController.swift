@@ -2,8 +2,11 @@ import AppKit
 
 final class NetworkCheckWindowController: NSWindowController {
     private let textView = NSTextView()
-    private let statusLabel = NSTextField(labelWithString: "尚未檢查。")
+    private let statusLabel = NSTextField(labelWithString: "")
+    private let runButton = NSButton(title: "", target: nil, action: nil)
+    private let loginButton = NSButton(title: "", target: nil, action: nil)
     private var running = false
+    private var finished = false
     var onLogin: (() -> Void)?
 
     init() {
@@ -13,11 +16,12 @@ final class NetworkCheckWindowController: NSWindowController {
             backing: .buffered,
             defer: false
         )
-        window.title = "資料與網路檢查"
+        window.title = UIStrings.text(.networkWindowTitle)
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.contentView = buildContent()
         window.center()
+        refreshLanguage()
     }
 
     @available(*, unavailable)
@@ -26,15 +30,33 @@ final class NetworkCheckWindowController: NSWindowController {
     }
 
     func showAndFocus() {
+        refreshLanguage()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func refreshLanguage() {
+        window?.title = UIStrings.text(.networkWindowTitle)
+        runButton.title = UIStrings.text(.networkStart)
+        loginButton.title = UIStrings.text(.login)
+        if running {
+            statusLabel.stringValue = UIStrings.text(.networkRunning)
+            textView.string = UIStrings.text(.networkRunningDetail)
+        } else if finished {
+            statusLabel.stringValue = UIStrings.text(.networkDone)
+        } else {
+            statusLabel.stringValue = UIStrings.text(.networkIdle)
+            textView.string = UIStrings.text(.networkIntro)
+        }
+    }
+
     private func buildContent() -> NSView {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 720, height: 560))
-        let runButton = NSButton(title: "開始檢查", target: self, action: #selector(runCheck))
-        let loginButton = NSButton(title: "登入交易市集", target: self, action: #selector(openLogin))
+        runButton.target = self
+        runButton.action = #selector(runCheck)
+        loginButton.target = self
+        loginButton.action = #selector(openLogin)
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         runButton.translatesAutoresizingMaskIntoConstraints = false
         loginButton.translatesAutoresizingMaskIntoConstraints = false
@@ -45,7 +67,6 @@ final class NetworkCheckWindowController: NSWindowController {
         scroll.borderType = .bezelBorder
         textView.isEditable = false
         textView.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
-        textView.string = "會讀取內建資料，並呼叫聯盟、匯率與交易搜尋。未登入時，trade2 目前會回 Forbidden。登入後若仍被網站防護擋住，會改用內建瀏覽器再試一次。"
         scroll.documentView = textView
 
         root.addSubview(runButton)
@@ -71,13 +92,15 @@ final class NetworkCheckWindowController: NSWindowController {
     @objc private func runCheck() {
         guard !running else { return }
         running = true
-        statusLabel.stringValue = "檢查中…"
-        textView.string = "正在讀取資料並呼叫接口…"
+        finished = false
+        statusLabel.stringValue = UIStrings.text(.networkRunning)
+        textView.string = UIStrings.text(.networkRunningDetail)
         Task { @MainActor in
             let report = await Phase2Verifier.run()
             textView.string = Phase2Verifier.summaryText(report)
-            statusLabel.stringValue = "檢查完成"
+            statusLabel.stringValue = UIStrings.text(.networkDone)
             running = false
+            finished = true
         }
     }
 

@@ -23,6 +23,12 @@ final class StatNameIndex {
     private var loaded = false
     private var stats: [StatSuggestion] = []
 
+    func reload() {
+        loaded = false
+        stats = []
+        loadIfNeeded()
+    }
+
     func suggest(_ raw: String, group: String? = nil, limit: Int = 12) -> [StatSuggestion] {
         loadIfNeeded()
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -30,10 +36,10 @@ final class StatNameIndex {
         var ranked: [(Int, Int, StatSuggestion)] = []
         for stat in stats {
             if let group, !group.isEmpty, stat.group != group { continue }
-            let display = DisplayLanguage.current == .zhHant ? stat.displayText : stat.enText
-            let fields = DisplayLanguage.current == .zhHant ? [stat.zhText, stat.displayText] : [stat.enText, stat.displayText]
+            let display = stat.displayText
+            let fields = [stat.zhText, stat.enText, stat.displayText]
             guard fields.contains(where: { TextMatch.contains(query, in: $0) }) else { continue }
-            let rank = TextMatch.equals(query, display) ? 0 : (display.lowercased().hasPrefix(query.lowercased()) ? 1 : 2)
+            let rank = TextMatch.equals(query, display) || TextMatch.equals(query, stat.zhText) || TextMatch.equals(query, stat.enText) ? 0 : (fields.contains { $0.lowercased().hasPrefix(query.lowercased()) } ? 1 : 2)
             ranked.append((rank, display.count, stat))
         }
         ranked.sort { left, right in
@@ -49,6 +55,11 @@ final class StatNameIndex {
         return stats.map(\.displayText)
     }
 
+    func suggestion(tradeId: String) -> StatSuggestion? {
+        loadIfNeeded()
+        return stats.first { $0.tradeId == tradeId }
+    }
+
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
@@ -60,13 +71,12 @@ final class StatNameIndex {
         let groups = OfficialTradeData.statsZH()
         guard !groups.isEmpty else { return [] }
         var englishById: [String: String] = [:]
+        var chineseById: [String: String] = [:]
         if let english = try? ParserDataStore.shared.languageData("en") {
-            for stat in english.allStats {
-                let text = displayText(stat)
-                for id in stat.tradeIds.values.flatMap({ $0 }) where englishById[id] == nil {
-                    englishById[id] = text
-                }
-            }
+            indexStatLabels(english, into: &englishById)
+        }
+        if let chinese = try? ParserDataStore.shared.languageData("cmn-Hant") {
+            indexStatLabels(chinese, into: &chineseById)
         }
         var built: [StatSuggestion] = []
         var labelCounts: [String: Int] = [:]
@@ -74,14 +84,16 @@ final class StatNameIndex {
             let groupId = group["id"] as? String ?? ""
             for entry in group["entries"] as? [[String: Any]] ?? [] {
                 guard let tradeId = entry["id"] as? String else { continue }
-                let raw = entry["text"] as? String ?? tradeId
-                let zh = clean(raw)
+                let hash = tradeId.split(separator: "|").first.map(String.init) ?? tradeId
+                let raw = clean(entry["text"] as? String ?? "")
+                let zh = !raw.isEmpty ? raw : (chineseById[tradeId] ?? chineseById[hash] ?? tradeId)
+                let en = englishById[tradeId] ?? englishById[hash] ?? zh
                 labelCounts["\(groupId)::\(zh)", default: 0] += 1
                 built.append(StatSuggestion(
                     tradeId: tradeId,
                     group: groupId,
                     zhText: zh,
-                    enText: englishById[tradeId.split(separator: "|").first.map(String.init) ?? tradeId] ?? zh,
+                    enText: en,
                     qualifier: groupShort(groupId)
                 ))
             }
@@ -190,6 +202,31 @@ final class StatNameIndex {
             if bare.contains("local") { return UIStrings.text(.statLocal) }
             return UIStrings.text(.statOtherSource)
         }
+    }
+
+    private func indexStatLabels(_ data: ParserLanguageData, into map: inout [String: String]) {
+        for stat in data.allStats {
+            let fallback = displayText(stat)
+            for id in stat.tradeIds.values.flatMap({ $0 }) {
+                if map[id] == nil {
+                    map[id] = fallback
+                }
+                for matcher in stat.matchers {
+                    guard let value = matcher.value else { continue }
+                    let key = "\(id)|\(optionKey(value))"
+                    if map[key] == nil {
+                        map[key] = clean(matcher.string)
+                    }
+                }
+            }
+        }
+    }
+
+    private func optionKey(_ value: Double) -> String {
+        if value.rounded() == value, let integer = Int(exactly: value.rounded()) {
+            return String(integer)
+        }
+        return String(value)
     }
 
     private func displayText(_ stat: StatRecord) -> String {

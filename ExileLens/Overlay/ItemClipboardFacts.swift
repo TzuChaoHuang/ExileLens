@@ -17,7 +17,7 @@ enum ItemClipboardFacts {
         "品質", "Quality",
         "物品等級", "Item Level",
         "格擋率", "格擋機率", "Chance to Block", "Block chance",
-        "每秒造成傷害",
+        "每秒造成傷害", "Damage per Second",
     ]
 
     static func rows(from raw: String) -> [(label: String, value: String)] {

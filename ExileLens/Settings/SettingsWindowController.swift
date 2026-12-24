@@ -6,13 +6,23 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let conflictLabel = NSTextField(wrappingLabelWithString: "")
     private let opacitySlider = NSSlider(value: 0.94, minValue: 0.35, maxValue: 1.0, target: nil, action: nil)
     private let opacityValue = NSTextField(labelWithString: "94%")
-    private let clickThroughCheckbox = NSButton(checkboxWithTitle: "滑鼠穿透（開啟後可用快速鍵或選單列關閉）", target: nil, action: nil)
-    private let showOnLaunchCheckbox = NSButton(checkboxWithTitle: "啟動時顯示覆蓋視窗", target: nil, action: nil)
+    private let clickThroughCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let showOnLaunchCheckbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let copyShortcutPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let languagePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let toggleHotkeyLabel = NSTextField(labelWithString: "")
     private let copyHotkeyLabel = NSTextField(labelWithString: "")
     private let clickThroughHotkeyLabel = NSTextField(labelWithString: "")
     private let searchHotkeyLabel = NSTextField(labelWithString: "")
+    private let headingLabel = NSTextField(labelWithString: "")
+    private let opacityTitle = NSTextField(labelWithString: "")
+    private let copyShortcutTitle = NSTextField(labelWithString: "")
+    private let languageTitle = NSTextField(labelWithString: "")
+    private let hintLabel = NSTextField(wrappingLabelWithString: "")
+    private var permissionButtons: [NSButton] = []
+    private var changeButtons: [NSButton] = []
+    private var resetButton: NSButton?
+    private var hotkeyTitleLabels: [NSTextField] = []
 
     private var recordingAction: HotkeyAction?
     private var recordMonitor: Any?
@@ -26,12 +36,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 660),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 720),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
-        window.title = "ExileLens 設定"
+        window.title = UIStrings.text(.settingsTitle)
         window.isReleasedWhenClosed = false
         window.level = .statusBar
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -39,6 +49,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         window.contentView = buildContent()
         window.center()
+        refreshLanguage()
         reloadFromSettings()
     }
 
@@ -51,6 +62,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func show() {
+        refreshLanguage()
         reloadFromSettings()
         refreshPermission()
         window?.level = .statusBar
@@ -59,12 +71,47 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    func refreshLanguage() {
+        window?.title = UIStrings.text(.settingsTitle)
+        headingLabel.stringValue = UIStrings.text(.settingsHeading)
+        headingLabel.font = NSFont.boldSystemFont(ofSize: 18)
+        clickThroughCheckbox.title = UIStrings.text(.clickThroughSetting)
+        showOnLaunchCheckbox.title = UIStrings.text(.showOverlayOnLaunch)
+        opacityTitle.stringValue = UIStrings.text(.overlayOpacity)
+        copyShortcutTitle.stringValue = UIStrings.text(.gameCopyShortcut)
+        languageTitle.stringValue = UIStrings.text(.interfaceLanguage)
+        hintLabel.stringValue = UIStrings.text(.settingsHint)
+        let permissionTitles = [
+            UIStrings.text(.requestAccessibility),
+            UIStrings.text(.openSystemSettings),
+            UIStrings.text(.recheckPermission),
+        ]
+        for (button, title) in zip(permissionButtons, permissionTitles) {
+            button.title = title
+        }
+        for button in changeButtons {
+            button.title = UIStrings.text(.changeHotkey)
+        }
+        resetButton?.title = UIStrings.text(.resetHotkeys)
+        let hotkeyTitles = [
+            HotkeyAction.toggleOverlay.title,
+            HotkeyAction.copyItem.title,
+            HotkeyAction.toggleClickThrough.title,
+            HotkeyAction.openSearch.title,
+        ]
+        for (label, title) in zip(hotkeyTitleLabels, hotkeyTitles) {
+            label.stringValue = title
+        }
+        rebuildLanguagePopup()
+        refreshPermission()
+    }
+
     func refreshPermission() {
         if AccessibilityPermission.isTrusted {
-            permissionLabel.stringValue = "輔助使用：已授權"
+            permissionLabel.stringValue = UIStrings.text(.permissionGranted)
             permissionLabel.textColor = .systemGreen
         } else {
-            permissionLabel.stringValue = "輔助使用：尚未授權。請按下方按鈕授權，必要時重新開啟 App。"
+            permissionLabel.stringValue = UIStrings.text(.permissionMissing)
             permissionLabel.textColor = .systemOrange
         }
     }
@@ -82,9 +129,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 18, bottom: 16, right: 18)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        let title = NSTextField(labelWithString: "設定")
-        title.font = NSFont.boldSystemFont(ofSize: 18)
-
         permissionLabel.font = NSFont.systemFont(ofSize: 13, weight: .medium)
         conflictLabel.font = NSFont.systemFont(ofSize: 12)
         conflictLabel.textColor = .systemRed
@@ -100,42 +144,40 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         copyShortcutPopup.addItems(withTitles: GameCopyShortcut.allCases.map(\.rawValue))
         copyShortcutPopup.target = self
         copyShortcutPopup.action = #selector(copyShortcutChanged)
+        languagePopup.target = self
+        languagePopup.action = #selector(languageChanged)
 
-        let opacityRow = NSStackView(views: [
-            NSTextField(labelWithString: "覆蓋視窗透明度"),
-            opacitySlider,
-            opacityValue
-        ])
+        let opacityRow = NSStackView(views: [opacityTitle, opacitySlider, opacityValue])
         opacityRow.spacing = 8
         opacitySlider.widthAnchor.constraint(equalToConstant: 220).isActive = true
 
-        let copyRow = NSStackView(views: [
-            NSTextField(labelWithString: "遊戲複製鍵"),
-            copyShortcutPopup
-        ])
+        let copyRow = NSStackView(views: [copyShortcutTitle, copyShortcutPopup])
         copyRow.spacing = 8
+        let languageRow = NSStackView(views: [languageTitle, languagePopup])
+        languageRow.spacing = 8
 
-        let permissionButtons = NSStackView(views: [
-            makeButton("要求輔助使用權限", action: #selector(requestPermission)),
-            makeButton("打開系統設定", action: #selector(openAccessibilitySettings)),
-            makeButton("重新檢查權限", action: #selector(refreshPermissionClicked))
-        ])
-        permissionButtons.spacing = 8
+        permissionButtons = [
+            makeButton("", action: #selector(requestPermission)),
+            makeButton("", action: #selector(openAccessibilitySettings)),
+            makeButton("", action: #selector(refreshPermissionClicked)),
+        ]
+        let permissionRow = NSStackView(views: permissionButtons)
+        permissionRow.spacing = 8
 
-        let toggleRow = hotkeyRow(title: HotkeyAction.toggleOverlay.title, valueLabel: toggleHotkeyLabel, action: #selector(recordToggleHotkey))
-        let copyHotkeyRow = hotkeyRow(title: HotkeyAction.copyItem.title, valueLabel: copyHotkeyLabel, action: #selector(recordCopyHotkey))
-        let clickThroughHotkeyRow = hotkeyRow(title: HotkeyAction.toggleClickThrough.title, valueLabel: clickThroughHotkeyLabel, action: #selector(recordClickThroughHotkey))
-        let searchHotkeyRow = hotkeyRow(title: HotkeyAction.openSearch.title, valueLabel: searchHotkeyLabel, action: #selector(recordSearchHotkey))
+        let toggleRow = hotkeyRow(valueLabel: toggleHotkeyLabel, action: #selector(recordToggleHotkey))
+        let copyHotkeyRow = hotkeyRow(valueLabel: copyHotkeyLabel, action: #selector(recordCopyHotkey))
+        let clickThroughHotkeyRow = hotkeyRow(valueLabel: clickThroughHotkeyLabel, action: #selector(recordClickThroughHotkey))
+        let searchHotkeyRow = hotkeyRow(valueLabel: searchHotkeyLabel, action: #selector(recordSearchHotkey))
 
-        let resetButton = makeButton("還原預設快速鍵", action: #selector(resetHotkeys))
-        let hint = NSTextField(wrappingLabelWithString: "按「更改」後再按下新的組合鍵。Esc 取消錄製。若快速鍵被占用或互相重複，這裡會顯示衝突。設定會在結束 App 後保留。")
-        hint.font = NSFont.systemFont(ofSize: 11)
-        hint.textColor = .secondaryLabelColor
+        let reset = makeButton("", action: #selector(resetHotkeys))
+        resetButton = reset
+        hintLabel.font = NSFont.systemFont(ofSize: 11)
+        hintLabel.textColor = .secondaryLabelColor
 
         let rows: [NSView] = [
-            title, permissionLabel, permissionButtons,
-            opacityRow, clickThroughCheckbox, showOnLaunchCheckbox, copyRow,
-            toggleRow, copyHotkeyRow, clickThroughHotkeyRow, searchHotkeyRow, resetButton, conflictLabel, hint
+            headingLabel, permissionLabel, permissionRow,
+            languageRow, opacityRow, clickThroughCheckbox, showOnLaunchCheckbox, copyRow,
+            toggleRow, copyHotkeyRow, clickThroughHotkeyRow, searchHotkeyRow, reset, conflictLabel, hintLabel
         ]
         for view in rows {
             stack.addArrangedSubview(view)
@@ -148,20 +190,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             stack.topAnchor.constraint(equalTo: root.topAnchor),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor)
         ])
-        for view in [permissionLabel, conflictLabel, hint] {
+        for view in [permissionLabel, conflictLabel, hintLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -36).isActive = true
         }
         return root
     }
 
-    private func hotkeyRow(title: String, valueLabel: NSTextField, action: Selector) -> NSStackView {
+    private func hotkeyRow(valueLabel: NSTextField, action: Selector) -> NSStackView {
         valueLabel.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .medium)
-        let row = NSStackView(views: [
-            NSTextField(labelWithString: title),
-            valueLabel,
-            makeButton("更改", action: action)
-        ])
+        let title = NSTextField(labelWithString: "")
+        hotkeyTitleLabels.append(title)
+        let change = makeButton("", action: action)
+        changeButtons.append(change)
+        let row = NSStackView(views: [title, valueLabel, change])
         row.spacing = 8
         return row
     }
@@ -172,6 +214,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         return button
     }
 
+    private func rebuildLanguagePopup() {
+        let selected = DisplayLanguage.current
+        languagePopup.removeAllItems()
+        for language in DisplayLanguage.allCases {
+            languagePopup.addItem(withTitle: language.menuTitle)
+            languagePopup.lastItem?.representedObject = language.rawValue
+        }
+        if let index = languagePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == selected.rawValue }) {
+            languagePopup.selectItem(at: index)
+        }
+    }
+
     private func reloadFromSettings() {
         let settings = AppSettings.shared
         opacitySlider.doubleValue = settings.overlayOpacity
@@ -179,6 +233,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         clickThroughCheckbox.state = settings.clickThrough ? .on : .off
         showOnLaunchCheckbox.state = settings.showOverlayOnLaunch ? .on : .off
         copyShortcutPopup.selectItem(withTitle: settings.gameCopyShortcut.rawValue)
+        rebuildLanguagePopup()
         toggleHotkeyLabel.stringValue = settings.toggleHotkey.displayName
         copyHotkeyLabel.stringValue = settings.copyHotkey.displayName
         clickThroughHotkeyLabel.stringValue = settings.clickThroughHotkey.displayName
@@ -193,7 +248,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func startRecording(_ action: HotkeyAction) {
         stopRecording()
         recordingAction = action
-        label(for: action)?.stringValue = "請按下新快速鍵…"
+        label(for: action)?.stringValue = UIStrings.text(.hotkeyRecording)
         recordMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.handleRecordedEvent(event)
             return nil
@@ -208,13 +263,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         guard let chord = HotkeyChord.from(event: event) else {
-            conflictMessages = ["請使用修飾鍵組合，或單獨的 F1–F12。"]
+            conflictMessages = [UIStrings.text(.hotkeyNeedModifier)]
             return
         }
 
         let settings = AppSettings.shared
         if let other = settings.conflictingAction(for: chord, excluding: action) {
-            conflictMessages = ["這個快速鍵已用於「\(other.title)」。"]
+            conflictMessages = [UIStrings.format(.hotkeyConflict, other.title)]
             stopRecording()
             reloadFromSettings()
             return
@@ -260,6 +315,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         if let title = copyShortcutPopup.titleOfSelectedItem, let value = GameCopyShortcut(rawValue: title) {
             AppSettings.shared.gameCopyShortcut = value
         }
+    }
+
+    @objc private func languageChanged() {
+        guard let raw = languagePopup.selectedItem?.representedObject as? String,
+              let language = DisplayLanguage(rawValue: raw) else { return }
+        DisplayLanguage.choose(language)
     }
 
     @objc private func recordToggleHotkey() { startRecording(.toggleOverlay) }

@@ -1,12 +1,34 @@
 import Foundation
 
-enum DisplayLanguage: String {
+enum DisplayLanguage: String, CaseIterable {
     case zhHant = "cmn-Hant"
     case english = "en"
 
-    static let current: DisplayLanguage = .zhHant
+    static let didChangeNotification = Notification.Name("ExileLensDisplayLanguageDidChange")
+    static var previewOverride: DisplayLanguage?
+
+    static var current: DisplayLanguage {
+        previewOverride ?? AppSettings.shared.interfaceLanguage ?? .zhHant
+    }
+
+    static var hasChosenLanguage: Bool {
+        AppSettings.shared.interfaceLanguage != nil
+    }
 
     var parserLanguage: String { rawValue }
+
+    var menuTitle: String {
+        switch self {
+        case .zhHant: return "繁體中文"
+        case .english: return "English"
+        }
+    }
+
+    static func choose(_ language: DisplayLanguage) {
+        previewOverride = nil
+        AppSettings.shared.interfaceLanguage = language
+        NotificationCenter.default.post(name: didChangeNotification, object: language)
+    }
 }
 
 enum UIStrings {
@@ -156,6 +178,145 @@ enum UIStrings {
         case addStatGroup
         case groupThreshold
         case statWeight
+        case settingsTitle
+        case settingsHeading
+        case interfaceLanguage
+        case permissionGranted
+        case permissionMissing
+        case overlayOpacity
+        case clickThroughSetting
+        case showOverlayOnLaunch
+        case gameCopyShortcut
+        case requestAccessibility
+        case openSystemSettings
+        case recheckPermission
+        case changeHotkey
+        case resetHotkeys
+        case settingsHint
+        case hotkeyRecording
+        case hotkeyNeedModifier
+        case hotkeyConflict
+        case menuShowOverlay
+        case menuHideOverlay
+        case menuSearchItems
+        case menuSettings
+        case menuCopyItem
+        case menuNetworkCheck
+        case menuParseClipboard
+        case menuTradeLogin
+        case menuRequestPermission
+        case menuOpenAccessibility
+        case menuQuit
+        case menuAbout
+        case menuQuitApp
+        case menuEdit
+        case menuCut
+        case menuCopy
+        case menuPaste
+        case menuSelectAll
+        case clickThroughOn
+        case clickThroughOff
+        case clickThroughMenu
+        case copySimulating
+        case copyNoNewText
+        case clipboardNoParse
+        case overlayHotkeyHint
+        case highTier
+        case highTierTip
+        case stackApprox
+        case divineApprox
+        case copyHintDefault
+        case hotkeyToggle
+        case hotkeyCopy
+        case hotkeyHide
+        case hotkeyClickThrough
+        case hotkeySearch
+        case priceCheckFailed
+        case exaltedUnitTitle
+        case exaltedUnitDetail
+        case tradeNoQueryId
+        case tradeNoQueryDetail
+        case rateLimitedTitle
+        case rateLimitedDetail
+        case tradeLoginRequiredTitle
+        case tradeLoginRequiredDetail
+        case tradeSearchFailed
+        case noErrorDetail
+        case medianBasis
+        case damageSearchNote
+        case waystoneSearchNote
+        case resistanceDetail
+        case excludedHighTier
+        case excludedRune
+        case excludedSkill
+        case searchScope
+        case pseudoTotalResistanceDetail
+        case chaosResistancePresent
+        case pseudoDetail
+        case itemLevelExactDetail
+        case itemLevelDefaultDetail
+        case qualityFloorDetail
+        case qualityDefaultDetail
+        case armourValue
+        case evasionValue
+        case energyShieldValue
+        case equipmentValueDetail
+        case networkWindowTitle
+        case networkIdle
+        case networkStart
+        case networkIntro
+        case networkRunning
+        case networkRunningDetail
+        case networkDone
+        case networkSummaryTitle
+        case networkLeague
+        case loginWindowTitle
+        case loginHint
+        case loginSync
+        case loginNone
+        case loginWaiting
+        case loginSynced
+        case loginPrompt
+        case loginCookies
+        case tradeConnectionTitle
+        case parseError
+        case unknownItem
+        case kindGem
+        case kindBase
+        case legacySuffix
+        case hotkeyDuplicate
+        case hotkeyTaken
+        case hotkeyRegisterFailed
+        case hotkeyHandlerFailed
+        case accessibilityDenied
+        case eventCreationFailed
+        case copyInProgress
+        case copyTimeout
+        case leagueReadFailed
+        case leagueMissing
+        case scoutCatalogFailed
+        case scoutPriceFailed
+        case scoutNoPrice
+        case scoutFallbackFailed
+        case scoutFallbackMissing
+        case exchangeSummaryFailed
+        case webViewNoResponse
+        case trade2NoResponse
+        case scoutNoResponse
+        case exchangeNoResponse
+        case exchangeNoSummary
+        case invalidURL
+        case checkSuccess
+        case checkIncomplete
+        case checkLog
+        case damagePerSecond
+        case listSeparator
+        case parserDataMissing
+        case bundledDataMissingRoot
+        case bundledDataMissingFile
+        case bundledDataInvalidJSON
+        case bundledDataMissingIndex
+        case bundledDataMissingRecord
 
         var zhHant: String {
             switch self {
@@ -295,6 +456,145 @@ enum UIStrings {
             case .addStatGroup: return "新增詞綴群組"
             case .groupThreshold: return "門檻"
             case .statWeight: return "權重"
+            case .settingsTitle: return "ExileLens 設定"
+            case .settingsHeading: return "設定"
+            case .interfaceLanguage: return "介面語言"
+            case .permissionGranted: return "輔助使用：已授權"
+            case .permissionMissing: return "輔助使用：尚未授權。請按下方按鈕授權，必要時重新開啟 App。"
+            case .overlayOpacity: return "覆蓋視窗透明度"
+            case .clickThroughSetting: return "滑鼠穿透（開啟後可用快速鍵或選單列關閉）"
+            case .showOverlayOnLaunch: return "啟動時顯示覆蓋視窗"
+            case .gameCopyShortcut: return "遊戲複製鍵"
+            case .requestAccessibility: return "要求輔助使用權限"
+            case .openSystemSettings: return "打開系統設定"
+            case .recheckPermission: return "重新檢查權限"
+            case .changeHotkey: return "更改"
+            case .resetHotkeys: return "還原預設快速鍵"
+            case .settingsHint: return "按「更改」後再按下新的組合鍵。Esc 取消錄製。若快速鍵被占用或互相重複，這裡會顯示衝突。設定會在結束 App 後保留。"
+            case .hotkeyRecording: return "請按下新快速鍵…"
+            case .hotkeyNeedModifier: return "請使用修飾鍵組合，或單獨的 F1–F12。"
+            case .hotkeyConflict: return "這個快速鍵已用於「%@」。"
+            case .menuShowOverlay: return "顯示覆蓋視窗"
+            case .menuHideOverlay: return "隱藏覆蓋視窗"
+            case .menuSearchItems: return "搜尋物品…"
+            case .menuSettings: return "設定…"
+            case .menuCopyItem: return "測試複製物品"
+            case .menuNetworkCheck: return "資料與網路檢查…"
+            case .menuParseClipboard: return "解析剪貼簿物品"
+            case .menuTradeLogin: return "登入交易市集…"
+            case .menuRequestPermission: return "要求輔助使用權限"
+            case .menuOpenAccessibility: return "打開輔助使用設定"
+            case .menuQuit: return "結束"
+            case .menuAbout: return "關於 ExileLens"
+            case .menuQuitApp: return "結束 ExileLens"
+            case .menuEdit: return "編輯"
+            case .menuCut: return "剪下"
+            case .menuCopy: return "拷貝"
+            case .menuPaste: return "貼上"
+            case .menuSelectAll: return "全選"
+            case .clickThroughOn: return "開"
+            case .clickThroughOff: return "關"
+            case .clickThroughMenu: return "切換滑鼠穿透（目前：%@，%@）"
+            case .copySimulating: return "正在模擬 %@…"
+            case .copyNoNewText: return "沒有複製到新的物品文字。"
+            case .clipboardNoParse: return "剪貼簿沒有可顯示的解析結果。"
+            case .overlayHotkeyHint: return "%@ 複製物品。%@ 顯示或隱藏。%@ 切換穿透。Esc 關閉。"
+            case .highTier: return "高階"
+            case .highTierTip: return "只搜尋階層 1 至 2 的詞綴"
+            case .stackApprox: return "%d 個約 %@ %@"
+            case .divineApprox: return "約 %@ %@"
+            case .copyHintDefault: return "複製快速鍵會送出 Ctrl+C。Esc 關閉。"
+            case .hotkeyToggle: return "顯示 / 隱藏覆蓋視窗"
+            case .hotkeyCopy: return "模擬複製物品"
+            case .hotkeyHide: return "Esc 關閉覆蓋視窗"
+            case .hotkeyClickThrough: return "切換滑鼠穿透"
+            case .hotkeySearch: return "開啟搜尋物品"
+            case .priceCheckFailed: return "查價失敗"
+            case .exaltedUnitTitle: return "崇高石是計價單位"
+            case .exaltedUnitDetail: return "交易所價格以崇高石計，這件物品不另外報一個兌換價。"
+            case .tradeNoQueryId: return "交易搜尋沒有結果編號"
+            case .tradeNoQueryDetail: return "伺服器回應無法用來讀取掛單。"
+            case .rateLimitedTitle: return "交易市集限制了查詢頻率"
+            case .rateLimitedDetail: return "請稍後再查。這次沒有取得價格。"
+            case .tradeLoginRequiredTitle: return "交易搜尋需要登入或被拒絕"
+            case .tradeLoginRequiredDetail: return "HTTP %d。%@ 可從選單列登入 Path of Exile 後再查。"
+            case .tradeSearchFailed: return "交易搜尋失敗"
+            case .noErrorDetail: return "沒有錯誤說明。"
+            case .medianBasis: return "已讀取的 %d 筆%@掛單中位數。這不是全市場最低價。"
+            case .damageSearchNote: return "附加傷害目前以「至少有一條」搜尋。加權總和需要交易市集登入。"
+            case .waystoneSearchNote: return "換界石只用品類與基底搜尋。"
+            case .resistanceDetail: return "抗性"
+            case .excludedHighTier: return "未納入高階預設"
+            case .excludedRune: return "符文預設不搜尋"
+            case .excludedSkill: return "技能詞綴預設不搜尋"
+            case .searchScope: return "搜尋範圍"
+            case .pseudoTotalResistanceDetail: return "偽屬性總抗性"
+            case .chaosResistancePresent: return "混沌抗性需存在"
+            case .pseudoDetail: return "偽屬性"
+            case .itemLevelExactDetail: return "完全匹配物品等級"
+            case .itemLevelDefaultDetail: return "估價與寬鬆預設不限制物品等級"
+            case .qualityFloorDetail: return "品質下限"
+            case .qualityDefaultDetail: return "品質未達 21%，預設不限制"
+            case .armourValue: return "護甲值"
+            case .evasionValue: return "閃避值"
+            case .energyShieldValue: return "能量護盾"
+            case .equipmentValueDetail: return "裝備數值"
+            case .networkWindowTitle: return "資料與網路檢查"
+            case .networkIdle: return "尚未檢查。"
+            case .networkStart: return "開始檢查"
+            case .networkIntro: return "會讀取內建資料，並呼叫聯盟、匯率與交易搜尋。未登入時，trade2 目前會回 Forbidden。登入後若仍被網站防護擋住，會改用內建瀏覽器再試一次。"
+            case .networkRunning: return "檢查中…"
+            case .networkRunningDetail: return "正在讀取資料並呼叫接口…"
+            case .networkDone: return "檢查完成"
+            case .networkSummaryTitle: return "階段 2 檢查結果"
+            case .networkLeague: return "聯盟：%@"
+            case .loginWindowTitle: return "登入 Path of Exile"
+            case .loginHint: return "請在下方登入 Path of Exile。登入後按「同步登入狀態」。POESESSID 在未登入的登入頁也可能出現。"
+            case .loginSync: return "同步登入狀態"
+            case .loginNone: return "無"
+            case .loginWaiting: return "登入頁已打開，尚未完成登入。POESESSID 在登入前也可能存在。目前 cookie：%@"
+            case .loginSynced: return "頁面已離開登入表單，並同步了工作階段 cookie。請再跑一次資料與網路檢查。目前 cookie：%@"
+            case .loginPrompt: return "請完成登入後按「同步登入狀態」。目前 cookie：%@"
+            case .loginCookies: return "目前 cookie：%@"
+            case .tradeConnectionTitle: return "交易市集連線"
+            case .parseError: return "無法解析這件物品。"
+            case .unknownItem: return "無法辨識這件物品。"
+            case .kindGem: return "技能"
+            case .kindBase: return "基底"
+            case .legacySuffix: return "舊版"
+            case .hotkeyDuplicate: return "「%@」和「%@」用了同一個快速鍵 %@。"
+            case .hotkeyTaken: return "快速鍵 %@ 已被其他程式占用，無法綁定「%@」。"
+            case .hotkeyRegisterFailed: return "無法註冊「%@」的快速鍵 %@（%d）。"
+            case .hotkeyHandlerFailed: return "無法安裝全域快速鍵處理常式 (%d)"
+            case .accessibilityDenied: return "尚未取得輔助使用權限，無法送出模擬按鍵。"
+            case .eventCreationFailed: return "無法建立 CGEvent 鍵盤事件。"
+            case .copyInProgress: return "上一次複製還在進行。"
+            case .copyTimeout: return "逾時：剪貼簿沒有出現新的複製內容。"
+            case .leagueReadFailed: return "讀不到目前聯盟。"
+            case .leagueMissing: return "poe2scout 沒有標出目前聯盟。"
+            case .scoutCatalogFailed: return "讀不到 poe2scout 通貨分類。"
+            case .scoutPriceFailed: return "poe2scout 通貨價格讀取失敗。"
+            case .scoutNoPrice: return "poe2scout 沒有通貨價格。"
+            case .scoutFallbackFailed: return "poe2scout 讀取失敗，改用通貨交易所最近成交。"
+            case .scoutFallbackMissing: return "poe2scout 沒有這項，改用通貨交易所最近成交。"
+            case .exchangeSummaryFailed: return "通貨交易所摘要讀取失敗。"
+            case .webViewNoResponse: return "WKWebView 沒有回傳可讀的交易回應。"
+            case .trade2NoResponse: return "trade2 沒有回傳 HTTP 回應。"
+            case .scoutNoResponse: return "poe2scout 沒有回傳 HTTP 回應。"
+            case .exchangeNoResponse: return "通貨交易所摘要沒有回傳 HTTP 回應。"
+            case .exchangeNoSummary: return "沒有取得通貨交易所摘要。"
+            case .invalidURL: return "網址無效：%@"
+            case .checkSuccess: return "成功"
+            case .checkIncomplete: return "未完成"
+            case .checkLog: return "完整紀錄：%@"
+            case .damagePerSecond: return "每秒造成傷害"
+            case .listSeparator: return "、"
+            case .parserDataMissing: return "解析資料缺少 %@。"
+            case .bundledDataMissingRoot: return "找不到 App 內的 UpstreamData。"
+            case .bundledDataMissingFile: return "缺少資料檔 %@。"
+            case .bundledDataInvalidJSON: return "資料檔 %@ 不是有效 JSON。"
+            case .bundledDataMissingIndex: return "索引裡沒有 %@。"
+            case .bundledDataMissingRecord: return "讀不到資料列：%@。"
             }
         }
 
@@ -436,11 +736,194 @@ enum UIStrings {
             case .addStatGroup: return "Add modifier group"
             case .groupThreshold: return "Threshold"
             case .statWeight: return "Weight"
+            case .settingsTitle: return "ExileLens Settings"
+            case .settingsHeading: return "Settings"
+            case .interfaceLanguage: return "Interface language"
+            case .permissionGranted: return "Accessibility: allowed"
+            case .permissionMissing: return "Accessibility: not allowed. Use the button below, then reopen the app if needed."
+            case .overlayOpacity: return "Overlay opacity"
+            case .clickThroughSetting: return "Click-through (turn it off with the hotkey or menu bar)"
+            case .showOverlayOnLaunch: return "Show the overlay at launch"
+            case .gameCopyShortcut: return "Game copy shortcut"
+            case .requestAccessibility: return "Request Accessibility"
+            case .openSystemSettings: return "Open System Settings"
+            case .recheckPermission: return "Check permission again"
+            case .changeHotkey: return "Change"
+            case .resetHotkeys: return "Restore default hotkeys"
+            case .settingsHint: return "Press Change, then press the new shortcut. Esc cancels recording. Conflicts appear here if a shortcut is taken or repeated. Settings are kept after the app quits."
+            case .hotkeyRecording: return "Press the new shortcut…"
+            case .hotkeyNeedModifier: return "Use a modifier combination, or F1–F12 alone."
+            case .hotkeyConflict: return "This shortcut is already used by “%@”."
+            case .menuShowOverlay: return "Show overlay"
+            case .menuHideOverlay: return "Hide overlay"
+            case .menuSearchItems: return "Search items…"
+            case .menuSettings: return "Settings…"
+            case .menuCopyItem: return "Test item copy"
+            case .menuNetworkCheck: return "Data and network check…"
+            case .menuParseClipboard: return "Parse clipboard item"
+            case .menuTradeLogin: return "Log in to trade…"
+            case .menuRequestPermission: return "Request Accessibility"
+            case .menuOpenAccessibility: return "Open Accessibility settings"
+            case .menuQuit: return "Quit"
+            case .menuAbout: return "About ExileLens"
+            case .menuQuitApp: return "Quit ExileLens"
+            case .menuEdit: return "Edit"
+            case .menuCut: return "Cut"
+            case .menuCopy: return "Copy"
+            case .menuPaste: return "Paste"
+            case .menuSelectAll: return "Select All"
+            case .clickThroughOn: return "On"
+            case .clickThroughOff: return "Off"
+            case .clickThroughMenu: return "Toggle click-through (now: %@, %@)"
+            case .copySimulating: return "Simulating %@…"
+            case .copyNoNewText: return "No new item text was copied."
+            case .clipboardNoParse: return "The clipboard has no parse result to show."
+            case .overlayHotkeyHint: return "%@ copies the item. %@ shows or hides the overlay. %@ toggles click-through. Esc closes it."
+            case .highTier: return "High tier"
+            case .highTierTip: return "Search only tier 1 to 2 modifiers"
+            case .stackApprox: return "%d items about %@ %@"
+            case .divineApprox: return "About %@ %@"
+            case .copyHintDefault: return "The copy hotkey sends Ctrl+C. Esc closes the overlay."
+            case .hotkeyToggle: return "Show / hide overlay"
+            case .hotkeyCopy: return "Simulate item copy"
+            case .hotkeyHide: return "Esc closes the overlay"
+            case .hotkeyClickThrough: return "Toggle click-through"
+            case .hotkeySearch: return "Open item search"
+            case .priceCheckFailed: return "Price check failed"
+            case .exaltedUnitTitle: return "Exalted Orb is the price unit"
+            case .exaltedUnitDetail: return "Trade prices are counted in Exalted Orbs. This item does not get a separate exchange price."
+            case .tradeNoQueryId: return "Trade search returned no result id"
+            case .tradeNoQueryDetail: return "The server response could not be used to read listings."
+            case .rateLimitedTitle: return "The trade site limited the search rate"
+            case .rateLimitedDetail: return "Try again later. No price was read this time."
+            case .tradeLoginRequiredTitle: return "Trade search needs login or was refused"
+            case .tradeLoginRequiredDetail: return "HTTP %d. %@ Log in to Path of Exile from the menu bar, then search again."
+            case .tradeSearchFailed: return "Trade search failed"
+            case .noErrorDetail: return "No error detail."
+            case .medianBasis: return "Median of %d loaded %@ listings. This is not the lowest market price."
+            case .damageSearchNote: return "Added damage is searched as “at least one line”. A weighted total needs a trade login."
+            case .waystoneSearchNote: return "Waystones are searched by category and base only."
+            case .resistanceDetail: return "Resistance"
+            case .excludedHighTier: return "Not included in the high-tier default"
+            case .excludedRune: return "Runes are not searched by default"
+            case .excludedSkill: return "Skill modifiers are not searched by default"
+            case .searchScope: return "Search scope"
+            case .pseudoTotalResistanceDetail: return "Pseudo total resistance"
+            case .chaosResistancePresent: return "Chaos resistance must be present"
+            case .pseudoDetail: return "Pseudo"
+            case .itemLevelExactDetail: return "Match item level exactly"
+            case .itemLevelDefaultDetail: return "Estimate and loose defaults do not limit item level"
+            case .qualityFloorDetail: return "Quality minimum"
+            case .qualityDefaultDetail: return "Quality below 21% is not limited by default"
+            case .armourValue: return "Armour"
+            case .evasionValue: return "Evasion"
+            case .energyShieldValue: return "Energy Shield"
+            case .equipmentValueDetail: return "Equipment value"
+            case .networkWindowTitle: return "Data and network check"
+            case .networkIdle: return "Not checked yet."
+            case .networkStart: return "Start check"
+            case .networkIntro: return "Reads bundled data and calls league, rate, and trade search. Without login, trade2 currently returns Forbidden. If site protection still blocks a logged-in session, the built-in browser tries again."
+            case .networkRunning: return "Checking…"
+            case .networkRunningDetail: return "Reading data and calling the services…"
+            case .networkDone: return "Check finished"
+            case .networkSummaryTitle: return "Phase 2 check result"
+            case .networkLeague: return "League: %@"
+            case .loginWindowTitle: return "Log in to Path of Exile"
+            case .loginHint: return "Log in below, then press Sync login. POESESSID can also appear on the signed-out login page."
+            case .loginSync: return "Sync login"
+            case .loginNone: return "None"
+            case .loginWaiting: return "The login page is open and login is not finished. POESESSID can exist before login. Current cookies: %@"
+            case .loginSynced: return "The page left the login form and the session cookies were synced. Run the data and network check again. Current cookies: %@"
+            case .loginPrompt: return "Finish login, then press Sync login. Current cookies: %@"
+            case .loginCookies: return "Current cookies: %@"
+            case .tradeConnectionTitle: return "Trade site connection"
+            case .parseError: return "This item could not be parsed."
+            case .unknownItem: return "This item could not be identified."
+            case .kindGem: return "Gem"
+            case .kindBase: return "Base"
+            case .legacySuffix: return "Legacy"
+            case .hotkeyDuplicate: return "“%@” and “%@” use the same shortcut %@."
+            case .hotkeyTaken: return "Shortcut %@ is already used by another app, so “%@” could not be bound."
+            case .hotkeyRegisterFailed: return "Could not register the “%@” shortcut %@ (%d)."
+            case .hotkeyHandlerFailed: return "Could not install the global hotkey handler (%d)"
+            case .accessibilityDenied: return "Accessibility permission is missing, so the copy keystroke cannot be sent."
+            case .eventCreationFailed: return "Could not create the CGEvent keyboard event."
+            case .copyInProgress: return "The previous copy is still running."
+            case .copyTimeout: return "Timed out: the clipboard did not receive new copied text."
+            case .leagueReadFailed: return "Could not read the current league."
+            case .leagueMissing: return "poe2scout did not mark a current league."
+            case .scoutCatalogFailed: return "Could not read poe2scout currency categories."
+            case .scoutPriceFailed: return "poe2scout currency prices failed to load."
+            case .scoutNoPrice: return "poe2scout has no currency prices."
+            case .scoutFallbackFailed: return "poe2scout failed, so the latest currency-exchange trades were used."
+            case .scoutFallbackMissing: return "poe2scout has no entry for this item, so the latest currency-exchange trades were used."
+            case .exchangeSummaryFailed: return "The currency-exchange summary failed to load."
+            case .webViewNoResponse: return "WKWebView did not return a readable trade response."
+            case .trade2NoResponse: return "trade2 did not return an HTTP response."
+            case .scoutNoResponse: return "poe2scout did not return an HTTP response."
+            case .exchangeNoResponse: return "The currency-exchange summary did not return an HTTP response."
+            case .exchangeNoSummary: return "No currency-exchange summary was returned."
+            case .invalidURL: return "Invalid URL: %@"
+            case .checkSuccess: return "OK"
+            case .checkIncomplete: return "Incomplete"
+            case .checkLog: return "Full log: %@"
+            case .damagePerSecond: return "Damage per Second"
+            case .listSeparator: return ", "
+            case .parserDataMissing: return "Parser data is missing %@."
+            case .bundledDataMissingRoot: return "UpstreamData is missing from the app."
+            case .bundledDataMissingFile: return "Data file %@ is missing."
+            case .bundledDataInvalidJSON: return "Data file %@ is not valid JSON."
+            case .bundledDataMissingIndex: return "The index has no %@."
+            case .bundledDataMissingRecord: return "Could not read data row: %@."
             }
         }
     }
 
     static func format(_ key: Key, _ arguments: CVarArg...) -> String {
         String(format: text(key), arguments: arguments)
+    }
+
+    static func parseMessage(_ key: String) -> String {
+        switch key {
+        case "item.parse_error": return text(.parseError)
+        case "item.unknown": return text(.unknownItem)
+        default: return key
+        }
+    }
+
+    static func historySummary(_ stored: String) -> String {
+        let titles: [Key] = [
+            .tradeLoginRequiredTitle, .priceCheckFailed, .rateLimitedTitle, .tradeSearchFailed,
+            .noListingSummary, .exaltedUnitTitle, .tradeNoQueryId
+        ]
+        for key in titles where stored == key.zhHant || stored == key.english {
+            return text(key)
+        }
+        if stored.hasSuffix(" 筆掛單"), let count = Int(stored.dropLast(4)) {
+            return format(.listingCount, count)
+        }
+        if stored.hasSuffix(" listings"), let count = Int(stored.dropLast(9)) {
+            return format(.listingCount, count)
+        }
+        let currencies: [(Key, [String])] = [
+            (.exalted, ["崇高石", "Exalted Orb"]),
+            (.divine, ["神聖石", "Divine Orb"]),
+            (.chaos, ["混沌石", "Chaos Orb"]),
+            (.regal, ["富豪石", "Regal Orb"]),
+            (.annul, ["無效石", "Orb of Annulment"])
+        ]
+        for (key, names) in currencies {
+            for name in names where stored.hasSuffix(" \(name)") {
+                let head = String(stored.dropLast(name.count + 1))
+                if head.hasPrefix("建議 ") {
+                    return format(.suggestedPrice, String(head.dropFirst(3)), text(key))
+                }
+                if head.hasPrefix("Suggested ") {
+                    return format(.suggestedPrice, String(head.dropFirst(10)), text(key))
+                }
+                return "\(head) \(text(key))"
+            }
+        }
+        return stored
     }
 }

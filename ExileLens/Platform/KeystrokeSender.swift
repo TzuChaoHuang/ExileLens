@@ -23,9 +23,9 @@ enum KeystrokeSenderError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessibilityDenied:
-            return "尚未取得輔助使用權限，無法送出模擬按鍵。"
+            return UIStrings.text(.accessibilityDenied)
         case .eventCreationFailed:
-            return "無法建立 CGEvent 鍵盤事件。"
+            return UIStrings.text(.eventCreationFailed)
         }
     }
 }

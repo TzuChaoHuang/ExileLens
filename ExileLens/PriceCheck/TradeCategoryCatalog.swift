@@ -137,6 +137,10 @@ enum TradeCategoryCatalog {
             "Jewel": "jewel",
             "Flask": "flask",
             "Charm": "flask.charm",
+            "Currency": "currency",
+            "Waystone": "map.waystone",
+            "Map": "map",
+            "Divination Card": "card",
         ]
         if let id = mapped[category] { return label(id) }
         return category

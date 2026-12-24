@@ -49,15 +49,15 @@ enum BundledDataError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingRoot:
-            return "找不到 App 內的 UpstreamData。"
+            return UIStrings.text(.bundledDataMissingRoot)
         case .missingFile(let name):
-            return "缺少資料檔 \(name)。"
+            return UIStrings.format(.bundledDataMissingFile, name)
         case .invalidJSON(let name):
-            return "資料檔 \(name) 不是有效 JSON。"
+            return UIStrings.format(.bundledDataInvalidJSON, name)
         case .missingIndex(let key):
-            return "索引裡沒有 \(key)。"
+            return UIStrings.format(.bundledDataMissingIndex, key)
         case .missingRecord(let detail):
-            return "讀不到資料列：\(detail)。"
+            return UIStrings.format(.bundledDataMissingRecord, detail)
         }
     }
 }

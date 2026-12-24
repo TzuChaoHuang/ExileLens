@@ -2,7 +2,7 @@ import AppKit
 
 final class ItemCheckView: NSView {
     private let stack = NSStackView()
-    private var hotkeyHint = "複製快速鍵會送出 Ctrl+C。Esc 關閉。"
+    private var hotkeyHint = UIStrings.text(.copyHintDefault)
     private var permissionNote: String?
     private var presentation: Presentation = .empty
     private var pricePhase: PriceCheckPhase = .idle
@@ -76,6 +76,13 @@ final class ItemCheckView: NSView {
         let note = trusted ? nil : UIStrings.text(.permissionNote)
         guard permissionNote != note else { return }
         permissionNote = note
+        render()
+    }
+
+    func refreshLanguage() {
+        if permissionNote != nil {
+            permissionNote = UIStrings.text(.permissionNote)
+        }
         render()
     }
 
@@ -273,7 +280,7 @@ final class ItemCheckView: NSView {
                 addFull(compareRow(row), to: content)
             }
         } else {
-            let name = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
+            let name = ItemCheckStyle.label(ItemTranslator.displayedItemName(item), font: ItemCheckStyle.serif(18), color: ItemCheckStyle.gold, wrap: true)
             let badge = rarityBadge(item.rarity)
             let header = NSStackView(views: [name, NSView(), badge])
             header.orientation = .horizontal
@@ -282,8 +289,9 @@ final class ItemCheckView: NSView {
             addFull(header, to: content)
             name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-            let base = item.baseType ?? item.infoName
-            if base != item.name {
+            let displayedName = ItemTranslator.displayedItemName(item)
+            let base = ItemTranslator.displayedBase(item)
+            if base != displayedName {
                 addFull(ItemCheckStyle.label(base, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
             }
 
@@ -296,7 +304,7 @@ final class ItemCheckView: NSView {
                 if requires.int > 0 { addFact(UIStrings.text(.intelligence), String(requires.int), to: content) }
             }
             for property in ItemClipboardFacts.rows(from: item.rawText) where property.label != "物品等級" && property.label != "Item Level" && property.label != "品質" && property.label != "Quality" {
-                addFact(property.label, property.value, to: content)
+                addFact(ItemTranslator.propertyLabel(property.label), property.value, to: content)
             }
             if let quality = item.quality { addFact(UIStrings.text(.quality), "\(quality)%", to: content) }
             if let stackSize = item.stackSize { addFact(UIStrings.text(.stack), "\(stackSize.value) / \(stackSize.max)", to: content) }
@@ -319,7 +327,7 @@ final class ItemCheckView: NSView {
 
             if !item.unknownModifiers.isEmpty {
                 for unknown in item.unknownModifiers {
-                    addFull(ItemCheckStyle.label(unknown.text, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
+                    addFull(ItemCheckStyle.label(ItemTranslator.displayedUnknown(unknown.text), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
                 }
             }
         }
@@ -331,7 +339,7 @@ final class ItemCheckView: NSView {
     }
 
     private func compareHeader(item: ParsedItemResult, listing: TradeListing) -> NSView {
-        let leftName = ItemCheckStyle.label(item.name, font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
+        let leftName = ItemCheckStyle.label(ItemTranslator.displayedItemName(item), font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
         let rightTitle = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
         let rightName = ItemCheckStyle.label(rightTitle, font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
         let close = iconButton("xmark", label: UIStrings.text(.closeListing), action: #selector(closeListing))
@@ -458,7 +466,7 @@ final class ItemCheckView: NSView {
             if quote.stackCount > 1 {
                 let total = quote.unitExalted * Double(quote.stackCount)
                 views.append(ItemCheckStyle.label(
-                    "\(quote.stackCount) 個約 \(PriceFormat.amount(total)) \(UIStrings.text(.exalted))",
+                    UIStrings.format(.stackApprox, quote.stackCount, PriceFormat.amount(total), UIStrings.text(.exalted)),
                     font: .systemFont(ofSize: 12),
                     color: ItemCheckStyle.text,
                     wrap: true
@@ -466,7 +474,7 @@ final class ItemCheckView: NSView {
             }
             if let divine = quote.divineExalted, divine > 0 {
                 views.append(ItemCheckStyle.label(
-                    "約 \(PriceFormat.amount(quote.unitExalted / divine)) \(UIStrings.text(.divine))",
+                    UIStrings.format(.divineApprox, PriceFormat.amount(quote.unitExalted / divine), UIStrings.text(.divine)),
                     font: .systemFont(ofSize: 12),
                     color: ItemCheckStyle.text,
                     wrap: true
@@ -523,12 +531,12 @@ final class ItemCheckView: NSView {
             button.identifier = NSUserInterfaceItemIdentifier(mode.rawValue)
             row.addArrangedSubview(button)
         }
-        let highTier = NSButton(title: "高階", target: self, action: #selector(toggleHighTier))
+        let highTier = NSButton(title: UIStrings.text(.highTier), target: self, action: #selector(toggleHighTier))
         highTier.isBordered = false
         highTier.font = .systemFont(ofSize: 11, weight: highTierOnly ? .semibold : .regular)
         highTier.contentTintColor = highTierOnly ? ItemCheckStyle.gold : ItemCheckStyle.muted
-        highTier.toolTip = "只搜尋階層 1 至 2 的詞綴"
-        highTier.setAccessibilityLabel("只搜尋階層 1 至 2 的詞綴")
+        highTier.toolTip = UIStrings.text(.highTierTip)
+        highTier.setAccessibilityLabel(UIStrings.text(.highTierTip))
         row.addArrangedSubview(highTier)
         return row
     }
@@ -647,7 +655,8 @@ final class ItemCheckView: NSView {
         tier.alignment = .center
         tier.widthAnchor.constraint(equalToConstant: 28).isActive = true
 
-        let text = ItemCheckStyle.label(ItemCheckStyle.statText(stat), font: .systemFont(ofSize: 12), color: enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        let statLabel = ItemTranslator.displayedStat(stat)
+        let text = ItemCheckStyle.label(statLabel, font: .systemFont(ofSize: 12), color: enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
         text.alignment = .center
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -678,8 +687,8 @@ final class ItemCheckView: NSView {
         row.distribution = .fill
         row.enabledLook = enabled
         let ids = toggleIds(forModifier: modifierIndex, statIndex: statIndex)
-        row.toolTip = ids.isEmpty ? ItemCheckStyle.statText(stat) : UIStrings.text(enabled ? .disableFilter : .enableFilter)
-        row.setAccessibilityLabel("\(ItemCheckStyle.tierLabel(modifier)) \(ItemCheckStyle.statText(stat))")
+        row.toolTip = ids.isEmpty ? statLabel : UIStrings.text(enabled ? .disableFilter : .enableFilter)
+        row.setAccessibilityLabel("\(ItemCheckStyle.tierLabel(modifier)) \(statLabel)")
         if !ids.isEmpty {
             row.onClick = { [weak self] in
                 self?.onToggleFilters?(ids)
@@ -723,15 +732,23 @@ final class ItemCheckView: NSView {
     }
 
     private func historyButton(_ entry: PriceHistoryEntry) -> NSButton {
-        let button = NSButton(title: "\(entry.title)  \(entry.summary)", target: self, action: #selector(openHistory(_:)))
+        let title = historyTitle(entry)
+        let button = NSButton(title: "\(title)  \(UIStrings.historySummary(entry.summary))", target: self, action: #selector(openHistory(_:)))
         button.isBordered = false
         button.font = .systemFont(ofSize: 12)
         button.contentTintColor = ItemCheckStyle.goldSoft
         button.alignment = .left
         button.identifier = NSUserInterfaceItemIdentifier(entry.id)
-        button.toolTip = entry.title
-        button.setAccessibilityLabel(UIStrings.format(.openHistory, entry.title))
+        button.toolTip = title
+        button.setAccessibilityLabel(UIStrings.format(.openHistory, title))
         return button
+    }
+
+    private func historyTitle(_ entry: PriceHistoryEntry) -> String {
+        if case .success(let item) = ItemParser.parseClipboard(entry.clipboard) {
+            return ItemTranslator.displayedItemName(item)
+        }
+        return ItemTranslator.localizedName(entry.title)
     }
 
     private func iconButton(_ symbol: String, label: String, action: Selector) -> NSButton {

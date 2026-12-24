@@ -48,21 +48,9 @@ enum ItemCheckStyle {
 
     static func categoryTitle(_ category: String?) -> String? {
         guard let category, !category.isEmpty else { return nil }
-        let titles = [
-            "Currency": "通貨",
-            "Ring": "戒指",
-            "Amulet": "項鍊",
-            "Belt": "腰帶",
-            "One Hand Mace": "單手錘",
-            "Body Armour": "胸甲",
-            "Boots": "鞋子",
-            "Gloves": "手套",
-            "Helmet": "頭部",
-            "Jewel": "珠寶",
-            "Waystone": "換界石",
-            "Map": "地圖",
-        ]
-        return titles[category] ?? category
+        let labeled = TradeCategoryCatalog.label(forItemCategory: category)
+        if !labeled.isEmpty { return labeled }
+        return category
     }
 
     static func rarityTitle(_ rarity: String?) -> String {

@@ -20,8 +20,8 @@ final class PriceCheckService {
             }
         } else if TradeQueryBuilder.tradeTag(for: item) == "exalted" {
             return (.failed(PriceCheckFailure(
-                title: "崇高石是計價單位",
-                detail: "交易所價格以崇高石計，這件物品不另外報一個兌換價。",
+                title: UIStrings.text(.exaltedUnitTitle),
+                detail: UIStrings.text(.exaltedUnitDetail),
                 needsLogin: false
             )), [])
         }
@@ -35,7 +35,7 @@ final class PriceCheckService {
             return await listings(league: league, body: body, note: nil)
         } catch {
             return .failed(PriceCheckFailure(
-                title: "查價失敗",
+                title: UIStrings.text(.priceCheckFailed),
                 detail: error.localizedDescription,
                 needsLogin: false
             ))
@@ -71,7 +71,7 @@ final class PriceCheckService {
             return (phase, built.filters)
         } catch {
             return (.failed(PriceCheckFailure(
-                title: "查價失敗",
+                title: UIStrings.text(.priceCheckFailed),
                 detail: error.localizedDescription,
                 needsLogin: false
             )), preview.filters)
@@ -84,7 +84,7 @@ final class PriceCheckService {
             return await listings(league: league, response: response, note: note)
         } catch {
             return .failed(PriceCheckFailure(
-                title: "查價失敗",
+                title: UIStrings.text(.priceCheckFailed),
                 detail: error.localizedDescription,
                 needsLogin: false
             ))
@@ -98,8 +98,8 @@ final class PriceCheckService {
         guard let object = response.json as? [String: Any],
               let queryId = object["id"] as? String else {
             return .failed(PriceCheckFailure(
-                title: "交易搜尋沒有結果編號",
-                detail: "伺服器回應無法用來讀取掛單。",
+                title: UIStrings.text(.tradeNoQueryId),
+                detail: UIStrings.text(.tradeNoQueryDetail),
                 needsLogin: false
             ))
         }
@@ -133,7 +133,7 @@ final class PriceCheckService {
             ))
         } catch {
             return .failed(PriceCheckFailure(
-                title: "查價失敗",
+                title: UIStrings.text(.priceCheckFailed),
                 detail: error.localizedDescription,
                 needsLogin: false
             ))
@@ -151,7 +151,7 @@ final class PriceCheckService {
     private func failure(from response: HTTPResponse) -> PriceCheckFailure? {
         if response.status == 200 { return nil }
         if response.status == 429 {
-            return PriceCheckFailure(title: "交易市集限制了查詢頻率", detail: "請稍後再查。這次沒有取得價格。", needsLogin: false)
+            return PriceCheckFailure(title: UIStrings.text(.rateLimitedTitle), detail: UIStrings.text(.rateLimitedDetail), needsLogin: false)
         }
         let message = errorMessage(response)
         let login = response.status == 401
@@ -160,12 +160,12 @@ final class PriceCheckService {
             || message.contains("登入")
         if login {
             return PriceCheckFailure(
-                title: "交易搜尋需要登入或被拒絕",
-                detail: "HTTP \(response.status)。\(message) 可從選單列登入 Path of Exile 後再查。",
+                title: UIStrings.text(.tradeLoginRequiredTitle),
+                detail: UIStrings.format(.tradeLoginRequiredDetail, response.status, message),
                 needsLogin: true
             )
         }
-        return PriceCheckFailure(title: "交易搜尋失敗", detail: "HTTP \(response.status)。\(message)", needsLogin: false)
+        return PriceCheckFailure(title: UIStrings.text(.tradeSearchFailed), detail: "HTTP \(response.status). \(message)", needsLogin: false)
     }
 
     private func isComplexQuery(_ response: HTTPResponse) -> Bool {
@@ -180,7 +180,7 @@ final class PriceCheckService {
             return message
         }
         let text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "沒有錯誤說明。" : String(text.prefix(180))
+        return text.isEmpty ? UIStrings.text(.noErrorDetail) : String(text.prefix(180))
     }
 
     private func suggest(_ listings: [TradeListing]) -> PriceSuggestion? {
@@ -197,7 +197,7 @@ final class PriceCheckService {
         return PriceSuggestion(
             amount: median,
             currency: currency,
-            basis: "已讀取的 \(same.count) 筆\(PriceFormat.currencyName(currency))掛單中位數。這不是全市場最低價。"
+            basis: UIStrings.format(.medianBasis, same.count, PriceFormat.currencyName(currency))
         )
     }
 

@@ -75,7 +75,7 @@ enum ItemCompare {
                 let filter = filterRow(filters, modifierIndex: modifierIndex, statIndex: statIndex)
                 let left = CompareSide(
                     tier: ItemCheckStyle.tierLabel(modifier),
-                    text: ItemCheckStyle.statText(stat),
+                    text: ItemTranslator.displayedStat(stat, clipboardLanguage: item.language),
                     value: leftValue(stat),
                     bound: boundText(filter),
                     filterIds: toggleIds(filters, modifierIndex: modifierIndex, statIndex: statIndex),

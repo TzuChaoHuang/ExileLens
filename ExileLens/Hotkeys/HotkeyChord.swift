@@ -97,11 +97,11 @@ enum HotkeyAction: UInt32, CaseIterable {
 
     var title: String {
         switch self {
-        case .toggleOverlay: return "顯示 / 隱藏覆蓋視窗"
-        case .copyItem: return "模擬複製物品"
-        case .hideOverlay: return "Esc 關閉覆蓋視窗"
-        case .toggleClickThrough: return "切換滑鼠穿透"
-        case .openSearch: return "開啟搜尋物品"
+        case .toggleOverlay: return UIStrings.text(.hotkeyToggle)
+        case .copyItem: return UIStrings.text(.hotkeyCopy)
+        case .hideOverlay: return UIStrings.text(.hotkeyHide)
+        case .toggleClickThrough: return UIStrings.text(.hotkeyClickThrough)
+        case .openSearch: return UIStrings.text(.hotkeySearch)
         }
     }
 

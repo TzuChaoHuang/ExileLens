@@ -28,7 +28,7 @@ enum NetworkError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL(let value):
-            return "網址無效：\(value)"
+            return UIStrings.format(.invalidURL, value)
         case .transport(let message):
             return message
         case .http(let status, let body):

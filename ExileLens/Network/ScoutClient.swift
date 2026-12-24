@@ -40,7 +40,7 @@ final class ScoutClient {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                throw NetworkError.transport("poe2scout 沒有回傳 HTTP 回應。")
+                throw NetworkError.transport(UIStrings.text(.scoutNoResponse))
             }
             return HTTPResponse(status: http.statusCode, headers: HTTPSupport.headers(from: http), data: data, url: url)
         } catch let error as NetworkError {

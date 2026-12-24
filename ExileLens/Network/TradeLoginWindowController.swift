@@ -2,8 +2,10 @@ import AppKit
 import WebKit
 
 final class TradeLoginWindowController: NSWindowController, WKNavigationDelegate {
-    private let statusLabel = NSTextField(wrappingLabelWithString: "請在下方登入 Path of Exile。登入後按「同步登入狀態」。POESESSID 在未登入的登入頁也可能出現。")
+    private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    private let syncButton = NSButton(title: "", target: nil, action: nil)
     private let webView: WKWebView
+    private var lastLoginState: Bool?
 
     init() {
         let configuration = WKWebViewConfiguration()
@@ -15,12 +17,13 @@ final class TradeLoginWindowController: NSWindowController, WKNavigationDelegate
             backing: .buffered,
             defer: false
         )
-        window.title = "登入 Path of Exile"
+        window.title = UIStrings.text(.loginWindowTitle)
         window.isReleasedWhenClosed = false
         super.init(window: window)
         webView.navigationDelegate = self
         window.contentView = buildContent()
         window.center()
+        refreshLanguage()
     }
 
     @available(*, unavailable)
@@ -28,7 +31,14 @@ final class TradeLoginWindowController: NSWindowController, WKNavigationDelegate
         fatalError("init(coder:) has not been implemented")
     }
 
+    func refreshLanguage() {
+        window?.title = UIStrings.text(.loginWindowTitle)
+        syncButton.title = UIStrings.text(.loginSync)
+        refreshStatus(pageStillOnLogin: lastLoginState)
+    }
+
     func showAndLoad() {
+        refreshLanguage()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -45,7 +55,8 @@ final class TradeLoginWindowController: NSWindowController, WKNavigationDelegate
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 980, height: 780))
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         webView.translatesAutoresizingMaskIntoConstraints = false
-        let syncButton = NSButton(title: "同步登入狀態", target: self, action: #selector(syncCookies))
+        syncButton.target = self
+        syncButton.action = #selector(syncCookies)
         syncButton.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(statusLabel)
         root.addSubview(syncButton)
@@ -74,14 +85,17 @@ final class TradeLoginWindowController: NSWindowController, WKNavigationDelegate
     }
 
     private func refreshStatus(pageStillOnLogin: Bool?) {
+        lastLoginState = pageStillOnLogin
         let names = TradeSession.shared.pathOfExileCookieNames()
-        let nameText = names.isEmpty ? "無" : names.joined(separator: "、")
+        let nameText = names.isEmpty ? UIStrings.text(.loginNone) : names.joined(separator: UIStrings.text(.listSeparator))
         if pageStillOnLogin == true {
-            statusLabel.stringValue = "登入頁已打開，尚未完成登入。POESESSID 在登入前也可能存在。目前 cookie：\(nameText)"
+            statusLabel.stringValue = UIStrings.format(.loginWaiting, nameText)
         } else if pageStillOnLogin == false, TradeSession.shared.sessionCookiePresent() {
-            statusLabel.stringValue = "頁面已離開登入表單，並同步了工作階段 cookie。請再跑一次資料與網路檢查。目前 cookie：\(nameText)"
+            statusLabel.stringValue = UIStrings.format(.loginSynced, nameText)
+        } else if pageStillOnLogin == nil, names.isEmpty {
+            statusLabel.stringValue = UIStrings.text(.loginHint)
         } else {
-            statusLabel.stringValue = "請完成登入後按「同步登入狀態」。目前 cookie：\(nameText)"
+            statusLabel.stringValue = UIStrings.format(.loginPrompt, nameText)
         }
     }
 

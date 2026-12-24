@@ -11,7 +11,7 @@ actor CurrencyPriceService {
     func currentLeague() async throws -> String {
         let response = try await scout.leagues()
         guard response.status == 200, let rows = response.json as? [[String: Any]] else {
-            throw NetworkError.http(response.status, "讀不到目前聯盟。")
+            throw NetworkError.http(response.status, UIStrings.text(.leagueReadFailed))
         }
         let current = rows.compactMap { row -> String? in
             guard (row["IsCurrent"] as? Bool) == true else { return nil }
@@ -27,7 +27,7 @@ actor CurrencyPriceService {
         if let league = current.first {
             return league
         }
-        throw NetworkError.unexpectedBody("poe2scout 沒有標出目前聯盟。")
+        throw NetworkError.unexpectedBody(UIStrings.text(.leagueMissing))
     }
 
     func quote(apiId: String, stackCount: Int) async throws -> CurrencyQuote? {
@@ -58,7 +58,7 @@ actor CurrencyPriceService {
                 stackCount: max(stackCount, 1),
                 divineExalted: divinePrice,
                 source: "currency-exchange",
-                note: scoutFailed ? "poe2scout 讀取失敗，改用通貨交易所最近成交。" : "poe2scout 沒有這項，改用通貨交易所最近成交。"
+                note: scoutFailed ? UIStrings.text(.scoutFallbackFailed) : UIStrings.text(.scoutFallbackMissing)
             )
         }
         return nil
@@ -85,7 +85,7 @@ actor CurrencyPriceService {
         guard categories.status == 200,
               let object = categories.json as? [String: Any],
               let rows = object["CurrencyCategories"] as? [[String: Any]] else {
-            throw NetworkError.http(categories.status, "讀不到 poe2scout 通貨分類。")
+            throw NetworkError.http(categories.status, UIStrings.text(.scoutCatalogFailed))
         }
         var next: [String: [String: Any]] = [:]
         var failures = 0
@@ -105,7 +105,7 @@ actor CurrencyPriceService {
             }
         }
         if next.isEmpty {
-            throw NetworkError.unexpectedBody(failures > 0 ? "poe2scout 通貨價格讀取失敗。" : "poe2scout 沒有通貨價格。")
+            throw NetworkError.unexpectedBody(failures > 0 ? UIStrings.text(.scoutPriceFailed) : UIStrings.text(.scoutNoPrice))
         }
         catalog = next
         catalogLeague = league
@@ -130,7 +130,7 @@ actor CurrencyPriceService {
             hours.append(markets)
         }
         guard !hours.isEmpty else {
-            throw NetworkError.transport("通貨交易所摘要讀取失敗。")
+            throw NetworkError.transport(UIStrings.text(.exchangeSummaryFailed))
         }
 
         var perHour: [String: [[String: Double]]] = [:]

@@ -121,16 +121,16 @@ enum Phase2Verifier {
             "trade2Fetch",
             "trade2Exchange",
         ]
-        var lines: [String] = ["階段 2 檢查結果", "聯盟：\(report["selectedLeague"] ?? "")", ""]
+        var lines: [String] = [UIStrings.text(.networkSummaryTitle), UIStrings.format(.networkLeague, "\(report["selectedLeague"] ?? "")"), ""]
         for key in keys {
             guard let item = report[key] as? [String: Any] else { continue }
-            let ok = (item["ok"] as? Bool) == true ? "成功" : "未完成"
+            let ok = (item["ok"] as? Bool) == true ? UIStrings.text(.checkSuccess) : UIStrings.text(.checkIncomplete)
             let status = item["status"].map { " HTTP \($0)" } ?? ""
             let detail = item["detail"] as? String ?? item["error"] as? String ?? item["reason"] as? String ?? ""
             lines.append("\(key)：\(ok)\(status) \(detail)")
         }
         lines.append("")
-        lines.append("完整紀錄：\(reportURL.path)")
+        lines.append(UIStrings.format(.checkLog, reportURL.path))
         return lines.joined(separator: "\n")
     }
 
