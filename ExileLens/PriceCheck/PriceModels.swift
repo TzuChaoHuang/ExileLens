@@ -114,7 +114,7 @@ enum PriceMatchMode: String, Equatable {
 
     var lowerPercent: Double {
         switch self {
-        case .quick: return 10
+        case .quick: return 15
         case .exact: return 0
         case .loose: return 15
         }

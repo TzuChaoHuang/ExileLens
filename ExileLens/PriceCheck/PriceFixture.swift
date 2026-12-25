@@ -1,6 +1,49 @@
 import Foundation
 
 enum PriceFixture {
+    static func waystoneListings() -> TradePriceResult {
+        let listings = TradeListingParser.parse(waystonePayload())
+        return TradePriceResult(
+            league: "Fixture",
+            queryId: "fixture-waystone",
+            total: listings.count,
+            listings: listings,
+            suggestion: suggestion(listings),
+            note: UIStrings.text(.fixtureNote),
+            tradeURL: nil
+        )
+    }
+
+    static func waystonePayload() -> [String: Any] {
+        [
+            "result": [[
+                "id": "fixture-waystone",
+                "listing": [
+                    "price": ["amount": 2, "currency": "divine"],
+                    "account": ["name": "fixture"],
+                ],
+                "item": [
+                    "name": "Haunted Determination",
+                    "typeLine": "Waystone (Tier 15)",
+                    "baseType": "Waystone (Tier 15)",
+                    "rarity": "Rare",
+                    "ilvl": 81,
+                    "properties": [
+                        ["name": "Monster Level", "values": [["79", 0]]],
+                        ["name": "Revives Available", "values": [["0", 0]]],
+                        ["name": "Pack Size", "values": [["+17%", 0]]],
+                        ["name": "Monster Rarity", "values": [["+18%", 0]]],
+                        ["name": "Monster Effectiveness", "values": [["+41%", 0]]],
+                        ["name": "Waystone Drop Chance", "values": [["+85%", 0]]],
+                    ],
+                    "explicitMods": [
+                        "Monsters have 18% chance to inflict Bleeding on Hit",
+                    ],
+                ],
+            ]],
+        ]
+    }
+
     static func maceListings() -> TradePriceResult {
         let listings = TradeListingParser.parse(fetchPayload())
         return TradePriceResult(

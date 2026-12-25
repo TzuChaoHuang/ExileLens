@@ -27,7 +27,7 @@ final class PriceCheckService {
 
     func search(body: [String: Any]) async -> PriceCheckPhase {
         do {
-            let league = try await currency.currentLeague()
+            let league = try await itemSearchLeague()
             return await listings(league: league, body: body, note: nil)
         } catch {
             return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
@@ -42,7 +42,7 @@ final class PriceCheckService {
     ) async -> (PriceCheckPhase, [PriceFilterRow]) {
         let preview = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "client", matchMode: matchMode, highTierOnly: highTierOnly)
         do {
-            let league = try await currency.currentLeague()
+            let league = try await itemSearchLeague()
             var built = preview
             if builtUsesDamage(item: item, overrides: overrides, matchMode: matchMode, highTierOnly: highTierOnly) {
                 let weighted = TradeQueryBuilder.build(item: item, overrides: overrides, weightedMode: "server", matchMode: matchMode, highTierOnly: highTierOnly)
@@ -114,6 +114,24 @@ final class PriceCheckService {
         } catch {
             return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
         }
+    }
+
+    private func itemSearchLeague() async throws -> String {
+        do {
+            let response = try await trade.leagues()
+            if response.status == 200, let rows = response.json as? [String: Any],
+               let result = rows["result"] as? [[String: Any]],
+               let id = result.first?["id"] as? String, !id.isEmpty {
+                return id
+            }
+            if response.status == 200, let rows = response.json as? [[String: Any]],
+               let id = rows.first?["id"] as? String, !id.isEmpty {
+                return id
+            }
+        } catch {
+            AppLog.shared.write("trade2 league failed \(error.localizedDescription)")
+        }
+        return try await currency.currentLeague()
     }
 
     private func builtUsesDamage(item: ParsedItemResult, overrides: [String: Bool], matchMode: PriceMatchMode, highTierOnly: Bool) -> Bool {

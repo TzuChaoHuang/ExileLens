@@ -179,7 +179,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             fixtureNote = UIStrings.text(.fixtureNote)
             let filters = TradeQueryBuilder.filterRows(for: item, matchMode: matchMode, highTierOnly: highTierOnly)
             priceFilters = filters
-            pricePhase = .listings(PriceFixture.maceListings())
+            let waystone = item.mapTier != nil || item.infoRef.localizedCaseInsensitiveContains("Waystone")
+            pricePhase = .listings(waystone ? PriceFixture.waystoneListings() : PriceFixture.maceListings())
             resultsStale = false
             itemView.show(item: item)
             refreshPriceView()
@@ -674,7 +675,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         refreshHint()
         if fixtureNote != nil {
             fixtureNote = UIStrings.text(.fixtureNote)
-            pricePhase = .listings(PriceFixture.maceListings())
+            let waystone = currentItem?.mapTier != nil || currentItem?.infoRef.localizedCaseInsensitiveContains("Waystone") == true
+            pricePhase = .listings(waystone ? PriceFixture.waystoneListings() : PriceFixture.maceListings())
         }
         if case .loading = pricePhase {
             pricePhase = .loading(UIStrings.text(.priceLoading))

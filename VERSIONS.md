@@ -12,7 +12,7 @@ Documented project rule:
 
 Current repository state for this versioning setup:
 
-- `develop` holds ongoing development. The current develop build is `0.4.17-dev.24` build `24`.
+- `develop` holds ongoing development. The current develop build is `0.4.17-dev.25` build `25`.
 - `main` holds the confirmed stable version `0.4.16` build `23`.
 - A branch named `release` still exists from an earlier setup. The documented project rule is `develop` plus `main`.
 
@@ -28,12 +28,12 @@ Confirmed versions use a plain version and an integer build. Current stable rele
 
 Develop builds use a prerelease suffix plus the build number:
 
-- Display version: `0.4.17-dev.24`
-- Build: `24`
-- Git tag and GitHub prerelease: `v0.4.17-dev.24`
-- Zip name: `ExileLens-0.4.17-dev.24.app.zip`
+- Display version: `0.4.17-dev.25`
+- Build: `25`
+- Git tag and GitHub prerelease: `v0.4.17-dev.25`
+- Zip name: `ExileLens-0.4.17-dev.25.app.zip`
 
-`-dev.24` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. Develop build `24` is newer than the stable `0.4.16` build `23`. Develop builds keep reading the develop appcast.
+`-dev.25` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. Develop build `25` is newer than the stable `0.4.16` build `23`. Develop builds keep reading the develop appcast.
 
 ## Update channels
 

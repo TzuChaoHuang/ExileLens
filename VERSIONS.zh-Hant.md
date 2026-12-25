@@ -12,7 +12,7 @@
 
 這次版本設定的目前儲存庫狀態：
 
-- `develop` 放持續開發。目前的 develop 建置是 `0.4.17-dev.24` build `24`。
+- `develop` 放持續開發。目前的 develop 建置是 `0.4.17-dev.25` build `25`。
 - `main` 放已確認的穩定版 `0.4.16` build `23`。
 - 名為 `release` 的分支仍因先前設定而存在。文件記載的專案規則是 `develop` 加 `main`。
 
@@ -28,12 +28,12 @@
 
 develop 建置使用預發行後綴加上 build 號：
 
-- 顯示版本：`0.4.17-dev.24`
-- Build：`24`
-- Git 標籤與 GitHub 預發行：`v0.4.17-dev.24`
-- 壓縮檔名：`ExileLens-0.4.17-dev.24.app.zip`
+- 顯示版本：`0.4.17-dev.25`
+- Build：`25`
+- Git 標籤與 GitHub 預發行：`v0.4.17-dev.25`
+- 壓縮檔名：`ExileLens-0.4.17-dev.25.app.zip`
 
-`-dev.24` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。develop build `24` 比穩定版 `0.4.16` build `23` 新。develop 建置繼續讀取 develop appcast。
+`-dev.25` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。develop build `25` 比穩定版 `0.4.16` build `23` 新。develop 建置繼續讀取 develop appcast。
 
 ## 更新通道
 

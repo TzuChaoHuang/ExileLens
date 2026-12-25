@@ -34,8 +34,8 @@ The current stable release is published on GitHub:
 
 Develop builds are published as GitHub prereleases:
 
-- Current develop prerelease: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.24
-- Current develop zip: `ExileLens-0.4.17-dev.24.app.zip`
+- Current develop prerelease: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.25
+- Current develop zip: `ExileLens-0.4.17-dev.25.app.zip`
 
 The repository is public. Downloading a release does not require signing in to GitHub.
 
@@ -76,7 +76,7 @@ The older phase 0 probe app is still in the repository:
 - `main` is the stable branch. After a version on `develop` is confirmed, it is merged into `main`.
 - Release versions are marked with tags on `main`, for example `v0.4.15`.
 
-Develop builds use a prerelease version such as `0.4.17-dev.24`. See [VERSIONS.md](VERSIONS.md).
+Develop builds use a prerelease version such as `0.4.17-dev.25`. See [VERSIONS.md](VERSIONS.md).
 
 ## Checks
 

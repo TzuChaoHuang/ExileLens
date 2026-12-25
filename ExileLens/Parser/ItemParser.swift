@@ -57,6 +57,8 @@ struct ParsedItemResult {
     var armourAR: Int?
     var armourEV: Int?
     var armourES: Int?
+    var armourRW: Int? = nil
+    var armourBLOCK: Int? = nil
     var basePercentile: Int?
     var stackSize: (value: Int, max: Int)?
     var requires: (level: Int, str: Int, dex: Int, int: Int)?
@@ -67,6 +69,19 @@ struct ParsedItemResult {
     var unknownModifiers: [(text: String, type: String)]
     var rawText: String
     var isUnidentified: Bool = false
+    var unidentifiedTier: Int? = nil
+    var isCorrupted: Bool = false
+    var isExceptional: Bool = false
+    var gemLevel: Int? = nil
+    var socketCount: Int? = nil
+    var mapTier: Int? = nil
+    var mapMonsterLevel: Int? = nil
+    var mapRevives: Int? = nil
+    var mapPackSize: Int? = nil
+    var mapItemRarity: Int? = nil
+    var mapMonsterRarity: Int? = nil
+    var mapEffectiveness: Int? = nil
+    var mapDropChance: Int? = nil
 
     func summary() -> [String: Any] {
         var object: [String: Any] = [
@@ -228,6 +243,19 @@ private final class ParserSession {
     var stackSize: (value: Int, max: Int)?
     var requires: (level: Int, str: Int, dex: Int, int: Int)?
     var isUnidentified = false
+    var unidentifiedTier: Int?
+    var isCorrupted = false
+    var isExceptional = false
+    var gemLevel: Int?
+    var socketCount: Int?
+    var mapTier: Int?
+    var mapMonsterLevel: Int?
+    var mapRevives: Int?
+    var mapPackSize: Int?
+    var mapItemRarity: Int?
+    var mapMonsterRarity: Int?
+    var mapEffectiveness: Int?
+    var mapDropChance: Int?
     var info: ItemRecord?
     var infoVariants: [ItemRecord] = []
     var modifiers: [ParsedModifierLine] = []
@@ -294,6 +322,8 @@ private final class ParserSession {
             armourAR: armourAR,
             armourEV: armourEV,
             armourES: armourES,
+            armourRW: armourRW,
+            armourBLOCK: armourBLOCK,
             basePercentile: basePercentile,
             stackSize: stackSize,
             requires: requires,
@@ -303,7 +333,20 @@ private final class ParserSession {
             modifiers: modifiers,
             unknownModifiers: unknownModifiers,
             rawText: rawText,
-            isUnidentified: isUnidentified
+            isUnidentified: isUnidentified,
+            unidentifiedTier: unidentifiedTier,
+            isCorrupted: isCorrupted,
+            isExceptional: isExceptional,
+            gemLevel: gemLevel,
+            socketCount: socketCount,
+            mapTier: mapTier,
+            mapMonsterLevel: mapMonsterLevel,
+            mapRevives: mapRevives,
+            mapPackSize: mapPackSize,
+            mapItemRarity: mapItemRarity,
+            mapMonsterRarity: mapMonsterRarity,
+            mapEffectiveness: mapEffectiveness,
+            mapDropChance: mapDropChance
         )
     }
 
@@ -415,6 +458,9 @@ private final class ParserSession {
         let regex = strings.regex("UNIDENTIFIED")
         guard let match = regex.firstMatch(section[0]) else { return .skipped }
         isUnidentified = true
+        if let raw = regex.group("tier", in: section[0], match: match) {
+            unidentifiedTier = Int(raw)
+        }
         return .parsed
     }
 
@@ -425,6 +471,9 @@ private final class ParserSession {
 
     private func parseExceptional() {
         guard rarity == "Normal" || ((rarity == "Magic" || rarity == "Rare" || rarity == "Unique") && isUnidentified) else { return }
+        if stripRegex(name, reference.regex("ITEM_EXCEPTIONAL")) != nil || stripRegex(name, strings.regex("ITEM_EXCEPTIONAL")) != nil {
+            isExceptional = true
+        }
         name = stripRegex(name, reference.regex("ITEM_EXCEPTIONAL")) ?? stripRegex(name, strings.regex("ITEM_EXCEPTIONAL")) ?? name
     }
 
@@ -603,6 +652,16 @@ private final class ParserSession {
         guard category == "Gem" || category == "Meta Gem" || category == "UncutSkillGem" else { return .parserSkipped }
         let index = (category == "Gem" || category == "Meta Gem") ? 1 : 0
         guard section.indices.contains(index), section[index].hasPrefix(strings.string("GEM_LEVEL")) else { return .skipped }
+        gemLevel = parseIntPrefix(section[index], strings.string("GEM_LEVEL"))
+        if let own = rawText.split(whereSeparator: \.isNewline).compactMap({ line -> Int? in
+            let text = String(line)
+            guard text.range(of: #"^\d+ Levels? from Gem"#, options: .regularExpression) != nil else { return nil }
+            return Int(text.prefix { $0.isNumber })
+        }).first {
+            gemLevel = own
+        } else if let level = gemLevel, level > 20 {
+            gemLevel = 20
+        }
         parseQuality(section)
         return .parsed
     }
@@ -696,6 +755,7 @@ private final class ParserSession {
     private func parseCorrupted(_ section: [String]) throws -> SectionResult {
         let line = section[0].trimmingCharacters(in: .whitespaces)
         if line == strings.string("CORRUPTED") || line == strings.string("DOUBLE_CORRUPTED") || section[0] == strings.string("UNMODIFIABLE") {
+            isCorrupted = true
             return .parsed
         }
         return .skipped
@@ -703,11 +763,40 @@ private final class ParserSession {
 
     private func parseMap(_ section: [String]) throws -> SectionResult {
         guard section[0].hasPrefix(strings.string("MAP_TIER")) else { return .skipped }
+        mapTier = parseIntPrefix(section[0], strings.string("MAP_TIER"))
         return .parsed
     }
 
     private func parseWaystone(_ section: [String]) throws -> SectionResult {
-        guard section[0].hasPrefix(strings.string("WAYSTONE_MONSTER_LEVEL")), info?.mapTier != nil else { return .skipped }
+        let monsterLevel = strings.string("WAYSTONE_MONSTER_LEVEL")
+        let revives = strings.string("WAYSTONE_REVIVES")
+        guard info?.mapTier != nil, section[0].hasPrefix(monsterLevel) || section[0].hasPrefix(revives) else { return .skipped }
+        mapTier = info?.mapTier
+        for line in section {
+            if line.hasPrefix(monsterLevel) {
+                mapMonsterLevel = parseIntPrefix(line, monsterLevel)
+            } else if line.hasPrefix(revives) {
+                mapRevives = parseIntPrefix(line, revives)
+            } else if line.hasPrefix(strings.string("WAYSTONE_PACK_SIZE")) {
+                mapPackSize = parseIntPrefix(line, strings.string("WAYSTONE_PACK_SIZE"))
+            } else if line.hasPrefix(strings.string("WAYSTONE_RARITY")) {
+                mapItemRarity = parseIntPrefix(line, strings.string("WAYSTONE_RARITY"))
+            } else if line.hasPrefix(strings.string("WAYSTONE_MONSTER_RARITY")) {
+                mapMonsterRarity = parseIntPrefix(line, strings.string("WAYSTONE_MONSTER_RARITY"))
+            } else if line.hasPrefix(strings.string("WAYSTONE_EFFECTIVENESS")) {
+                mapEffectiveness = parseIntPrefix(line, strings.string("WAYSTONE_EFFECTIVENESS"))
+            } else if line.hasPrefix(strings.string("WAYSTONE_MAGIC_MONSTERS")) {
+                if mapEffectiveness == nil {
+                    mapEffectiveness = parseIntPrefix(line, strings.string("WAYSTONE_MAGIC_MONSTERS"))
+                }
+            } else if line.hasPrefix(strings.string("WAYSTONE_RARE_MONSTERS")) {
+                if mapMonsterRarity == nil {
+                    mapMonsterRarity = parseIntPrefix(line, strings.string("WAYSTONE_RARE_MONSTERS"))
+                }
+            } else if line.hasPrefix(strings.string("WAYSTONE_DROP_CHANCE")) {
+                mapDropChance = parseIntPrefix(line, strings.string("WAYSTONE_DROP_CHANCE"))
+            }
+        }
         return .parsed
     }
 
@@ -719,6 +808,8 @@ private final class ParserSession {
 
     private func parseAugmentSockets(_ section: [String]) throws -> SectionResult {
         guard section[0].hasPrefix(strings.string("SOCKETS")) else { return .skipped }
+        let sockets = String(section[0].dropFirst(strings.string("SOCKETS").count))
+        socketCount = sockets.filter { $0 == "S" }.count
         return .parsed
     }
 

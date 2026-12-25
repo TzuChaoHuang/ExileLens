@@ -34,8 +34,8 @@ ExileLens 是 Mac 原生、開放原始碼的 Path of Exile 2 查價覆蓋工具
 
 develop 建置會發佈成 GitHub 預發行：
 
-- 目前的 develop 預發行：https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.24
-- 目前的 develop 壓縮檔：`ExileLens-0.4.17-dev.24.app.zip`
+- 目前的 develop 預發行：https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.25
+- 目前的 develop 壓縮檔：`ExileLens-0.4.17-dev.25.app.zip`
 
 這個儲存庫是公開的。下載發行檔不需要登入 GitHub。
 
@@ -76,7 +76,7 @@ python3 Scripts/sync-upstream-data.py
 - `main` 是穩定分支。`develop` 上的版本確認後，再合併進 `main`。
 - 正式版本以 `main` 上的標籤標示，例如 `v0.4.15`。
 
-develop 建置使用預發行版本，例如 `0.4.17-dev.24`。見 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md)。
+develop 建置使用預發行版本，例如 `0.4.17-dev.25`。見 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md)。
 
 ## 檢查
 

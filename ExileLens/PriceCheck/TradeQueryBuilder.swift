@@ -8,7 +8,7 @@ struct BuiltTradeQuery {
 }
 
 enum TradeQueryBuilder {
-    static let defaultLowerPercent = 10.0
+    static let defaultLowerPercent = 15.0
 
     private static let categoryMap: [String: String] = [
         "Map": "map",
@@ -96,7 +96,8 @@ enum TradeQueryBuilder {
         if matchMode == .exact { return true }
         if item.rarity != "Rare" { return true }
         if item.isUnidentified { return true }
-        if item.category == "Tablet" || item.category == "Waystone" || item.category == "Map" { return true }
+        if item.category == "Tablet" || isTablet(item) { return true }
+        if item.category == "Map", !isWaystone(item) { return true }
         guard let category = item.category, categoryMap[category] != nil else { return true }
         let rows = filters ?? filterRows(for: item, matchMode: matchMode)
         let searchable = rows.contains { row in
@@ -146,7 +147,7 @@ enum TradeQueryBuilder {
             query["type"] = base
         }
 
-        let category = item.category.flatMap { categoryMap[$0] }
+        let category = tradeCategory(for: item)
         var typeFilters: [String: Any] = [:]
         if let category, category != "gem" {
             typeFilters["category"] = ["option": category]
@@ -155,6 +156,8 @@ enum TradeQueryBuilder {
             typeFilters["rarity"] = ["option": rarity]
         }
         var equipment: [String: Any] = [:]
+        var mapFilters: [String: Any] = [:]
+        var miscFilters: [String: Any] = [:]
         for row in rows where row.enabled {
             if row.id == "type.ilvl", let min = row.searchMin {
                 typeFilters["ilvl"] = ["min": min]
@@ -165,11 +168,30 @@ enum TradeQueryBuilder {
             if row.id.hasPrefix("equipment."), let key = row.id.split(separator: ".").last, let min = row.searchMin {
                 equipment[String(key)] = ["min": min]
             }
+            if row.id.hasPrefix("map."), let key = row.id.split(separator: ".").last, let min = row.searchMin {
+                mapFilters[String(key)] = ["min": min]
+            }
+            if row.id == "misc.gem_level", let min = row.searchMin {
+                var range: [String: Any] = ["min": min]
+                if let max = row.searchMax { range["max"] = max }
+                miscFilters["gem_level"] = range
+            }
+            if row.id == "misc.identified" {
+                miscFilters["identified"] = ["option": "false"]
+            }
+            if row.id == "misc.corrupted" {
+                miscFilters["corrupted"] = ["option": "false"]
+            }
+            if row.id == "misc.unidentified_tier", let min = row.searchMin {
+                miscFilters["unidentified_tier"] = ["min": min, "max": row.searchMax ?? min]
+            }
         }
 
         var filters: [String: Any] = [:]
         if !typeFilters.isEmpty { filters["type_filters"] = ["filters": typeFilters] }
         if !equipment.isEmpty { filters["equipment_filters"] = ["filters": equipment] }
+        if !mapFilters.isEmpty { filters["map_filters"] = ["filters": mapFilters] }
+        if !miscFilters.isEmpty { filters["misc_filters"] = ["filters": miscFilters] }
         if !filters.isEmpty { query["filters"] = filters }
 
         var stats: [[String: Any]] = []
@@ -179,7 +201,7 @@ enum TradeQueryBuilder {
         var grouped: [String: PriceFilterRow] = [:]
         var groupedOrder: [String] = []
         for row in rows where row.enabled {
-            if row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") { continue }
+            if row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") || row.id.hasPrefix("map.") || row.id.hasPrefix("misc.") { continue }
             if flatDamage[row.id] != nil {
                 if grouped[row.id] == nil { groupedOrder.append(row.id) }
                 grouped[row.id] = stricter(grouped[row.id], row)
@@ -246,7 +268,7 @@ enum TradeQueryBuilder {
         if !damageFilters.isEmpty && weightedMode != "server" {
             notes.append(UIStrings.text(.damageSearchNote))
         }
-        if item.category == "Waystone" || item.category == "Map" {
+        if isWaystone(item) {
             notes.append(UIStrings.text(.waystoneSearchNote))
         }
 
@@ -275,7 +297,10 @@ enum TradeQueryBuilder {
                 let grants = stat.ref.hasPrefix("Grants Skill")
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
                 let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
-                let enabled = !grants && !rune && (!highTierOnly || highTier)
+                let recipeOff = defaultOffRecipe(item: item, ref: stat.ref)
+                let fixedUnique = item.rarity == "Unique" && stat.roll?.hasRange == true && stat.roll?.min == stat.roll?.max && stat.roll?.option == nil
+                let waystoneOrGem = isWaystone(item) || isGem(item)
+                let enabled = !grants && !rune && !recipeOff && !fixedUnique && !waystoneOrGem && (!highTierOnly || highTier)
                 if let rule = resistance[hash], let value {
                     if enabled {
                         resistanceTotal += value * rule.mult
@@ -287,8 +312,8 @@ enum TradeQueryBuilder {
                         title: title,
                         searchMin: bound.min,
                         searchMax: bound.max,
-                        enabled: enabled,
-                        detail: enabled ? UIStrings.text(.resistanceDetail) : (highTierOnly && !highTier ? UIStrings.text(.excludedHighTier) : UIStrings.text(.searchScope)),
+                        enabled: false,
+                        detail: highTierOnly && !highTier ? UIStrings.text(.excludedHighTier) : UIStrings.text(.resistanceDetail),
                         modifierIndex: modifierIndex,
                         statIndex: statIndex
                     ))
@@ -366,7 +391,7 @@ enum TradeQueryBuilder {
         var total = 0.0
         var sawChaos = false
         var contributors = 0
-        for row in rows where isResistance(row) && row.enabled {
+        for row in rows where isResistance(row) && row.detail != UIStrings.text(.excludedHighTier) {
             guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
                   item.modifiers.indices.contains(modifierIndex),
                   item.modifiers[modifierIndex].stats.indices.contains(statIndex),
@@ -401,50 +426,102 @@ enum TradeQueryBuilder {
                 title: "\(UIStrings.text(.itemLevel)) \(itemLevel)",
                 searchMin: Double(itemLevel),
                 searchMax: nil,
-                enabled: matchMode == .exact,
+                enabled: true,
                 detail: matchMode == .exact ? UIStrings.text(.itemLevelExactDetail) : UIStrings.text(.itemLevelDefaultDetail),
                 modifierIndex: nil,
                 statIndex: nil
             ))
         }
         if let quality = item.quality, quality > 0 {
-            let enabled = matchMode == .exact || quality > 20
             rows.append(PriceFilterRow(
                 id: "type.quality",
                 rowId: "type.quality",
                 title: "\(UIStrings.text(.quality)) \(quality)%",
                 searchMin: Double(quality),
                 searchMax: nil,
-                enabled: enabled,
-                detail: enabled ? UIStrings.text(.qualityFloorDetail) : UIStrings.text(.qualityDefaultDetail),
+                enabled: true,
+                detail: UIStrings.text(.qualityFloorDetail),
                 modifierIndex: nil,
                 statIndex: nil
             ))
         }
         if let armour = item.armourAR, armour > 0 {
-            rows.append(equipmentRow(id: "ar", title: "\(UIStrings.text(.armourValue)) \(armour)", value: armour))
+            let value = scaledEquipment(Double(armour), item: item)
+            rows.append(equipmentRow(id: "ar", title: "\(UIStrings.text(.armourValue)) \(value)", value: value))
         }
         if let evasion = item.armourEV, evasion > 0 {
-            rows.append(equipmentRow(id: "ev", title: "\(UIStrings.text(.evasionValue)) \(evasion)", value: evasion))
+            let value = scaledEquipment(Double(evasion), item: item)
+            rows.append(equipmentRow(id: "ev", title: "\(UIStrings.text(.evasionValue)) \(value)", value: value))
         }
         if let shield = item.armourES, shield > 0 {
-            rows.append(equipmentRow(id: "es", title: "\(UIStrings.text(.energyShieldValue)) \(shield)", value: shield))
+            let value = scaledEquipment(Double(shield), item: item)
+            rows.append(equipmentRow(id: "es", title: "\(UIStrings.text(.energyShieldValue)) \(value)", value: value))
+        }
+        if let ward = item.armourRW, ward > 0 {
+            rows.append(equipmentRow(id: "ward", title: "\(PropertyIdentity.label("ward")) \(ward)", value: ward))
+        }
+        if let block = item.armourBLOCK, block > 0 {
+            rows.append(equipmentRow(id: "block", title: "\(PropertyIdentity.label("block")) \(block)", value: block))
+        }
+        if let spirit = clipboardNumber(item, identities: ["spirit"]), spirit > 0 {
+            rows.append(equipmentRow(id: "spirit", title: "\(PropertyIdentity.label("spirit")) \(Int(spirit.rounded()))", value: Int(spirit.rounded())))
+        }
+        appendWeaponRows(item: item, rows: &rows)
+        appendWaystoneRows(item: item, matchMode: matchMode, rows: &rows)
+        appendSocketRow(item: item, rows: &rows)
+        if let gemLevel = item.gemLevel {
+            rows.append(PriceFilterRow(
+                id: "misc.gem_level",
+                rowId: "misc.gem_level",
+                title: "\(PropertyIdentity.label("gemLevel")) \(gemLevel)",
+                searchMin: Double(gemLevel),
+                searchMax: Double(gemLevel),
+                enabled: true,
+                detail: UIStrings.text(.searchScope),
+                modifierIndex: nil,
+                statIndex: nil
+            ))
+        }
+        if item.isUnidentified {
+            rows.append(PriceFilterRow(
+                id: "misc.identified",
+                rowId: "misc.identified",
+                title: UIStrings.text(.rarity),
+                searchMin: nil,
+                searchMax: nil,
+                enabled: true,
+                detail: UIStrings.text(.searchScope),
+                modifierIndex: nil,
+                statIndex: nil
+            ))
+            if let tier = item.unidentifiedTier, tier >= 5 {
+                rows.append(PriceFilterRow(
+                    id: "misc.unidentified_tier",
+                    rowId: "misc.unidentified_tier",
+                    title: "\(tier)",
+                    searchMin: Double(tier),
+                    searchMax: Double(tier),
+                    enabled: true,
+                    detail: UIStrings.text(.searchScope),
+                    modifierIndex: nil,
+                    statIndex: nil
+                ))
+            }
+        }
+        if item.isExceptional && item.rarity == "Normal" {
+            rows.append(PriceFilterRow(
+                id: "misc.corrupted",
+                rowId: "misc.corrupted",
+                title: UIStrings.text(.searchScope),
+                searchMin: nil,
+                searchMax: nil,
+                enabled: true,
+                detail: UIStrings.text(.searchScope),
+                modifierIndex: nil,
+                statIndex: nil
+            ))
         }
         return rows
-    }
-
-    private static func equipmentRow(id: String, title: String, value: Int) -> PriceFilterRow {
-        PriceFilterRow(
-            id: "equipment.\(id)",
-            rowId: "equipment.\(id)",
-            title: title,
-            searchMin: Double(value),
-            searchMax: nil,
-            enabled: true,
-            detail: UIStrings.text(.equipmentValueDetail),
-            modifierIndex: nil,
-            statIndex: nil
-        )
     }
 
     private static func stricter(_ current: PriceFilterRow?, _ next: PriceFilterRow) -> PriceFilterRow {
@@ -499,17 +576,18 @@ enum TradeQueryBuilder {
     ) -> (min: Double?, max: Double?) {
         guard let roll = stat.roll else { return (nil, nil) }
         let percent = matchMode.lowerPercent
-        if better(for: stat) < 0 {
-            if matchMode == .exact || percent == 0 {
-                return (nil, roll.value)
-            }
-            return (nil, relaxedUpper(roll.value, percent: percent))
-        }
         if matchMode == .exact {
             return (roll.value, nil)
         }
         if item.rarity == "Unique", roll.hasRange, roll.max > roll.min {
+            let better = better(for: stat)
+            if better == 0 { return (roll.value, nil) }
+            if better == 1 && roll.value >= roll.max { return (roll.value, nil) }
+            if better == -1 && roll.value <= roll.min { return (roll.value, nil) }
             let delta = (roll.max - roll.min) * (percent / 100)
+            if better == -1 {
+                return (max(roll.min, min(roll.max, ceil(roll.value + delta))), nil)
+            }
             return (max(roll.min, min(roll.max, floor(roll.value - delta))), nil)
         }
         return (lowered(roll.value, percent: percent), nil)
@@ -542,5 +620,184 @@ enum TradeQueryBuilder {
     private static func record(for item: ParsedItemResult) -> ItemRecord? {
         guard let data = try? ParserDataStore.shared.languageData("en") else { return nil }
         return data.items(namespace: item.infoNamespace, name: item.infoRef, translated: false)?.first
+    }
+
+    static func tradeCategory(for item: ParsedItemResult) -> String? {
+        if isWaystone(item) { return "map.waystone" }
+        if isTablet(item) { return "map.tablet" }
+        return item.category.flatMap { categoryMap[$0] }
+    }
+
+    private static func isWaystone(_ item: ParsedItemResult) -> Bool {
+        if item.category == "Waystone" { return true }
+        if item.mapMonsterLevel != nil || item.mapRevives != nil || item.mapPackSize != nil { return true }
+        return item.infoRef.localizedCaseInsensitiveContains("Waystone")
+    }
+
+    private static func isTablet(_ item: ParsedItemResult) -> Bool {
+        item.category == "Tablet" || item.infoRef.localizedCaseInsensitiveContains("Tablet")
+    }
+
+    private static func isGem(_ item: ParsedItemResult) -> Bool {
+        item.category == "Gem" || item.category == "Support Gem" || item.category == "Meta Gem" || item.category == "UncutSkillGem"
+            || item.category == "Active Skill Gem" || item.category == "Support Skill Gem" || item.category == "MetaSkillGem"
+    }
+
+    private static let defenceRefs: Set<String> = [
+        "# to Armour", "#% increased Armour", "#% increased Armour and Energy Shield", "#% increased Armour and Evasion",
+        "#% increased Armour, Evasion and Energy Shield",
+        "# to Evasion Rating", "#% increased Evasion Rating", "#% increased Evasion and Energy Shield",
+        "# to maximum Energy Shield", "#% increased Energy Shield",
+    ]
+
+    private static let damageRefs: Set<String> = [
+        "Adds # to # Physical Damage", "#% increased Physical Damage",
+        "Adds # to # Fire Damage", "Adds # to # Cold Damage", "Adds # to # Lightning Damage", "Adds # to # Chaos Damage",
+    ]
+
+    private static func defaultOffRecipe(item: ParsedItemResult, ref: String) -> Bool {
+        let category = item.category.flatMap { categoryMap[$0] } ?? ""
+        let armour = category.hasPrefix("armour.") && category != "armour.quiver"
+        if armour && defenceRefs.contains(ref) { return item.armourAR != nil || item.armourEV != nil || item.armourES != nil }
+        if category.hasPrefix("weapon."), martial(item), damageRefs.contains(ref) { return true }
+        return false
+    }
+
+    private static func martial(_ item: ParsedItemResult) -> Bool {
+        let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
+        let phys = averageDamage(item, identities: ["physical"]) ?? 0
+        let elemental = averageDamage(item, identities: ["elemental"]) ?? elementalSum(item)
+        return phys * aps >= 50 || elemental * aps >= 50
+    }
+
+    private static func elementalSum(_ item: ParsedItemResult) -> Double {
+        ["fire", "cold", "lightning"].compactMap { averageDamage(item, identities: [$0]) }.reduce(0, +)
+    }
+
+    private static func appendWeaponRows(item: ParsedItemResult, rows: inout [PriceFilterRow]) {
+        let category = item.category.flatMap { categoryMap[$0] } ?? ""
+        guard category.hasPrefix("weapon.") else { return }
+        let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
+        guard aps > 0 else { return }
+        let physHit = qualityScaled(averageDamage(item, identities: ["physical"]) ?? 0, item: item)
+        let elementalHit = averageDamage(item, identities: ["elemental"]) ?? elementalSum(item)
+        let pdps = physHit * aps
+        let edps = elementalHit * aps
+        if pdps >= 50 {
+            rows.append(decimalEquipmentRow(id: "pdps", title: "\(PropertyIdentity.label("physical")) DPS \(PriceFormat.amount(pdps))", value: pdps))
+        }
+        if edps >= 50 {
+            rows.append(decimalEquipmentRow(id: "edps", title: "\(PropertyIdentity.label("elemental")) DPS \(PriceFormat.amount(edps))", value: edps))
+        }
+        if pdps + edps >= 100 {
+            rows.append(decimalEquipmentRow(id: "dps", title: "\(UIStrings.text(.damagePerSecond)) \(PriceFormat.amount(pdps + edps))", value: pdps + edps))
+        }
+    }
+
+    private static func appendWaystoneRows(item: ParsedItemResult, matchMode: PriceMatchMode, rows: inout [PriceFilterRow]) {
+        guard isWaystone(item) else { return }
+        func add(_ key: String, _ label: String, _ value: Int?, exact: Bool, enabled: Bool) {
+            guard let value else { return }
+            let minimum = exact ? Double(value) : lowered(Double(value), percent: matchMode.lowerPercent)
+            rows.append(PriceFilterRow(
+                id: "map.\(key)",
+                rowId: "map.\(key)",
+                title: "\(label) \(value)",
+                searchMin: minimum,
+                searchMax: nil,
+                enabled: enabled,
+                detail: UIStrings.text(.searchScope),
+                modifierIndex: nil,
+                statIndex: nil
+            ))
+        }
+        add("map_tier", PropertyIdentity.label("mapTier"), item.mapTier, exact: true, enabled: true)
+        add("map_iir", PropertyIdentity.label("itemRarity"), item.mapItemRarity, exact: false, enabled: true)
+        add("map_packsize", PropertyIdentity.label("packSize"), item.mapPackSize, exact: false, enabled: true)
+        add("map_rare_monsters", PropertyIdentity.label("monsterRarity"), item.mapMonsterRarity, exact: false, enabled: true)
+        add("map_magic_monsters", PropertyIdentity.label("effectiveness"), item.mapEffectiveness, exact: false, enabled: true)
+        add("map_bonus", PropertyIdentity.label("dropChance"), item.mapDropChance, exact: false, enabled: true)
+        add("map_revives", PropertyIdentity.label("revives"), item.mapRevives, exact: true, enabled: false)
+    }
+
+    private static func appendSocketRow(item: ParsedItemResult, rows: inout [PriceFilterRow]) {
+        guard let current = item.socketCount, current > 0 else { return }
+        let normal = baseSockets(item)
+        let enabled = current > normal || item.isCorrupted
+        rows.append(equipmentRow(id: "rune_sockets", title: "\(PropertyIdentity.label("sockets")) \(current)", value: current, enabled: enabled))
+    }
+
+    private static func baseSockets(_ item: ParsedItemResult) -> Int {
+        if item.infoRef == "Darkness Enthroned" { return 2 }
+        if item.infoRef == "Grasping Ring" || item.infoRef == "Corona Amulet" { return 1 }
+        switch item.category {
+        case "Body Armour", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Crossbow", "Bow", "Warstaff", "Staff", "Talisman":
+            return 2
+        case "Helmet", "Shield", "Gloves", "Boots", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Claw", "Dagger", "Focus", "Spear", "Flail", "Wand", "Buckler", "Sceptre":
+            return 1
+        default:
+            return 0
+        }
+    }
+
+    private static func scaledEquipment(_ value: Double, item: ParsedItemResult, round: Bool = true) -> Int {
+        let scaled = qualityScaled(value, item: item)
+        return round ? Int(scaled.rounded()) : Int(scaled.rounded())
+    }
+
+    private static func qualityScaled(_ value: Double, item: ParsedItemResult) -> Double {
+        guard value > 0 else { return value }
+        let current = Double(item.quality ?? 0)
+        let modifiable = item.rarity != "Unique" && !item.isCorrupted
+        let target = modifiable ? max(20, current) : current
+        guard target != current else { return value }
+        return value * (1 + target / 100) / (1 + current / 100)
+    }
+
+    private static func clipboardNumber(_ item: ParsedItemResult, identities: [String]) -> Double? {
+        for row in ItemClipboardFacts.rows(from: item.rawText) {
+            guard let identity = PropertyIdentity.id(for: row.label), identities.contains(identity) else { continue }
+            return ListingMatch.comparableValue(in: row.value)
+        }
+        return nil
+    }
+
+    private static func averageDamage(_ item: ParsedItemResult, identities: [String]) -> Double? {
+        for row in ItemClipboardFacts.rows(from: item.rawText) {
+            guard let identity = PropertyIdentity.id(for: row.label), identities.contains(identity) else { continue }
+            let numbers = row.value.split { !$0.isNumber && $0 != "." }.compactMap { Double($0) }
+            guard let first = numbers.first else { return nil }
+            if numbers.count >= 2 { return (first + numbers[1]) / 2 }
+            return first
+        }
+        return nil
+    }
+
+    private static func decimalEquipmentRow(id: String, title: String, value: Double) -> PriceFilterRow {
+        PriceFilterRow(
+            id: "equipment.\(id)",
+            rowId: "equipment.\(id)",
+            title: title,
+            searchMin: (value * 10).rounded() / 10,
+            searchMax: nil,
+            enabled: true,
+            detail: UIStrings.text(.equipmentValueDetail),
+            modifierIndex: nil,
+            statIndex: nil
+        )
+    }
+
+    private static func equipmentRow(id: String, title: String, value: Int, enabled: Bool = true) -> PriceFilterRow {
+        PriceFilterRow(
+            id: "equipment.\(id)",
+            rowId: "equipment.\(id)",
+            title: title,
+            searchMin: Double(value),
+            searchMax: nil,
+            enabled: enabled,
+            detail: UIStrings.text(.equipmentValueDetail),
+            modifierIndex: nil,
+            statIndex: nil
+        )
     }
 }
