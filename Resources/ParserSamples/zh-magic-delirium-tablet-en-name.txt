@@ -5,7 +5,7 @@ Aboundingof the SummoningDelirium Tablet
 物品等級: 78
 --------
 { 固定詞綴 }
-在地圖內加入一個譚妄之鏡
+在地圖內加入一個譫妄之鏡
 剩餘3次使用次數
 --------
 { 前綴 "Abounding"(階層：1) }
