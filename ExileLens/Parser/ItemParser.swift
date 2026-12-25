@@ -553,6 +553,24 @@ private final class ParserSession {
             guard let records, records.contains(where: { $0.category != nil }) else { return nil }
             return candidate
         }
+        if let base = found.max(by: { $0.count < $1.count }) {
+            return base
+        }
+        // Mixed clipboard: Traditional Chinese labels with an English magic name
+        // that the client concatenated without spaces, e.g. Collector'sOverseer Tablet.
+        return concatenatedMagicBasetype(fullName)
+    }
+
+    private func concatenatedMagicBasetype(_ fullName: String) -> String? {
+        var found: [String] = []
+        var seen = Set<String>()
+        for item in data.items where item.namespace == "ITEM" && item.category != nil {
+            for candidate in [item.name, item.refName] where !candidate.isEmpty {
+                if seen.insert(candidate).inserted, fullName.contains(candidate) {
+                    found.append(candidate)
+                }
+            }
+        }
         return found.max { $0.count < $1.count }
     }
 
