@@ -10,7 +10,7 @@
 - `main` 是穩定分支。`develop` 上的版本確認後，再合併進 `main`。
 - 正式版本以 `main` 上的標籤標示，例如 `v0.4.15`。
 
-develop 建置使用 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md) 的預發行規則，例如 `0.4.17-dev.27`。
+develop 建置使用 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md) 的預發行規則，例如 `0.4.17-dev.28`。
 
 ## 貢獻應包含的內容
 
