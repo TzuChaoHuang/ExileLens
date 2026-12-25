@@ -12,7 +12,7 @@ Documented project rule:
 
 Current repository state for this versioning setup:
 
-- `develop` holds ongoing development. The current develop build is still `0.4.16-dev.22` build `22`.
+- `develop` holds ongoing development. The current develop build is `0.4.17-dev.24` build `24`.
 - `main` holds the confirmed stable version `0.4.16` build `23`.
 - A branch named `release` still exists from an earlier setup. The documented project rule is `develop` plus `main`.
 
@@ -28,12 +28,12 @@ Confirmed versions use a plain version and an integer build. Current stable rele
 
 Develop builds use a prerelease suffix plus the build number:
 
-- Display version: `0.4.16-dev.22`
-- Build: `22`
-- Git tag and GitHub prerelease: `v0.4.16-dev.22`
-- Zip name: `ExileLens-0.4.16-dev.22.app.zip`
+- Display version: `0.4.17-dev.24`
+- Build: `24`
+- Git tag and GitHub prerelease: `v0.4.17-dev.24`
+- Zip name: `ExileLens-0.4.17-dev.24.app.zip`
 
-`-dev.22` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. The stable `0.4.16` build uses build `23`, which is newer than develop build `22`. Develop builds keep reading the develop appcast, so they are not offered the stable release from that feed.
+`-dev.24` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. Develop build `24` is newer than the stable `0.4.16` build `23`. Develop builds keep reading the develop appcast.
 
 ## Update channels
 
@@ -49,6 +49,6 @@ Sparkle public EdDSA key (`SUPublicEDKey`): `ZGpQiCItY11+4btPWmfEf+Kyj0PFQGn0vFz
 
 The matching private key is not stored in this repository. Keep it offline and use it only to sign update archives.
 
-Sparkle 2.11.1 is vendored at `Vendor/Sparkle.framework` because this environment could not finish Swift Package Manager's Sparkle download. The framework license is `Vendor/Sparkle-LICENSE.txt`.
+Sparkle 2.11.1 is vendored at `Vendor/Sparkle.framework` because this environment could not finish Swift Package Manager's Sparkle download. The framework license is `Vendor/Sparkle-LICENSE.txt`. The distributed app includes that full license text at `ExileLens.app/Contents/Resources/Sparkle-LICENSE.txt`.
 
 The current stable release on `main` is `0.4.16` build `23`. Stable builds read the release appcast at `https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-release/appcast.xml`.
