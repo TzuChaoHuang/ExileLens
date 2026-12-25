@@ -12,7 +12,7 @@ Documented project rule:
 
 Current repository state for this versioning setup:
 
-- `develop` holds ongoing development. The current develop build is `0.4.17-dev.26` build `26`.
+- `develop` holds ongoing development. The current develop build is `0.4.17-dev.27` build `27`.
 - `main` holds the confirmed stable version `0.4.16` build `23`.
 - A branch named `release` still exists from an earlier setup. The documented project rule is `develop` plus `main`.
 
@@ -28,12 +28,12 @@ Confirmed versions use a plain version and an integer build. Current stable rele
 
 Develop builds use a prerelease suffix plus the build number:
 
-- Display version: `0.4.17-dev.26`
-- Build: `26`
-- Git tag and GitHub prerelease: `v0.4.17-dev.26`
-- Zip name: `ExileLens-0.4.17-dev.26.app.zip`
+- Display version: `0.4.17-dev.27`
+- Build: `27`
+- Git tag and GitHub prerelease: `v0.4.17-dev.27`
+- Zip name: `ExileLens-0.4.17-dev.27.app.zip`
 
-`-dev.26` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. Develop build `26` is newer than the stable `0.4.16` build `23`. Develop builds keep reading the develop appcast.
+`-dev.27` marks the build as a develop prerelease. `CFBundleVersion` increases for every published develop or release build so Sparkle can compare updates. Develop build `27` is newer than the stable `0.4.16` build `23`. Develop builds keep reading the develop appcast.
 
 Develop builds are signed with the ExileLens Develop Signing certificate. The public certificate is `Signing/exilelens-develop.crt`, SHA-256 `31:D3:90:3D:08:BE:F9:9A:50:CF:FD:27:CA:DA:B5:31:7E:A3:3C:1C:59:5C:0E:C7:C1:6C:16:80:2D:24:4F:16`. The matching private key is not stored in this repository. Stable builds stay ad-hoc.
 
