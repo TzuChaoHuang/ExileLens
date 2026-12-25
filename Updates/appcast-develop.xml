@@ -3,8 +3,24 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.25 build 25.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.26 build 26.</description>
     <language>en</language>
+    <item>
+      <title>ExileLens 0.4.17-dev.26</title>
+      <pubDate>Fri, 25 Dec 2026 06:46:00 +0000</pubDate>
+      <sparkle:version>26</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.26</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.26 (build 26).</p>
+        <p>Develop builds are signed with the ExileLens Develop Signing certificate so a later develop update can keep Accessibility permission.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.26/ExileLens-0.4.17-dev.26.app.zip"
+        sparkle:edSignature="kvL7L9qxhl45+CPgB/TV8rid8Yt6GcrKGkf8pXYKpnIbjdrHzl0BejfdsS53Palpm5ljUz2lr+nXcM9GKrbOCw=="
+        length="3456080"
+        type="application/octet-stream" />
+    </item>
     <item>
       <title>ExileLens 0.4.17-dev.25</title>
       <pubDate>Thu, 24 Dec 2026 21:58:00 +0000</pubDate>
