@@ -33,10 +33,18 @@ fi
 
 rm -rf "$ROOT/dist/ExileLens.app"
 cp -R "$APP_SRC" "$ROOT/dist/ExileLens.app"
-codesign --force --deep --sign - --timestamp=none "$ROOT/dist/ExileLens.app"
+
+CHANNEL="$(/usr/libexec/PlistBuddy -c 'Print :ExileLensUpdateChannel' "$ROOT/dist/ExileLens.app/Contents/Info.plist")"
+if [[ "$CHANNEL" == "develop" ]]; then
+  "$ROOT/Scripts/sign-develop.sh" "$ROOT/dist/ExileLens.app"
+else
+  # Stable and other non-develop builds stay ad-hoc.
+  codesign --force --deep --sign - --timestamp=none "$ROOT/dist/ExileLens.app"
+fi
 
 echo
 echo "Built: $ROOT/dist/ExileLens.app"
 file "$ROOT/dist/ExileLens.app/Contents/MacOS/ExileLens"
 lipo -info "$ROOT/dist/ExileLens.app/Contents/MacOS/ExileLens"
 codesign -dv --verbose=2 "$ROOT/dist/ExileLens.app" 2>&1 | sed -n '1,16p'
+codesign -d -r- "$ROOT/dist/ExileLens.app" 2>&1

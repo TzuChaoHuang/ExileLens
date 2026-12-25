@@ -34,12 +34,12 @@ ExileLens 是 Mac 原生、開放原始碼的 Path of Exile 2 查價覆蓋工具
 
 develop 建置會發佈成 GitHub 預發行：
 
-- 目前的 develop 預發行：https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.25
-- 目前的 develop 壓縮檔：`ExileLens-0.4.17-dev.25.app.zip`
+- 目前的 develop 預發行：https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.26
+- 目前的 develop 壓縮檔：`ExileLens-0.4.17-dev.26.app.zip`
 
 這個儲存庫是公開的。下載發行檔不需要登入 GitHub。
 
-App 使用 ad-hoc 簽名。若 Gatekeeper 擋住，對 App 按右鍵後選打開，或清除隔離屬性：
+develop 建置使用 ExileLens Develop Signing 憑證簽名，之後的 develop 更新會維持同一個程式身分，輔助使用權限可以保留。公開憑證在 `Signing/exilelens-develop.crt`。穩定版仍使用 ad-hoc 簽名。兩個通道都沒有經過 Apple 公證。若 Gatekeeper 擋住，對 App 按右鍵後選打開，或清除隔離屬性：
 
 ```bash
 xattr -dr com.apple.quarantine /path/to/ExileLens.app
@@ -76,7 +76,9 @@ python3 Scripts/sync-upstream-data.py
 - `main` 是穩定分支。`develop` 上的版本確認後，再合併進 `main`。
 - 正式版本以 `main` 上的標籤標示，例如 `v0.4.15`。
 
-develop 建置使用預發行版本，例如 `0.4.17-dev.25`。見 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md)。
+develop 建置使用預發行版本，例如 `0.4.17-dev.26`。見 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md)。
+
+`./Scripts/build-overlay.sh` 在 keychain 已有 ExileLens Develop Signing 身分，或 `EXILELENS_DEVELOP_SIGNING_KEY` 指向儲存庫以外的私鑰時，會用該憑證簽署 develop 建置。私鑰不存放在這個儲存庫。沒有私鑰時，本機 develop 建置會改用 ad-hoc 簽名並說明這件事。
 
 ## 檢查
 

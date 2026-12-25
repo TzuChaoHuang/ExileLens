@@ -10,7 +10,7 @@ Thank you for helping with ExileLens. Please follow the [code of conduct](CODE_O
 - `main` is the stable branch. After a version on `develop` is confirmed, it is merged into `main`.
 - Release versions are marked with tags on `main`, for example `v0.4.15`.
 
-Develop builds use the prerelease scheme in [VERSIONS.md](VERSIONS.md), for example `0.4.17-dev.25`.
+Develop builds use the prerelease scheme in [VERSIONS.md](VERSIONS.md), for example `0.4.17-dev.26`.
 
 ## What a contribution should include
 
@@ -41,5 +41,5 @@ That check writes `~/Library/Application Support/POE2NativeOverlay/copy-price-ch
 
 - Keep the app Apple Silicon only, with bundle identifier `local.poe2.nativeoverlay`.
 - Keep the Traditional Chinese and English interface unless a change is specifically about language support.
-- Do not commit secrets, including the Sparkle update signing private key.
+- Do not commit secrets, including the Sparkle update signing private key and the ExileLens Develop Signing private key. The public develop certificate is `Signing/exilelens-develop.crt`.
 - Contributions are accepted under the project license, GPL-3.0-or-later.

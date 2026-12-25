@@ -34,12 +34,12 @@ The current stable release is published on GitHub:
 
 Develop builds are published as GitHub prereleases:
 
-- Current develop prerelease: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.25
-- Current develop zip: `ExileLens-0.4.17-dev.25.app.zip`
+- Current develop prerelease: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17-dev.26
+- Current develop zip: `ExileLens-0.4.17-dev.26.app.zip`
 
 The repository is public. Downloading a release does not require signing in to GitHub.
 
-The app is ad-hoc signed. If Gatekeeper blocks it, right-click the app and choose Open, or clear the quarantine attribute:
+Develop builds are signed with the ExileLens Develop Signing certificate, so a later develop update keeps the same code identity and can keep Accessibility permission. The public certificate is `Signing/exilelens-develop.crt`. Stable builds stay ad-hoc. Neither channel is notarized. If Gatekeeper blocks the app, right-click it and choose Open, or clear the quarantine attribute:
 
 ```bash
 xattr -dr com.apple.quarantine /path/to/ExileLens.app
@@ -76,7 +76,9 @@ The older phase 0 probe app is still in the repository:
 - `main` is the stable branch. After a version on `develop` is confirmed, it is merged into `main`.
 - Release versions are marked with tags on `main`, for example `v0.4.15`.
 
-Develop builds use a prerelease version such as `0.4.17-dev.25`. See [VERSIONS.md](VERSIONS.md).
+Develop builds use a prerelease version such as `0.4.17-dev.26`. See [VERSIONS.md](VERSIONS.md).
+
+`./Scripts/build-overlay.sh` signs a develop build with ExileLens Develop Signing when that identity is already in the keychain, or when `EXILELENS_DEVELOP_SIGNING_KEY` points at the private key outside this repository. The private key is not stored here. Without the key, a local develop build falls back to ad-hoc signing and says so.
 
 ## Checks
 

@@ -10,7 +10,7 @@
 - `main` 是穩定分支。`develop` 上的版本確認後，再合併進 `main`。
 - 正式版本以 `main` 上的標籤標示，例如 `v0.4.15`。
 
-develop 建置使用 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md) 的預發行規則，例如 `0.4.17-dev.25`。
+develop 建置使用 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md) 的預發行規則，例如 `0.4.17-dev.26`。
 
 ## 貢獻應包含的內容
 
@@ -41,5 +41,5 @@ develop 建置使用 [VERSIONS.zh-Hant.md](VERSIONS.zh-Hant.md) 的預發行規�
 
 - 維持只支援 Apple Silicon，bundle identifier 維持 `local.poe2.nativeoverlay`。
 - 除非變更本身就是語言支援，否則維持繁體中文與英文介面。
-- 不要提交秘密資料，包括 Sparkle 更新簽署用的私鑰。
+- 不要提交秘密資料，包括 Sparkle 更新簽署用的私鑰，以及 ExileLens Develop Signing 的私鑰。develop 公開憑證在 `Signing/exilelens-develop.crt`。
 - 貢獻依專案授權 GPL-3.0-or-later 接受。

@@ -14,3 +14,6 @@ DerivedData/
 *.xcuserstate
 Updates/eddsa-private.key
 *.sparkle-private
+Signing/*.key
+Signing/*.p12
+*.p12
