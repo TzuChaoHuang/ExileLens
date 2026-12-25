@@ -3,8 +3,25 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.27 build 27.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.28 build 28.</description>
     <language>en</language>
+    <item>
+      <title>ExileLens 0.4.17-dev.28</title>
+      <pubDate>Fri, 25 Dec 2026 19:35:00 +0000</pubDate>
+      <sparkle:version>28</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.28</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.28 (build 28).</p>
+        <p>Parses mixed-language magic tablets whose Traditional Chinese labels include a concatenated English name.</p>
+        <p>This develop build is signed with the same ExileLens Develop Signing certificate as 0.4.17-dev.27, so an update can keep Accessibility permission.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.28/ExileLens-0.4.17-dev.28.app.zip"
+        sparkle:edSignature="GwCjSaPMwGwEZdQ0jThtHjzfUJSqN1cPHoSz5HKRLOdOXLjIn+dWYXMXS8mWqv/z/gddvA2rqfjOG8hse5XFDg=="
+        length="3459209"
+        type="application/octet-stream" />
+    </item>
     <item>
       <title>ExileLens 0.4.17-dev.27</title>
       <pubDate>Fri, 25 Dec 2026 09:55:00 +0000</pubDate>
