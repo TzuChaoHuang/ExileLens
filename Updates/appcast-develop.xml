@@ -3,8 +3,89 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.16-dev.22 build 22.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.28 build 28.</description>
     <language>en</language>
+    <item>
+      <title>ExileLens 0.4.17-dev.28</title>
+      <pubDate>Fri, 25 Dec 2026 19:35:00 +0000</pubDate>
+      <sparkle:version>28</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.28</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.28 (build 28).</p>
+        <p>Parses mixed-language magic tablets whose Traditional Chinese labels include a concatenated English name.</p>
+        <p>This develop build is signed with the same ExileLens Develop Signing certificate as 0.4.17-dev.27, so an update can keep Accessibility permission.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.28/ExileLens-0.4.17-dev.28.app.zip"
+        sparkle:edSignature="GwCjSaPMwGwEZdQ0jThtHjzfUJSqN1cPHoSz5HKRLOdOXLjIn+dWYXMXS8mWqv/z/gddvA2rqfjOG8hse5XFDg=="
+        length="3459209"
+        type="application/octet-stream" />
+    </item>
+    <item>
+      <title>ExileLens 0.4.17-dev.27</title>
+      <pubDate>Fri, 25 Dec 2026 09:55:00 +0000</pubDate>
+      <sparkle:version>27</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.27</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.27 (build 27).</p>
+        <p>This develop build is signed with the same ExileLens Develop Signing certificate as 0.4.17-dev.26, so an update can keep Accessibility permission.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.27/ExileLens-0.4.17-dev.27.app.zip"
+        sparkle:edSignature="YiqPV+66mZBplwRdMZaeuzRmIHhW2tRWwmKFU9SjdPlktdC8mLBUwW91MHsokn+ykTFPfgBI/GQ0SQsnKkM7Dg=="
+        length="3456109"
+        type="application/octet-stream" />
+    </item>
+    <item>
+      <title>ExileLens 0.4.17-dev.26</title>
+      <pubDate>Fri, 25 Dec 2026 06:46:00 +0000</pubDate>
+      <sparkle:version>26</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.26</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.26 (build 26).</p>
+        <p>Develop builds are signed with the ExileLens Develop Signing certificate so a later develop update can keep Accessibility permission.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.26/ExileLens-0.4.17-dev.26.app.zip"
+        sparkle:edSignature="kvL7L9qxhl45+CPgB/TV8rid8Yt6GcrKGkf8pXYKpnIbjdrHzl0BejfdsS53Palpm5ljUz2lr+nXcM9GKrbOCw=="
+        length="3456080"
+        type="application/octet-stream" />
+    </item>
+    <item>
+      <title>ExileLens 0.4.17-dev.25</title>
+      <pubDate>Thu, 24 Dec 2026 21:58:00 +0000</pubDate>
+      <sparkle:version>25</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.25</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.25 (build 25).</p>
+        <p>Item properties, including waystone properties, are shown and compared. Default price-check filters follow the synced overlay defaults. 估價 and 寬鬆 widen the search by 15%. 完全 stays exact.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.25/ExileLens-0.4.17-dev.25.app.zip"
+        sparkle:edSignature="37Z+gmDckQG4ZW1Z3FiJQwkzjw6mu8ZzDkNz3iEVxcU/bax3LGcyZRKjVpwD2g2yqWUd6dfUf8MZtV4HJMlhCQ=="
+        length="3441242"
+        type="application/octet-stream" />
+    </item>
+    <item>
+      <title>ExileLens 0.4.17-dev.24</title>
+      <pubDate>Fri, 25 Dec 2026 04:18:00 +0000</pubDate>
+      <sparkle:version>24</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.24</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.24 (build 24).</p>
+        <p>The distributed app includes the full Sparkle license text, including the external notices.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.24/ExileLens-0.4.17-dev.24.app.zip"
+        sparkle:edSignature="Nt6okT3aqzzcEh0IfmYAeot2b6724KxDOCQIdjGT0WkGHqkjS4QvDQhUJ497MXn89Bxc6dHxvqKue1IrxBASAg=="
+        length="3412791"
+        type="application/octet-stream" />
+    </item>
     <item>
       <title>ExileLens 0.4.16-dev.22</title>
       <pubDate>Thu, 24 Dec 2026 18:46:00 +0000</pubDate>

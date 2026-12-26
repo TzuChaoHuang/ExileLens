@@ -22,9 +22,56 @@ enum Phase3Verifier {
         "zh-real-rare-shield",
         "zh-unique-gatecrasher",
         "zh-unique-gatecrasher-full",
+        "zh-magic-overseer-tablet-en-name",
+        "zh-magic-delirium-tablet-en-name",
+        "zh-magic-ring-en-name-spaced",
+        "zh-rare-overseer-tablet-en-base",
     ]
 
     static let expectations: [String: [String: String]] = [
+        "en-magic-ring": [
+            "name": "Gold Ring",
+            "infoRef": "Gold Ring",
+            "rarity": "Magic",
+            "category": "Ring",
+            "itemClass": "Rings",
+        ],
+        "zh-magic-ring": [
+            "name": "金光戒指",
+            "infoRef": "Gold Ring",
+            "rarity": "Magic",
+            "category": "Ring",
+            "itemClass": "戒指",
+        ],
+        "zh-magic-overseer-tablet-en-name": [
+            "name": "Overseer Tablet",
+            "infoRef": "Overseer Tablet",
+            "rarity": "Magic",
+            "category": "TowerAugment",
+            "itemClass": "Tablet",
+        ],
+        "zh-magic-delirium-tablet-en-name": [
+            "name": "Delirium Tablet",
+            "infoRef": "Delirium Tablet",
+            "rarity": "Magic",
+            "category": "TowerAugment",
+            "itemClass": "Tablet",
+        ],
+        "zh-magic-ring-en-name-spaced": [
+            "name": "Gold Ring",
+            "infoRef": "Gold Ring",
+            "rarity": "Magic",
+            "category": "Ring",
+            "itemClass": "戒指",
+        ],
+        "zh-rare-overseer-tablet-en-base": [
+            "name": "測試碑牌",
+            "baseType": "Overseer Tablet",
+            "infoRef": "Overseer Tablet",
+            "rarity": "Rare",
+            "category": "TowerAugment",
+            "itemClass": "Tablet",
+        ],
         "en-real-regal-orb": [
             "name": "Regal Orb",
             "infoRef": "Regal Orb",
@@ -160,7 +207,7 @@ enum Phase3Verifier {
         for (key, value) in expected where actual[key] != value {
             return "\(key) expected \(value) got \(actual[key] ?? "")"
         }
-        if expectationName.contains("rare"), item.modifiers.isEmpty {
+        if (expectationName.contains("rare") || expectationName.contains("magic")), item.modifiers.isEmpty {
             return "expected modifiers"
         }
         if expectationName == "zh-real-rare-mace" {

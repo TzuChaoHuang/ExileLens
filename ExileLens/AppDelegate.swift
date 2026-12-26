@@ -604,7 +604,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return .copied(Phase3Verifier.loadSample(name) ?? "")
         }
         if args.contains("--preview-fixture-listings") {
-            let text = Phase3Verifier.loadSample("zh-real-rare-mace") ?? ""
+            let sampleIndex = args.firstIndex(of: "--preview-fixture-listings").map { $0 + 1 }
+            let sampleName = sampleIndex.flatMap { args.indices.contains($0) && !args[$0].hasPrefix("--") ? args[$0] : nil } ?? "zh-real-rare-mace"
+            let text = Phase3Verifier.loadSample(sampleName) ?? ""
             var listing: Int?
             if let index = args.firstIndex(of: "--preview-select-listing"), args.indices.contains(index + 1) {
                 listing = Int(args[index + 1])

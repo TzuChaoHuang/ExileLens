@@ -36,6 +36,12 @@ targets:
       - path: Resources/TradeData
         type: folder
         buildPhase: resources
+      - path: Vendor/Sparkle-LICENSE.txt
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.zh-Hant.md
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: ExileLens/Info.plist

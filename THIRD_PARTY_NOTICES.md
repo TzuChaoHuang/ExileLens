@@ -31,5 +31,6 @@ Sparkle 2.11.1 is vendored for update checks.
 
 - Framework: `Vendor/Sparkle.framework`
 - License text: [Vendor/Sparkle-LICENSE.txt](Vendor/Sparkle-LICENSE.txt)
+- The distributed app includes that full license text, including the external notices, at `ExileLens.app/Contents/Resources/Sparkle-LICENSE.txt`.
 
 The existing license files above are kept in place.

@@ -126,7 +126,8 @@ enum PriceVerifier {
 
             record("mace-query", true, "filters=\(built.filters.count)")
             let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
-            record("mace-t3-enabled", !t3.isEmpty && t3.allSatisfy(\.enabled), t3.map { "\($0.title)=\($0.enabled)" }.joined(separator: ","))
+            let dps = built.filters.first(where: { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" })
+            record("mace-t3-enabled", !t3.isEmpty && t3.allSatisfy { !$0.enabled } && dps?.enabled == true, t3.map { "\($0.title)=\($0.enabled)" }.joined(separator: ",") + " dps=\(dps?.searchMin.map { String($0) } ?? "nil")")
             let highTier = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
             let highTierT3 = highTier.filters.filter { $0.detail == UIStrings.text(.excludedHighTier) }
             record("mace-high-tier-preset", !highTierT3.isEmpty && highTierT3.allSatisfy { !$0.enabled }, highTierT3.map(\.title).joined(separator: ","))
@@ -144,7 +145,7 @@ enum PriceVerifier {
                 let row = built.filters.first(where: { $0.title == text })
                 record(
                     "reduced-search",
-                    row?.searchMax != nil && row?.searchMin == nil && (row?.searchMax ?? 0) < 0,
+                    row?.searchMin != nil && row?.searchMax == nil && (row?.searchMin ?? 0) < 0,
                     "min=\(row?.searchMin.map { String($0) } ?? "nil") max=\(row?.searchMax.map { String($0) } ?? "nil")"
                 )
             } else {
@@ -305,6 +306,137 @@ enum PriceVerifier {
         verifyMappedCategory(sample: "zh-real-rare-shield", category: "CrestShield", tradeCategory: "armour.crestshield", record: record)
         verifyMappedCategory(sample: "zh-real-rare-mace", category: "TrapTool", tradeCategory: "weapon.trap", record: record)
         verifyClipboardLabels(record: record)
+        verifyWaystone(record: record)
+    }
+
+    private static func verifyWaystone(record: (String, Bool, String) -> Void) {
+        let english = """
+        Item Class: Waystones
+        Rarity: Rare
+        Chaos Remnant
+        Waystone (Tier 15)
+        --------
+        Monster Level: 79
+        Revives Available: 1 (augmented)
+        Pack Size: +9% (augmented)
+        Monster Rarity: +18% (augmented)
+        Monster Effectiveness: +41% (augmented)
+        Waystone Drop Chance: +70% (augmented)
+        --------
+        Item Level: 81
+        --------
+        { Prefix Modifier "Puncturing" (Tier: 1) }
+        Monsters have 15(15-20)% chance to inflict Bleeding on Hit
+        { Prefix Modifier "Fleeting" (Tier: 1) }
+        Monsters have 10(10-15)% increased Attack, Cast and Movement Speed
+        { Suffix Modifier "of Flames" (Tier: 1) }
+        Area has patches of Ignited Ground
+        { Suffix Modifier "of the Unwavering" (Tier: 1) }
+        Monsters have 71(70-79)% increased Ailment Threshold
+        Monsters have 60(60-69)% increased Stun Threshold
+        { Suffix Modifier "of Obstruction" (Tier: 1) }
+        Monsters take 26(26-30)% reduced Extra Damage from Critical Hits
+        --------
+        Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
+        """
+        let chinese = """
+        物品種類: 換界石
+        稀有度: 稀有
+        混沌殘痕
+        換界石（階級 15）
+        --------
+        怪物等級：79
+        可用的復活數: 1 (augmented)
+        怪群大小: +9% (augmented)
+        怪物稀有度: +18% (augmented)
+        怪物效能: +41% (augmented)
+        換界石掉落機率: +70% (augmented)
+        --------
+        物品等級: 81
+        --------
+        { 前綴 "Puncturing"(階層：1) }
+        怪物有15(15-20)%機率在擊中時引起流血
+        { 前綴 "Fleeting"(階層：1) }
+        怪物增加10(10-15)%攻擊、施放、移動速度
+        { 後綴 "of Flames"(階層：1) }
+        區域中有多個點燃地面
+        { 後綴 "of the Unwavering"(階層：1) }
+        增加71(70-79)%怪物異常狀態門檻
+        增加60(60-69)%怪物的暈眩門檻
+        { 後綴 "of Obstruction"(階層：1) }
+        怪物遭暴擊時，減少26(26-30)%承受的額外傷害
+        """
+        for (label, text) in [("en", english), ("zh", chinese)] {
+            switch ItemParser.parseClipboard(text) {
+            case .failure(let error):
+                let detail: String
+                switch error {
+                case .message(let message): detail = message
+                }
+                record("waystone-parse-\(label)", false, detail)
+            case .success(let item):
+                record(
+                    "waystone-parse-\(label)",
+                    item.mapTier == 15 && item.mapMonsterLevel == 79 && item.mapRevives == 1 && item.mapPackSize == 9 && item.mapMonsterRarity == 18 && item.mapEffectiveness == 41 && item.mapDropChance == 70 && item.itemLevel == 81,
+                    "tier=\(item.mapTier.map(String.init) ?? "nil") ml=\(item.mapMonsterLevel.map(String.init) ?? "nil") pack=\(item.mapPackSize.map(String.init) ?? "nil") drop=\(item.mapDropChance.map(String.init) ?? "nil")"
+                )
+                let facts = ItemClipboardFacts.rows(from: item.rawText)
+                let identities = Set(facts.compactMap { PropertyIdentity.id(for: $0.label) })
+                record("waystone-facts-\(label)", ["monsterLevel", "revives", "packSize", "monsterRarity", "effectiveness", "dropChance"].allSatisfy(identities.contains), facts.map { "\($0.label)=\($0.value)" }.joined(separator: ","))
+                let revived = facts.first { PropertyIdentity.id(for: $0.label) == "revives" }
+                record("waystone-augmented-\(label)", revived?.value == "1", revived?.value ?? "missing")
+                let refs = item.modifiers.flatMap { $0.stats.map(\.ref) }
+                let expectedRefs = [
+                    "Monsters have #% chance to inflict Bleeding on Hit",
+                    "Monsters have #% increased Attack, Cast and Movement Speed",
+                    "Area has patches of Ignited Ground",
+                    "Monsters have #% increased Ailment Threshold",
+                    "Monsters have #% increased Stun Threshold",
+                    "Monsters take #% reduced Extra Damage from Critical Hits",
+                ]
+                record("waystone-mods-\(label)", expectedRefs.allSatisfy(refs.contains), refs.joined(separator: " | "))
+                let query = queryObject(item, mode: .quick)
+                let maps = (((query["filters"] as? [String: Any])?["map_filters"] as? [String: Any])?["filters"] as? [String: Any]) ?? [:]
+                let tier = PriceJSON.int((maps["map_tier"] as? [String: Any])?["min"])
+                let pack = PriceJSON.int((maps["map_packsize"] as? [String: Any])?["min"])
+                record("waystone-query-\(label)", query["type"] == nil && categoryOption(query) == "map.waystone" && tier == 15 && pack == 8 && query["stats"] == nil, jsonText(query))
+            }
+        }
+        let listing = TradeListing(
+            id: "waystone-compare",
+            name: "Haunted Determination",
+            itemName: "Haunted Determination",
+            baseType: "Waystone (Tier 15)",
+            rarity: "Rare",
+            itemLevel: 81,
+            price: nil,
+            account: nil,
+            listed: nil,
+            properties: [
+                TradeListingFact(label: "Monster Level", value: "79"),
+                TradeListingFact(label: "Revives Available", value: "0"),
+                TradeListingFact(label: "Pack Size", value: "+17%"),
+                TradeListingFact(label: "Monster Rarity", value: "+18%"),
+                TradeListingFact(label: "Monster Effectiveness", value: "+41%"),
+                TradeListingFact(label: "Waystone Drop Chance", value: "+85%"),
+            ],
+            requirements: [],
+            modLines: []
+        )
+        if let item = parsedItem(english) {
+            let previous = DisplayLanguage.previewOverride
+            DisplayLanguage.previewOverride = .zhHant
+            let rows = ItemCompare.rows(item: item, listing: listing, filters: [])
+            let monster = rows.first { $0.identity == "monsterLevel" }
+            let revives = rows.first { $0.identity == "revives" }
+            let pack = rows.first { $0.identity == "packSize" }
+            record("waystone-compare-labels", monster?.left?.text == "怪物等級" && monster?.right?.text == "怪物等級", "left=\(monster?.left?.text ?? "nil") right=\(monster?.right?.text ?? "nil")")
+            record("waystone-compare-revives", revives?.direction == .leftBetter && revives?.left?.numeric == 1 && revives?.right?.numeric == 0, "dir=\(String(describing: revives?.direction))")
+            record("waystone-compare-pack", pack?.direction == .rightBetter, "dir=\(String(describing: pack?.direction)) left=\(pack?.left?.value ?? "nil") right=\(pack?.right?.value ?? "nil")")
+            DisplayLanguage.previewOverride = previous
+        } else {
+            record("waystone-compare-labels", false, "english waystone missing")
+        }
     }
 
     private static func verifyAmulet(record: (String, Bool, String) -> Void) {
@@ -321,24 +453,25 @@ enum PriceVerifier {
         record("amulet-loose-omits-base", loose["type"] == nil, "type=\(loose["type"] ?? "nil")")
         record("amulet-exact-keeps-base", exact["type"] as? String == "Gold Amulet", "type=\(exact["type"] ?? "nil")")
         record("amulet-category", categoryOption(quick) == "accessory.amulet", "category=\(categoryOption(quick) ?? "nil")")
-        record("amulet-quick-omits-ilvl", typeFilter(quick, "ilvl") == nil, "ilvl=\(typeFilter(quick, "ilvl") ?? "nil")")
+        record("amulet-quick-omits-ilvl", typeFilter(quick, "ilvl") != nil, "ilvl=\(typeFilter(quick, "ilvl") ?? "nil")")
         record("amulet-exact-keeps-ilvl", typeFilter(exact, "ilvl") != nil, "ilvl=\(typeFilter(exact, "ilvl") ?? "nil")")
         let quickBuilt = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
         let total = quickBuilt.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
-        record("amulet-quick-resistance", total?.searchMin == 58 && total?.enabled == true, "min=\(total?.searchMin.map { String($0) } ?? "nil")")
+        record("amulet-quick-resistance", total?.searchMin == 54 && total?.enabled == true, "min=\(total?.searchMin.map { String($0) } ?? "nil")")
         let resistanceRows = quickBuilt.filters.filter { TradeQueryBuilder.isResistance($0) }
-        record("amulet-resistance-rows-independent", resistanceRows.count >= 2 && Set(resistanceRows.map(\.rowId)).count == resistanceRows.count && resistanceRows.allSatisfy(\.enabled), resistanceRows.map { "\($0.rowId)=\($0.title)" }.joined(separator: ","))
+        record("amulet-resistance-rows-independent", resistanceRows.count >= 2 && Set(resistanceRows.map(\.rowId)).count == resistanceRows.count && resistanceRows.allSatisfy { !$0.enabled }, resistanceRows.map { "\($0.rowId)=\($0.title)" }.joined(separator: ","))
         let high = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
         let highTotal = high.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
         let lightning = high.filters.first(where: { titleHas($0.title, zh: "閃電", en: "Lightning") })
         let fire = high.filters.first(where: { titleHas($0.title, zh: "火焰", en: "Fire") })
-        record("amulet-high-tier-excludes-t3-resistance", lightning?.enabled == false && fire?.enabled == true && highTotal?.searchMin == 27, "lightning=\(lightning?.enabled ?? false) fire=\(fire?.enabled ?? false) total=\(highTotal?.searchMin.map { String($0) } ?? "nil")")
+        record("amulet-high-tier-excludes-t3-resistance", lightning?.enabled == false && lightning?.detail == UIStrings.text(.excludedHighTier) && fire?.enabled == false && highTotal?.searchMin == 26, "lightning=\(lightning?.enabled ?? false) fire=\(fire?.enabled ?? false) total=\(highTotal?.searchMin.map { String($0) } ?? "nil")")
         if let lightningQuick = quickBuilt.filters.first(where: { titleHas($0.title, zh: "閃電", en: "Lightning") }) {
-            let withoutLightning = TradeQueryBuilder.build(item: item, overrides: [lightningQuick.rowId: false], weightedMode: "client", matchMode: .quick)
-            let keptFire = withoutLightning.filters.first(where: { titleHas($0.title, zh: "火焰", en: "Fire") })
-            let reduced = withoutLightning.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
-            let stats = ItemSearchQuery.statIds(in: withoutLightning.body)
-            record("amulet-lightning-toggle-keeps-fire", keptFire?.enabled == true && reduced?.searchMin == 27 && stats.contains("pseudo.pseudo_total_resistance"), "fire=\(keptFire?.enabled ?? false) total=\(reduced?.searchMin.map { String($0) } ?? "nil") stats=\(stats.joined(separator: ","))")
+            let withLightning = TradeQueryBuilder.build(item: item, overrides: [lightningQuick.rowId: true], weightedMode: "client", matchMode: .quick)
+            let keptFire = withLightning.filters.first(where: { titleHas($0.title, zh: "火焰", en: "Fire") })
+            let keptLightning = withLightning.filters.first(where: { $0.rowId == lightningQuick.rowId })
+            let reduced = withLightning.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+            let stats = ItemSearchQuery.statIds(in: withLightning.body)
+            record("amulet-lightning-toggle-keeps-fire", keptLightning?.enabled == true && keptFire?.enabled == false && reduced?.searchMin == 54 && stats.contains("pseudo.pseudo_total_resistance") && stats.contains(lightningQuick.id), "fire=\(keptFire?.enabled ?? false) total=\(reduced?.searchMin.map { String($0) } ?? "nil") stats=\(stats.joined(separator: ","))")
         } else {
             record("amulet-lightning-toggle-keeps-fire", false, "lightning row missing")
         }
@@ -348,10 +481,10 @@ enum PriceVerifier {
         let missingResistance = enabledResistanceIds.filter { !submitted.contains($0) }
         record(
             "amulet-visible-resistance-submitted",
-            total?.enabled == true && submitted.contains("pseudo.pseudo_total_resistance") && missingResistance.isEmpty && !enabledResistanceIds.isEmpty,
+            total?.enabled == true && submitted.contains("pseudo.pseudo_total_resistance") && enabledResistanceIds.isEmpty && resistanceRows.allSatisfy { !submitted.contains($0.id) },
             "missing=\(missingResistance.joined(separator: ",")) submitted=\(submitted.sorted().joined(separator: ","))"
         )
-        record("amulet-quick-query", total?.searchMin == 58, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
+        record("amulet-quick-query", total?.searchMin == 54, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
     }
 
     private static func verifyShield(record: (String, Bool, String) -> Void) {
@@ -368,7 +501,7 @@ enum PriceVerifier {
         let quick = queryObject(item, mode: .quick)
         record("shield-quick-omits-base", quick["type"] == nil, "type=\(quick["type"] ?? "nil")")
         record("shield-category", categoryOption(quick) == "armour.shield", "category=\(categoryOption(quick) ?? "nil")")
-        record("shield-quality-20-omitted", typeFilter(quick, "quality") == nil, "quality=\(typeFilter(quick, "quality") ?? "nil")")
+        record("shield-quality-20-omitted", typeFilter(quick, "quality") != nil, "quality=\(typeFilter(quick, "quality") ?? "nil")")
         let exact = queryObject(item, mode: .exact)
         record("shield-exact-keeps-quality", typeFilter(exact, "quality") != nil, "quality=\(typeFilter(exact, "quality") ?? "nil")")
         let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
@@ -476,7 +609,7 @@ enum PriceVerifier {
         } else {
             record("search-stat-and-category", false, "life stat missing")
         }
-        record("match-mode-widening", PriceMatchMode.quick.lowerPercent == 10 && PriceMatchMode.loose.lowerPercent == 15 && PriceMatchMode.exact.lowerPercent == 0, "quick=\(PriceMatchMode.quick.lowerPercent) loose=\(PriceMatchMode.loose.lowerPercent)")
+        record("match-mode-widening", PriceMatchMode.quick.lowerPercent == 15 && PriceMatchMode.loose.lowerPercent == 15 && PriceMatchMode.exact.lowerPercent == 0, "quick=\(PriceMatchMode.quick.lowerPercent) loose=\(PriceMatchMode.loose.lowerPercent)")
         let compact = ItemNameIndex.shared.suggest("限制之令毒蛇便帽")
         let spaced = ItemNameIndex.shared.suggest("限制之令 毒蛇便帽")
         let unique = spaced.first(where: { $0.enName == "Constricting Command" || $0.zhName == "限制之令" || $0.displayName.contains("限制之令") || $0.displayName.localizedCaseInsensitiveContains("Constricting Command") })

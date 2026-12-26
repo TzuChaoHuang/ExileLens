@@ -368,6 +368,31 @@ enum PropertyIdentity {
         ("dps", ["Damage per Second", "每秒造成傷害"]),
         ("block", ["Chance to Block", "Block chance", "格擋率", "格擋機率"]),
         ("reload", ["Reload Time", "裝填時間"]),
+        ("spirit", ["Spirit", "精魂"]),
+        ("sockets", ["Sockets", "插槽"]),
+        ("stack", ["Stack Size", "堆疊數量"]),
+        ("gemLevel", ["Gem Level"]),
+        ("mapTier", ["Map Tier", "地圖 階級", "Waystone Tier", "換界石階級"]),
+        ("monsterLevel", ["Monster Level", "怪物等級"]),
+        ("revives", ["Revives Available", "可用的復活數"]),
+        ("packSize", ["Pack Size", "怪群大小"]),
+        ("itemRarity", ["Item Rarity", "物品稀有度"]),
+        ("monsterRarity", ["Monster Rarity", "怪物稀有度"]),
+        ("effectiveness", ["Monster Effectiveness", "怪物效能"]),
+        ("magicMonsters", ["Magic Monsters", "魔法怪物"]),
+        ("rareMonsters", ["Rare Monsters", "稀有怪物"]),
+        ("dropChance", ["Waystone Drop Chance", "換界石掉落機率"]),
+        ("areaLevel", ["Area Level", "區域等級"]),
+        ("corpseLevel", ["Corpse Level", "體 等級"]),
+        ("talismanTier", ["Talisman Tier", "魔符階級"]),
+        ("sentinelCharge", ["Charge", "充能"]),
+        ("charmSlots", ["Charm Slots", "護符欄位"]),
+        ("radius", ["Radius", "範圍"]),
+        ("trialCount", ["Number of Trials", "試煉數量"]),
+        ("wingsRevealed", ["Wings Revealed", "已揭露側廂"]),
+        ("heistTarget", ["Heist Target", "劫盜目標"]),
+        ("openRooms", ["Open Rooms", "開啟房間"]),
+        ("obstructedRooms", ["Obstructed Rooms", "受阻的房間"]),
         ("req.level", ["Level", "等級", "需求等級"]),
         ("req.str", ["Str", "Strength", "力量"]),
         ("req.dex", ["Dex", "Dexterity", "敏捷"]),
@@ -388,6 +413,7 @@ enum PropertyIdentity {
         case "quality": return UIStrings.text(.quality)
         case "dps": return UIStrings.text(.damagePerSecond)
         case "reload": return UIStrings.text(.reloadTime)
+        case "gemLevel": return DisplayLanguage.current == .english ? "Gem Level" : "寶石等級"
         case "req.level": return UIStrings.text(.requiredLevel)
         case "req.str": return UIStrings.text(.strength)
         case "req.dex": return UIStrings.text(.dexterity)
@@ -408,7 +434,7 @@ enum PropertyIdentity {
         switch identity {
         case "req.level", "req.str", "req.dex", "req.int":
             return false
-        case "physical", "fire", "cold", "lightning", "chaos", "elemental", "crit", "aps", "armour", "evasion", "energyShield", "quality", "itemLevel", "block":
+        case "physical", "fire", "cold", "lightning", "chaos", "elemental", "crit", "aps", "armour", "evasion", "energyShield", "ward", "quality", "itemLevel", "block", "dps", "spirit", "sockets", "gemLevel", "mapTier", "monsterLevel", "revives", "packSize", "itemRarity", "monsterRarity", "effectiveness", "magicMonsters", "rareMonsters", "dropChance", "areaLevel", "corpseLevel", "talismanTier", "sentinelCharge", "charmSlots", "radius", "trialCount", "wingsRevealed", "openRooms":
             return true
         case "reload":
             return false

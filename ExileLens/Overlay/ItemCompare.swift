@@ -49,7 +49,7 @@ enum ItemCompare {
 
     private static func propertyRows(item: ParsedItemResult, listing: TradeListing) -> [CompareRow] {
         var left = leftProperties(item)
-        var right = rightProperties(listing)
+        var right = rightProperties(listing, item: item)
         var rows: [CompareRow] = []
         var usedRight = Set<String>()
         for property in left {
@@ -149,7 +149,7 @@ enum ItemCompare {
             if requires.int > 0 { add("req.int", UIStrings.text(.intelligence), String(requires.int)) }
         }
         for property in ItemClipboardFacts.rows(from: item.rawText) {
-            guard let identity = PropertyIdentity.id(for: property.label),
+            guard let identity = propertyIdentity(property.label, item: item),
                   identity != "itemLevel", identity != "quality" else { continue }
             add(identity, PropertyIdentity.label(identity), ItemClipboardFacts.displayedValue(property.value))
         }
@@ -159,7 +159,7 @@ enum ItemCompare {
         return rows
     }
 
-    private static func rightProperties(_ listing: TradeListing) -> [(identity: String, side: CompareSide)] {
+    private static func rightProperties(_ listing: TradeListing, item: ParsedItemResult) -> [(identity: String, side: CompareSide)] {
         var rows: [(String, CompareSide)] = []
         func add(_ identity: String, _ label: String, _ value: String) {
             rows.append((identity, CompareSide(
@@ -184,10 +184,26 @@ enum ItemCompare {
             add(identity, PropertyIdentity.id(for: fact.label) == nil ? ItemTranslator.requirementLabel(fact.label) : PropertyIdentity.label(identity), fact.value)
         }
         for fact in listing.properties {
-            let identity = PropertyIdentity.id(for: fact.label) ?? "prop:\(fact.label)"
-            add(identity, ItemTranslator.propertyLabel(fact.label), ItemClipboardFacts.displayedValue(fact.value))
+            let identity = listingIdentity(fact.label, item: item)
+            let label = identity.hasPrefix("prop:") ? ItemTranslator.propertyLabel(fact.label) : PropertyIdentity.label(identity)
+            add(identity, label, ItemClipboardFacts.displayedValue(fact.value))
         }
         return rows
+    }
+
+    private static func propertyIdentity(_ label: String, item: ParsedItemResult) -> String? {
+        if isGem(item), label == "Level" || label == "等級" { return "gemLevel" }
+        if ItemClipboardFacts.accepts(label), label.hasPrefix("Quality") || label.hasPrefix("品質") { return "quality" }
+        return PropertyIdentity.id(for: label)
+    }
+
+    private static func listingIdentity(_ label: String, item: ParsedItemResult) -> String {
+        if isGem(item), label == "Level" || label == "等級" { return "gemLevel" }
+        return PropertyIdentity.id(for: label) ?? "prop:\(label)"
+    }
+
+    private static func isGem(_ item: ParsedItemResult) -> Bool {
+        item.category == "Gem" || item.category == "Support Gem" || item.category == "Meta Gem" || item.category == "UncutSkillGem"
     }
 
     private static func leftValue(_ stat: ParsedStatLine) -> String {

@@ -304,8 +304,12 @@ final class ItemCheckView: NSView {
                 if requires.dex > 0 { addFact(UIStrings.text(.dexterity), String(requires.dex), to: content) }
                 if requires.int > 0 { addFact(UIStrings.text(.intelligence), String(requires.int), to: content) }
             }
-            for property in ItemClipboardFacts.rows(from: item.rawText) where property.label != "物品等級" && property.label != "Item Level" && property.label != "品質" && property.label != "Quality" {
-                addFact(ItemTranslator.propertyLabel(property.label), ItemClipboardFacts.displayedValue(property.value), to: content)
+            for property in ItemClipboardFacts.rows(from: item.rawText) {
+                let identity = PropertyIdentity.id(for: property.label)
+                if identity == "itemLevel" || identity == "quality" || property.label.hasPrefix("Quality") || property.label.hasPrefix("品質") { continue }
+                let gemLevel = (item.category == "Gem" || item.category == "Support Gem" || item.category == "Meta Gem" || item.category == "UncutSkillGem") && (property.label == "Level" || property.label == "等級")
+                let label = gemLevel ? PropertyIdentity.label("gemLevel") : ItemTranslator.propertyLabel(property.label)
+                addFact(label, ItemClipboardFacts.displayedValue(property.value), to: content)
             }
             if let quality = item.quality { addFact(UIStrings.text(.quality), "\(quality)%", to: content) }
             if let stackSize = item.stackSize { addFact(UIStrings.text(.stack), "\(stackSize.value) / \(stackSize.max)", to: content) }

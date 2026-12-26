@@ -31,5 +31,6 @@ ExileLens 本身採用 GPL-3.0-or-later。見 [LICENSE](LICENSE)。
 
 - Framework：`Vendor/Sparkle.framework`
 - 授權全文：[Vendor/Sparkle-LICENSE.txt](Vendor/Sparkle-LICENSE.txt)
+- 發佈的 App 會把這份完整授權全文，包括外部授權聲明，放在 `ExileLens.app/Contents/Resources/Sparkle-LICENSE.txt`。
 
 上述既有授權檔都保留在原處。
