@@ -13,18 +13,18 @@
 這次版本設定的目前儲存庫狀態：
 
 - `develop` 放持續開發。目前的 develop 建置是 `0.4.17-dev.28` build `28`。
-- `main` 放已確認的穩定版 `0.4.16` build `23`。
+- `main` 放已確認的穩定版 `0.4.17` build `29`。
 - 名為 `release` 的分支仍因先前設定而存在。文件記載的專案規則是 `develop` 加 `main`。
 
 ## 版本規則
 
 已確認的版本使用單純版本號與整數 build。目前的穩定版：
 
-- 顯示版本（`CFBundleShortVersionString`）：`0.4.16`
-- Build（`CFBundleVersion`）：`23`
-- `main` 上的 Git 標籤：`v0.4.16`
+- 顯示版本（`CFBundleShortVersionString`）：`0.4.17`
+- Build（`CFBundleVersion`）：`29`
+- `main` 上的 Git 標籤：`v0.4.17`
 - GitHub 發行：穩定版
-- 壓縮檔名：`ExileLens-0.4.16.app.zip`
+- 壓縮檔名：`ExileLens-0.4.17.app.zip`
 
 develop 建置使用預發行後綴加上 build 號：
 
@@ -33,9 +33,9 @@ develop 建置使用預發行後綴加上 build 號：
 - Git 標籤與 GitHub 預發行：`v0.4.17-dev.28`
 - 壓縮檔名：`ExileLens-0.4.17-dev.28.app.zip`
 
-`-dev.28` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。develop build `28` 比穩定版 `0.4.16` build `23` 新。develop 建置繼續讀取 develop appcast。
+`-dev.28` 表示這是 develop 預發行。每次發佈的 develop 或正式建置都會增加 `CFBundleVersion`，讓 Sparkle 能比較更新。穩定版 build `29` 比 develop build `28` 新。develop 建置繼續讀取 develop appcast。
 
-develop 建置使用 ExileLens Develop Signing 憑證簽名。公開憑證是 `Signing/exilelens-develop.crt`，SHA-256 為 `31:D3:90:3D:08:BE:F9:9A:50:CF:FD:27:CA:DA:B5:31:7E:A3:3C:1C:59:5C:0E:C7:C1:6C:16:80:2D:24:4F:16`。對應的私鑰不存放在這個儲存庫。穩定版建置仍使用 ad-hoc 簽名。
+develop 與穩定版建置都使用 ExileLens Develop Signing 憑證簽名。公開憑證是 `Signing/exilelens-develop.crt`，SHA-256 為 `31:D3:90:3D:08:BE:F9:9A:50:CF:FD:27:CA:DA:B5:31:7E:A3:3C:1C:59:5C:0E:C7:C1:6C:16:80:2D:24:4F:16`。對應的私鑰不存放在這個儲存庫。穩定版建置在找不到該憑證身分時會失敗，因此發佈的穩定版不會使用 ad-hoc 簽名。
 
 ## 更新通道
 
@@ -53,4 +53,4 @@ Sparkle 公鑰（`SUPublicEDKey`）：`ZGpQiCItY11+4btPWmfEf+Kyj0PFQGn0vFzhIVWEp
 
 Sparkle 2.11.1 放在 `Vendor/Sparkle.framework`。授權全文在 `Vendor/Sparkle-LICENSE.txt`。發佈的 App 會把這份完整授權全文放在 `ExileLens.app/Contents/Resources/Sparkle-LICENSE.txt`。
 
-`main` 上目前的穩定版是 `0.4.16` build `23`。穩定版建置讀取 release appcast：`https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-release/appcast.xml`。
+`main` 上目前的穩定版是 `0.4.17` build `29`。穩定版建置讀取 release appcast：`https://github.com/TzuChaoHuang/ExileLens/releases/download/appcast-release/appcast.xml`。

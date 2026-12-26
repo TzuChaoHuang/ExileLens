@@ -29,8 +29,8 @@ Simulated copy needs Accessibility permission.
 The current stable release is published on GitHub:
 
 - Releases: https://github.com/TzuChaoHuang/ExileLens/releases
-- Current stable release: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.16
-- Current stable zip: `ExileLens-0.4.16.app.zip`
+- Current stable release: https://github.com/TzuChaoHuang/ExileLens/releases/tag/v0.4.17
+- Current stable zip: `ExileLens-0.4.17.app.zip`
 
 Develop builds are published as GitHub prereleases:
 
@@ -39,7 +39,7 @@ Develop builds are published as GitHub prereleases:
 
 The repository is public. Downloading a release does not require signing in to GitHub.
 
-Develop builds are signed with the ExileLens Develop Signing certificate, so a later develop update keeps the same code identity and can keep Accessibility permission. The public certificate is `Signing/exilelens-develop.crt`. Stable builds stay ad-hoc. Neither channel is notarized. If Gatekeeper blocks the app, right-click it and choose Open, or clear the quarantine attribute:
+Develop and stable builds are signed with the ExileLens Develop Signing certificate, so a later update on the same channel keeps the same code identity and can keep Accessibility permission. The public certificate is `Signing/exilelens-develop.crt`. A stable build fails if that certificate identity is unavailable. Neither channel is notarized. If Gatekeeper blocks the app, right-click it and choose Open, or clear the quarantine attribute:
 
 ```bash
 xattr -dr com.apple.quarantine /path/to/ExileLens.app
@@ -78,7 +78,7 @@ The older phase 0 probe app is still in the repository:
 
 Develop builds use a prerelease version such as `0.4.17-dev.28`. See [VERSIONS.md](VERSIONS.md).
 
-`./Scripts/build-overlay.sh` signs a develop build with ExileLens Develop Signing when that identity is already in the keychain, or when `EXILELENS_DEVELOP_SIGNING_KEY` points at the private key outside this repository. The private key is not stored here. Without the key, a local develop build falls back to ad-hoc signing and says so.
+`./Scripts/build-overlay.sh` signs a develop or stable build with ExileLens Develop Signing when that identity is already in the keychain, or when `EXILELENS_DEVELOP_SIGNING_KEY` points at the private key outside this repository. The private key is not stored here. Without the key, a local develop build falls back to ad-hoc signing and says so. A stable build fails instead of falling back to ad-hoc.
 
 ## Checks
 

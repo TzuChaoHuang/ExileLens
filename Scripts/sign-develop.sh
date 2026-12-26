@@ -1,5 +1,6 @@
 #!/bin/bash
-# Sign a develop ExileLens.app with the fixed ExileLens Develop Signing certificate.
+# Sign an ExileLens.app with the fixed ExileLens Develop Signing certificate.
+# Develop and stable builds both use this identity so later updates keep Accessibility permission.
 # The private key is never read from the repository. Provide it through the
 # login keychain, or with EXILELENS_DEVELOP_SIGNING_KEY pointing at a key file
 # outside this repository.
@@ -157,5 +158,5 @@ do
   fi
 done
 
-echo "Signed develop app with $IDENTITY_NAME"
+echo "Signed app with $IDENTITY_NAME"
 echo "$designated"

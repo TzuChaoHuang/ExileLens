@@ -37,9 +37,13 @@ cp -R "$APP_SRC" "$ROOT/dist/ExileLens.app"
 CHANNEL="$(/usr/libexec/PlistBuddy -c 'Print :ExileLensUpdateChannel' "$ROOT/dist/ExileLens.app/Contents/Info.plist")"
 if [[ "$CHANNEL" == "develop" ]]; then
   "$ROOT/Scripts/sign-develop.sh" "$ROOT/dist/ExileLens.app"
+elif [[ "$CHANNEL" == "release" ]]; then
+  # Stable builds use the same fixed certificate so later stable updates keep Accessibility permission.
+  # Fail instead of falling back to ad-hoc if that identity is unavailable.
+  EXILELENS_REQUIRE_DEVELOP_SIGNING=1 "$ROOT/Scripts/sign-develop.sh" "$ROOT/dist/ExileLens.app"
 else
-  # Stable and other non-develop builds stay ad-hoc.
-  codesign --force --deep --sign - --timestamp=none "$ROOT/dist/ExileLens.app"
+  echo "error: unknown update channel ${CHANNEL:-missing}" >&2
+  exit 1
 fi
 
 echo
