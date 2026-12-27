@@ -73,6 +73,7 @@
 		EBF3B4B70E4F93A95A2C63B4 /* FuzzyMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13B07BFD24185559FC548382 /* FuzzyMatch.swift */; };
 		ED0245D23D20589F5A365F86 /* ItemNameIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = E717C0A44D913D633EDC95F6 /* ItemNameIndex.swift */; };
 		EEA13E327714E0ADD5C3F067 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04F5DA869F268312A5FDF5C4 /* ClipboardService.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* ListingMarket.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* ListingMarket.swift */; };
 		F75FE975220E461EEBF0F515 /* ListingMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4146FE0993FE5607A6EB601 /* ListingMatch.swift */; };
 		F8C1148B676E7A0BADAF315E /* TradeWebFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 295923D4581579F2BE620BEF /* TradeWebFetcher.swift */; };
 /* End PBXBuildFile section */
@@ -141,6 +142,7 @@
 		9528CC979373AC18F45110FC /* ItemClipboardFacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemClipboardFacts.swift; sourceTree = "<group>"; };
 		98D53D7FFED32F50BFA32E9C /* PriceCheckService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceCheckService.swift; sourceTree = "<group>"; };
 		A4146FE0993FE5607A6EB601 /* ListingMatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingMatch.swift; sourceTree = "<group>"; };
+		B2C3D4E5F60718293A4B5C6D /* ListingMarket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingMarket.swift; sourceTree = "<group>"; };
 		A80B12E2B8D945A24F810029 /* PriceVerifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceVerifier.swift; sourceTree = "<group>"; };
 		A8C8B1FBE62EFCDB50046339 /* TradeItemSupplement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradeItemSupplement.swift; sourceTree = "<group>"; };
 		AB559EF41018EF2D96B607E9 /* KeystrokeSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeystrokeSender.swift; sourceTree = "<group>"; };
@@ -191,6 +193,7 @@
 				13B07BFD24185559FC548382 /* FuzzyMatch.swift */,
 				E717C0A44D913D633EDC95F6 /* ItemNameIndex.swift */,
 				78D662C41EAF98D504AE3C16 /* ItemSearchQuery.swift */,
+				B2C3D4E5F60718293A4B5C6D /* ListingMarket.swift */,
 				A4146FE0993FE5607A6EB601 /* ListingMatch.swift */,
 				8F9310F9A1835F9FAFF3C6BD /* OfficialTradeData.swift */,
 				98D53D7FFED32F50BFA32E9C /* PriceCheckService.swift */,
@@ -478,6 +481,7 @@
 				717FBD44809E199B39F58955 /* ItemTranslator.swift in Sources */,
 				43E604A276FBAD086735D9BB /* KeystrokeSender.swift in Sources */,
 				401DCD2DA5268B8412657374 /* LanguageChooserWindowController.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* ListingMarket.swift in Sources */,
 				F75FE975220E461EEBF0F515 /* ListingMatch.swift in Sources */,
 				4C19396A9FB3E5B273F0E405 /* NetworkCheckWindowController.swift in Sources */,
 				829F51D52337DDC457792D63 /* OfficialTradeData.swift in Sources */,
