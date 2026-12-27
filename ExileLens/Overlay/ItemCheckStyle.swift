@@ -12,6 +12,7 @@ enum ItemCheckStyle {
     static let positive = NSColor(calibratedRed: 0.56, green: 0.72, blue: 0.46, alpha: 1)
     static let negative = NSColor(calibratedRed: 0.74, green: 0.46, blue: 0.42, alpha: 1)
     static let badgeFill = NSColor(calibratedRed: 0.20, green: 0.18, blue: 0.12, alpha: 1)
+    static let pseudo = NSColor(calibratedRed: 0.42, green: 0.62, blue: 0.86, alpha: 1)
 
     static func serif(_ size: CGFloat, weight: NSFont.Weight = .semibold) -> NSFont {
         let base = NSFont.systemFont(ofSize: size, weight: weight)

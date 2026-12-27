@@ -27,6 +27,9 @@ enum ItemCompare {
     static func rows(item: ParsedItemResult, listing: TradeListing, filters: [PriceFilterRow]) -> [CompareRow] {
         var rows: [CompareRow] = []
         rows.append(contentsOf: propertyRows(item: item, listing: listing))
+        if let resistance = totalResistanceRow(item: item, listing: listing) {
+            rows.append(resistance)
+        }
         rows.append(contentsOf: modifierRows(item: item, listing: listing, filters: filters))
         return rows.map(withDirection)
     }
@@ -61,6 +64,37 @@ enum ItemCompare {
             rows.append(CompareRow(identity: property.identity, left: nil, right: property.side, direction: nil))
         }
         return rows
+    }
+
+    private static func totalResistanceRow(item: ParsedItemResult, listing: TradeListing) -> CompareRow? {
+        let leftTotal = ResistanceMath.itemTotal(item)
+        let rightTotal = ResistanceMath.listingTotal(listing)
+        guard leftTotal != nil || rightTotal != nil else { return nil }
+        let left = leftTotal.map { total in
+            CompareSide(
+                tier: UIStrings.text(.statPseudo),
+                text: UIStrings.text(.totalResistance),
+                value: "\(ItemCheckStyle.format(total))%",
+                bound: "",
+                filterIds: [],
+                enabled: true,
+                numeric: total,
+                betterHigh: true
+            )
+        }
+        let right = rightTotal.map { total in
+            CompareSide(
+                tier: UIStrings.text(.statPseudo),
+                text: UIStrings.text(.totalResistance),
+                value: "\(ItemCheckStyle.format(total))%",
+                bound: "",
+                filterIds: [],
+                enabled: true,
+                numeric: total,
+                betterHigh: true
+            )
+        }
+        return CompareRow(identity: "totalResistance", left: left, right: right, direction: nil)
     }
 
     private static func modifierRows(item: ParsedItemResult, listing: TradeListing, filters: [PriceFilterRow]) -> [CompareRow] {

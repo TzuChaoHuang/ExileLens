@@ -169,6 +169,12 @@ enum UIStrings {
         case statusFilter
         case calculatedResistance
         case totalResistance
+        case pseudoTotalResistanceTitle
+        case pseudoChaosResistanceTitle
+        case foldedResistanceLines
+        case foldedResistanceLine
+        case foldResistancesShow
+        case foldResistancesHide
         case statAllAttributes
         case statAttributeTotal
         case statSkillGem
@@ -472,6 +478,12 @@ enum UIStrings {
             case .statusFilter: return "狀態"
             case .calculatedResistance: return "計算總抗性"
             case .totalResistance: return "總抗性"
+            case .pseudoTotalResistanceTitle: return "+%@%% 總抗性"
+            case .pseudoChaosResistanceTitle: return "+#%% 混沌抗性"
+            case .foldedResistanceLines: return "· %d 條已摺疊"
+            case .foldedResistanceLine: return "· %d 條已摺疊"
+            case .foldResistancesShow: return "展開這條合計所取代的抗性詞綴，每一條都可以重新打開"
+            case .foldResistancesHide: return "收合這條合計所取代的抗性詞綴"
             case .statAllAttributes: return "全部"
             case .statAttributeTotal: return "合計"
             case .statSkillGem: return "技能寶石"
@@ -777,6 +789,12 @@ enum UIStrings {
             case .statusFilter: return "Status"
             case .calculatedResistance: return "Calculated total resistance"
             case .totalResistance: return "Total resistance"
+            case .pseudoTotalResistanceTitle: return "+%@%% total Resistance"
+            case .pseudoChaosResistanceTitle: return "+#%% to Chaos Resistance"
+            case .foldedResistanceLines: return "· %d folded lines"
+            case .foldedResistanceLine: return "· %d folded line"
+            case .foldResistancesShow: return "Show the lines this replaces (each can be turned back on)"
+            case .foldResistancesHide: return "Hide the lines this replaces"
             case .statAllAttributes: return "All"
             case .statAttributeTotal: return "Total"
             case .statSkillGem: return "Skill gem"

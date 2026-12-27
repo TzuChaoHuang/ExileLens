@@ -485,6 +485,40 @@ enum PriceVerifier {
             "missing=\(missingResistance.joined(separator: ",")) submitted=\(submitted.sorted().joined(separator: ","))"
         )
         record("amulet-quick-query", total?.searchMin == 54, jsonText(quick) + " enabled=\(enabled.map(\.title).joined(separator: ","))")
+        record("amulet-item-resistance-total", ResistanceMath.itemTotal(item) == 64, "total=\(ResistanceMath.itemTotal(item).map { String($0) } ?? "nil")")
+        record("amulet-search-resistance-total", ResistanceMath.searchTotal(item: item, filters: quickBuilt.filters) == 64, "total=\(ResistanceMath.searchTotal(item: item, filters: quickBuilt.filters).map { String($0) } ?? "nil")")
+        let listing = TradeListing(
+            id: "amulet-compare",
+            name: "Gold Amulet",
+            itemName: "",
+            baseType: "Gold Amulet",
+            rarity: "Rare",
+            itemLevel: 80,
+            price: nil,
+            account: nil,
+            listed: nil,
+            properties: [],
+            requirements: [],
+            modLines: [
+                TradeListingMod(text: "+20% to Fire Resistance", hash: "stat.explicit.stat_3372524247", tradeId: "explicit.stat_3372524247"),
+                TradeListingMod(text: "+10% to all Elemental Resistances", hash: "stat.explicit.stat_2901986750", tradeId: "explicit.stat_2901986750"),
+            ]
+        )
+        let compareRows = ItemCompare.rows(item: item, listing: listing, filters: quickBuilt.filters)
+        let resistanceCompare = compareRows.first { $0.identity == "totalResistance" }
+        record(
+            "amulet-compare-total-resistance",
+            ResistanceMath.listingTotal(listing) == 50
+                && resistanceCompare?.left?.numeric == 64
+                && resistanceCompare?.right?.numeric == 50
+                && resistanceCompare?.direction == .leftBetter,
+            "listing=\(ResistanceMath.listingTotal(listing).map { String($0) } ?? "nil") left=\(resistanceCompare?.left?.numeric.map { String($0) } ?? "nil") right=\(resistanceCompare?.right?.numeric.map { String($0) } ?? "nil") dir=\(String(describing: resistanceCompare?.direction))"
+        )
+        record(
+            "amulet-compare-keeps-resistance-lines",
+            compareRows.contains { $0.left?.text.contains("閃電") == true || $0.left?.text.localizedCaseInsensitiveContains("Lightning") == true },
+            compareRows.compactMap(\.left?.text).joined(separator: " | ")
+        )
     }
 
     private static func verifyShield(record: (String, Bool, String) -> Void) {

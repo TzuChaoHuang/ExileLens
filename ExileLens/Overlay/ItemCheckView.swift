@@ -15,6 +15,7 @@ final class ItemCheckView: NSView {
     private var fixtureNote: String?
     private var resultsStale = false
     private var highTierOnly = false
+    private var resistanceFoldOpen = false
 
     var onToggleFilters: (([String]) -> Void)?
     var onResearch: (() -> Void)?
@@ -120,6 +121,7 @@ final class ItemCheckView: NSView {
         selectedListingID = nil
         fixtureNote = nil
         resultsStale = false
+        resistanceFoldOpen = false
         render()
     }
 
@@ -313,10 +315,11 @@ final class ItemCheckView: NSView {
             }
             if let quality = item.quality { addFact(UIStrings.text(.quality), "\(quality)%", to: content) }
             if let stackSize = item.stackSize { addFact(UIStrings.text(.stack), "\(stackSize.value) / \(stackSize.max)", to: content) }
-            for row in filters where row.modifierIndex == nil && (row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.") || row.id.hasPrefix("pseudo.")) {
+            for row in filters where row.modifierIndex == nil && (row.id.hasPrefix("equipment.") || row.id.hasPrefix("type.")) {
                 addFull(conditionRow(row), to: content)
             }
 
+            let foldedKeys = resistanceStatKeys()
             if item.modifiers.isEmpty {
                 addFull(ItemCheckStyle.label(UIStrings.text(.noModifiers), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted), to: content)
             } else {
@@ -325,6 +328,7 @@ final class ItemCheckView: NSView {
                         addFull(modifierFallback(modifier), to: content)
                     }
                     for (statIndex, stat) in modifier.stats.enumerated() {
+                        if foldedKeys.contains("\(modifierIndex).\(statIndex)") { continue }
                         addFull(attributeRow(modifier: modifier, stat: stat, modifierIndex: modifierIndex, statIndex: statIndex), to: content)
                     }
                 }
@@ -334,6 +338,10 @@ final class ItemCheckView: NSView {
                 for unknown in item.unknownModifiers {
                     addFull(ItemCheckStyle.label(ItemTranslator.displayedUnknown(unknown.text), font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted, wrap: true), to: content)
                 }
+            }
+
+            for view in resistanceGroupViews(item: item) {
+                addFull(view, to: content)
             }
         }
 
@@ -592,6 +600,121 @@ final class ItemCheckView: NSView {
                 .foregroundColor: button.isEnabled ? ItemCheckStyle.text : ItemCheckStyle.faint,
             ]
         )
+    }
+
+    private func resistanceStatKeys() -> Set<String> {
+        Set(filters.compactMap { row -> String? in
+            guard TradeQueryBuilder.isResistance(row), let modifierIndex = row.modifierIndex, let statIndex = row.statIndex else { return nil }
+            return "\(modifierIndex).\(statIndex)"
+        })
+    }
+
+    private func resistanceGroupViews(item: ParsedItemResult) -> [NSView] {
+        guard let total = filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" }) else { return [] }
+        let folded = filters.filter { TradeQueryBuilder.isResistance($0) }
+        var views: [NSView] = [pseudoResistanceRow(item: item, filter: total, foldedCount: folded.count)]
+        if let chaos = filters.first(where: { $0.rowId == "pseudo.pseudo_total_chaos_resistance" }) {
+            views.append(pseudoChaosRow(chaos))
+        }
+        if resistanceFoldOpen {
+            for row in folded {
+                guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
+                      item.modifiers.indices.contains(modifierIndex),
+                      item.modifiers[modifierIndex].stats.indices.contains(statIndex) else { continue }
+                let modifier = item.modifiers[modifierIndex]
+                let stat = modifier.stats[statIndex]
+                views.append(indented(attributeRow(modifier: modifier, stat: stat, modifierIndex: modifierIndex, statIndex: statIndex)))
+            }
+        }
+        return views
+    }
+
+    private func pseudoResistanceRow(item: ParsedItemResult, filter: PriceFilterRow, foldedCount: Int) -> NSView {
+        let total = ResistanceMath.searchTotal(item: item, filters: filters) ?? ResistanceMath.itemTotal(item) ?? 0
+        let title = UIStrings.format(.pseudoTotalResistanceTitle, ItemCheckStyle.format(total))
+        let mark = ItemCheckStyle.label(UIStrings.text(.statPseudo), font: .systemFont(ofSize: 11, weight: .semibold), color: filter.enabled ? ItemCheckStyle.pseudo : ItemCheckStyle.faint)
+        mark.alignment = .center
+        mark.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        let text = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: filter.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        text.alignment = .center
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let value = ItemCheckStyle.label("\(ItemCheckStyle.format(total))%", font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: ItemCheckStyle.muted)
+        value.alignment = .right
+        value.widthAnchor.constraint(equalToConstant: 86).isActive = true
+        let bound = ItemCheckStyle.label(boundText(filter), font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: filter.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        bound.alignment = .right
+        bound.widthAnchor.constraint(equalToConstant: 62).isActive = true
+        let row = ClickRow(views: [mark, text, value, bound])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.distribution = .fill
+        row.enabledLook = filter.enabled
+        row.pseudoLook = true
+        row.toolTip = filter.enabled ? UIStrings.text(.disableFilter) : UIStrings.text(.enableFilter)
+        row.setAccessibilityLabel(title)
+        row.onClick = { [weak self] in
+            self?.onToggleFilters?([filter.rowId])
+        }
+        guard foldedCount > 0 else { return row }
+        let wrap = NSStackView(views: [row, foldButton(count: foldedCount)])
+        wrap.orientation = .horizontal
+        wrap.alignment = .centerY
+        wrap.spacing = 6
+        row.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return wrap
+    }
+
+    private func pseudoChaosRow(_ filter: PriceFilterRow) -> NSView {
+        let title = UIStrings.text(.pseudoChaosResistanceTitle)
+        let mark = ItemCheckStyle.label(UIStrings.text(.statPseudo), font: .systemFont(ofSize: 11, weight: .semibold), color: filter.enabled ? ItemCheckStyle.pseudo : ItemCheckStyle.faint)
+        mark.alignment = .center
+        mark.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        let text = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: filter.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
+        text.alignment = .center
+        let bound = ItemCheckStyle.label(boundText(filter), font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: filter.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
+        bound.alignment = .right
+        let row = ClickRow(views: [mark, text, NSView(), bound])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.enabledLook = filter.enabled
+        row.pseudoLook = true
+        row.toolTip = filter.enabled ? UIStrings.text(.disableFilter) : UIStrings.text(.enableFilter)
+        row.setAccessibilityLabel(title)
+        row.onClick = { [weak self] in
+            self?.onToggleFilters?([filter.rowId])
+        }
+        return row
+    }
+
+    private func foldButton(count: Int) -> NSButton {
+        let title = count == 1
+            ? UIStrings.format(.foldedResistanceLine, count)
+            : UIStrings.format(.foldedResistanceLines, count)
+        let button = NSButton(title: resistanceFoldOpen ? "\(title) ▴" : "\(title) ▾", target: self, action: #selector(toggleResistanceFold))
+        button.isBordered = false
+        button.font = .systemFont(ofSize: 11)
+        button.contentTintColor = ItemCheckStyle.pseudo
+        button.toolTip = UIStrings.text(resistanceFoldOpen ? .foldResistancesHide : .foldResistancesShow)
+        button.setAccessibilityLabel(button.toolTip ?? title)
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        return button
+    }
+
+    private func indented(_ view: NSView) -> NSView {
+        let wrap = NSStackView(views: [view])
+        wrap.orientation = .vertical
+        wrap.alignment = .leading
+        wrap.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 0)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.widthAnchor.constraint(equalTo: wrap.widthAnchor, constant: -16).isActive = true
+        return wrap
+    }
+
+    @objc private func toggleResistanceFold() {
+        resistanceFoldOpen.toggle()
+        render()
     }
 
     private func conditionRow(_ filter: PriceFilterRow) -> NSView {
@@ -883,6 +1006,9 @@ final class ClickRow: NSStackView {
     var enabledLook = true {
         didSet { refreshBackground() }
     }
+    var pseudoLook = false {
+        didSet { refreshBackground() }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -913,10 +1039,34 @@ final class ClickRow: NSStackView {
         layer?.cornerRadius = 4
         if selected {
             layer?.backgroundColor = ItemCheckStyle.gold.withAlphaComponent(0.16).cgColor
+        } else if pseudoLook {
+            layer?.backgroundColor = ItemCheckStyle.pseudo.withAlphaComponent(enabledLook ? 0.08 : 0.03).cgColor
         } else if !enabledLook {
             layer?.backgroundColor = NSColor.clear.cgColor
         } else {
             layer?.backgroundColor = NSColor.clear.cgColor
+        }
+        if pseudoLook {
+            layer?.borderWidth = 0
+            addPseudoEdge()
+        } else {
+            layer?.sublayers?.removeAll(where: { $0.name == "pseudo-edge" })
+        }
+    }
+
+    private func addPseudoEdge() {
+        layer?.sublayers?.removeAll(where: { $0.name == "pseudo-edge" })
+        let edge = CALayer()
+        edge.name = "pseudo-edge"
+        edge.backgroundColor = ItemCheckStyle.pseudo.withAlphaComponent(enabledLook ? 0.85 : 0.35).cgColor
+        edge.frame = CGRect(x: 0, y: 0, width: 2, height: max(bounds.height, 22))
+        layer?.addSublayer(edge)
+    }
+
+    override func layout() {
+        super.layout()
+        if pseudoLook {
+            layer?.sublayers?.first(where: { $0.name == "pseudo-edge" })?.frame = CGRect(x: 0, y: 0, width: 2, height: bounds.height)
         }
     }
 }

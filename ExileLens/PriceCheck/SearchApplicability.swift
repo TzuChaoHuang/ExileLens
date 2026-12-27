@@ -119,4 +119,62 @@ enum ResistanceMath {
         guard let minimum, let rule = rules[hash(of: tradeId)] else { return 0 }
         return minimum * rule.mult
     }
+
+    static func itemTotal(_ item: ParsedItemResult) -> Double? {
+        var total = 0.0
+        var any = false
+        for modifier in item.modifiers {
+            if modifier.type == "rune" || modifier.type == "added-rune" { continue }
+            for stat in modifier.stats {
+                guard let rule = rule(for: stat), let value = stat.roll?.value else { continue }
+                total += value * rule.mult
+                any = true
+            }
+        }
+        return any ? total.rounded() : nil
+    }
+
+    static func searchTotal(item: ParsedItemResult, filters: [PriceFilterRow]) -> Double? {
+        var total = 0.0
+        var any = false
+        for row in filters where TradeQueryBuilder.isResistance(row) && row.detail != UIStrings.text(.excludedHighTier) {
+            guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
+                  item.modifiers.indices.contains(modifierIndex),
+                  item.modifiers[modifierIndex].stats.indices.contains(statIndex),
+                  let value = item.modifiers[modifierIndex].stats[statIndex].roll?.value,
+                  let rule = rules[hash(of: row.id)] else { continue }
+            total += value * rule.mult
+            any = true
+        }
+        return any ? total.rounded() : nil
+    }
+
+    static func listingTotal(_ listing: TradeListing) -> Double? {
+        var total = 0.0
+        var any = false
+        for mod in listing.modLines {
+            if mod.kind == "rune" { continue }
+            guard let rule = listingRule(mod), let value = ListingMatch.comparableValue(in: mod.text) else { continue }
+            total += value * rule.mult
+            any = true
+        }
+        return any ? total.rounded() : nil
+    }
+
+    static func rule(for stat: ParsedStatLine) -> (mult: Double, chaos: Bool)? {
+        for tradeId in stat.tradeIds.values.flatMap({ $0 }) {
+            if let rule = rules[hash(of: tradeId)] { return rule }
+        }
+        return nil
+    }
+
+    private static func listingRule(_ mod: TradeListingMod) -> (mult: Double, chaos: Bool)? {
+        if let tradeId = mod.tradeId, let rule = rules[hash(of: tradeId)] { return rule }
+        if let hash = mod.hash, let rule = rules[Self.hash(of: hash)] { return rule }
+        guard let stat = ItemTranslator.resolve(mod) else { return nil }
+        for tradeId in stat.tradeIds.values.flatMap({ $0 }) {
+            if let rule = rules[hash(of: tradeId)] { return rule }
+        }
+        return nil
+    }
 }
