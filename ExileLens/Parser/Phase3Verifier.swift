@@ -397,6 +397,8 @@ enum Phase3Verifier {
                 if item.unknownModifiers.contains(where: { $0.text.contains("Fractured Item") }) { return "fractured banner left unparsed" }
                 return nil
             }),
+            ("zh-status-foil", "zh-unique-gatecrasher", "貼模傳奇", { $0.isFoil ? nil : "expected foil" }),
+            ("zh-status-desecrated", "zh-real-rare-mace", "", { $0.isDesecrated ? nil : "expected desecrated" }),
         ]
         for (name, sample, banner, check) in cases {
             guard let base = loadSample(sample) else {
@@ -404,7 +406,9 @@ enum Phase3Verifier {
                 samples.append(["name": name, "ok": false, "error": "missing \(sample)"])
                 continue
             }
-            let text = base.trimmingCharacters(in: .whitespacesAndNewlines) + "\n--------\n" + banner + "\n"
+            let text = banner.isEmpty
+                ? base
+                : base.trimmingCharacters(in: .whitespacesAndNewlines) + "\n--------\n" + banner + "\n"
             switch ItemParser.parseClipboard(text) {
             case .success(let item):
                 if let problem = check(item) {
@@ -422,6 +426,28 @@ enum Phase3Verifier {
                 failures += 1
                 samples.append(["name": name, "ok": false, "error": message])
             }
+        }
+        let englishFoil = """
+        Item Class: Crossbows
+        Rarity: Unique
+        Gatecrasher
+        Sturdy Crossbow
+        --------
+        Foil Unique
+        """
+        switch ItemParser.parseClipboard(englishFoil) {
+        case .success(let item):
+            if item.isFoil {
+                samples.append(["name": "en-status-foil", "ok": true, "parsed": item.summary()])
+            } else {
+                failures += 1
+                samples.append(["name": "en-status-foil", "ok": false, "error": "expected foil", "parsed": item.summary()])
+            }
+        case .failure(let error):
+            let message: String
+            switch error { case .message(let detail): message = detail }
+            failures += 1
+            samples.append(["name": "en-status-foil", "ok": false, "error": message])
         }
         return failures
     }

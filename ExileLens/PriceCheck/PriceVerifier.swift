@@ -243,6 +243,11 @@ enum PriceVerifier {
             record("attack-highly-similar-group", groups.highly.count == 3, "highly=\(groups.highly.count) similar=\(groups.similar.count) plain=\(groups.plain.count)")
             let floor = ListingMarket.suggestion(item: attackItem, listings: attackListings, filters: attackFilters)
             record("attack-floor-suggestion", floor?.basisKind == .floor && floor?.amount == 1, "basis=\(String(describing: floor?.basisKind)) amount=\(floor.map { String($0.amount) } ?? "nil")")
+            var refreshed = attackListings
+            _ = ListingMarket.grouped(item: attackItem, listings: refreshed, filters: attackFilters)
+            refreshed[0].price = TradeListingPrice(amount: 4, currency: "divine")
+            let refreshedFloor = ListingMarket.suggestion(item: attackItem, listings: refreshed, filters: attackFilters)
+            record("listing-refresh-uses-updated-price", refreshedFloor?.amount == 4, "amount=\(refreshedFloor.map { String($0.amount) } ?? "nil")")
             record("mace-local-damage-not-attack-flat", ListingMarket.itemProfile(item, filters: built.filters).isEmpty, ListingMarket.itemProfile(item, filters: built.filters).map { "\($0.form):\($0.element)" }.joined(separator: ","))
             let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
             let dps = built.filters.first(where: { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" })
@@ -1279,11 +1284,81 @@ enum PriceVerifier {
         Attacks per Second: 1.00
         """
         record("combined-elemental-ranges-sum", ListingMarket.weaponDPS(combined) == 110, "dps=\(ListingMarket.weaponDPS(combined).map { String($0) } ?? "nil")")
-        var refreshed = attackListings
-        _ = ListingMarket.grouped(item: attackItem, listings: refreshed, filters: attackFilters)
-        refreshed[0].price = TradeListingPrice(amount: 4, currency: "divine")
-        let refreshedFloor = ListingMarket.suggestion(item: attackItem, listings: refreshed, filters: attackFilters)
-        record("listing-refresh-uses-updated-price", refreshedFloor?.amount == 4, "amount=\(refreshedFloor.map { String($0.amount) } ?? "nil")")
+        var annotated = weapon
+        annotated.rawText = """
+        Physical Damage: 50-70
+        Elemental Damage: 10-30 (fire), 20-40 (cold)
+        Attacks per Second: 1.00
+        """
+        record("annotated-elemental-ranges-sum", ListingMarket.weaponDPS(annotated) == 110, "dps=\(ListingMarket.weaponDPS(annotated).map { String($0) } ?? "nil")")
+        var uniqueWeapon = weapon
+        uniqueWeapon.rarity = "Unique"
+        record("unique-weapon-skips-dps-floor", ListingMarket.weaponDPS(uniqueWeapon) == nil, "dps=\(ListingMarket.weaponDPS(uniqueWeapon).map { String($0) } ?? "nil")")
+        let fracturedAttack = TradeListing(
+            id: "fractured-fire",
+            name: "Vaal Gloves",
+            itemName: "",
+            baseType: "Vaal Gloves",
+            rarity: "Rare",
+            itemLevel: 80,
+            price: nil,
+            account: nil,
+            listed: nil,
+            properties: [],
+            requirements: [],
+            modLines: [TradeListingMod(text: "Adds 16 to 24 Fire Damage to Attacks", hash: "stat.fractured.stat_1573130764", tradeId: "fractured.stat_1573130764", kind: "fractured")]
+        )
+        record("fractured-attack-damage-profile", ListingMarket.listingProfile(fracturedAttack).contains(where: { $0.form == "flat" && $0.element == "fire" }), ListingMarket.listingProfile(fracturedAttack).map { "\($0.form):\($0.element)" }.joined(separator: ","))
+        let twiceListing = TradeListingParser.parse([
+            "result": [[
+                "id": "twice",
+                "listing": ["price": ["amount": 1, "currency": "divine"]],
+                "item": ["name": "Twice", "typeLine": "Gold Amulet", "corrupted": true, "doubleCorrupted": true],
+            ]],
+        ]).first
+        record("fetched-twice-corrupted-flag", twiceListing?.flags.contains("twice-corrupted") == true && twiceListing?.flags.contains("corrupted") != true, twiceListing?.flags.joined(separator: ",") ?? "nil")
+        record("fetch-id-only-rejected", TradeListingParser.parseFetch(["result": [["id": "broken"]]]) == nil, "id-only")
+        record("fetch-mixed-malformed-rejected", TradeListingParser.parseFetch(["result": [["id": "ok", "item": ["typeLine": "Gold Ring"], "listing": [:]], ["id": "broken"]]]) == nil, "mixed")
+        if let mace = parsedSample("zh-real-rare-mace", label: "mace-status", record: record) {
+            var mirroredMace = mace
+            mirroredMace.isMirrored = true
+            var sanctifiedMace = mace
+            sanctifiedMace.isSanctified = true
+            let rareDPS = ListingMarket.weaponDPS(mace)
+            record("mirrored-weapon-keeps-printed-dps", ListingMarket.weaponDPS(mirroredMace) != nil && ListingMarket.weaponDPS(mirroredMace) != rareDPS, "rare=\(rareDPS.map { String($0) } ?? "nil") mirrored=\(ListingMarket.weaponDPS(mirroredMace).map { String($0) } ?? "nil")")
+            record("sanctified-weapon-keeps-printed-dps", ListingMarket.weaponDPS(sanctifiedMace) == ListingMarket.weaponDPS(mirroredMace), "sanctified=\(ListingMarket.weaponDPS(sanctifiedMace).map { String($0) } ?? "nil")")
+        }
+        let rareArmour = ParsedItemResult(
+            language: "en",
+            name: "Status Plate",
+            baseType: "Adherent's Raiment",
+            itemClass: nil,
+            rarity: "Rare",
+            category: "Body Armour",
+            itemLevel: 80,
+            quality: 0,
+            armourAR: 100,
+            armourEV: nil,
+            armourES: nil,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Status Plate",
+            infoRef: "Adherent's Raiment",
+            infoNamespace: "ITEM",
+            modifiers: [],
+            unknownModifiers: [],
+            rawText: ""
+        )
+        let rareAR = TradeQueryBuilder.filterRows(for: rareArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        var mirroredArmour = rareArmour
+        mirroredArmour.isMirrored = true
+        var sanctifiedArmour = rareArmour
+        sanctifiedArmour.isSanctified = true
+        let mirroredAR = TradeQueryBuilder.filterRows(for: mirroredArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        let sanctifiedAR = TradeQueryBuilder.filterRows(for: sanctifiedArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        record("mirrored-armour-keeps-printed-defence", rareAR == 120 && mirroredAR == 100, "rare=\(rareAR.map { String($0) } ?? "nil") mirrored=\(mirroredAR.map { String($0) } ?? "nil")")
+        record("sanctified-armour-keeps-printed-defence", sanctifiedAR == 100, "sanctified=\(sanctifiedAR.map { String($0) } ?? "nil")")
 
         let catalysed = ParsedItemResult(
             language: "en",

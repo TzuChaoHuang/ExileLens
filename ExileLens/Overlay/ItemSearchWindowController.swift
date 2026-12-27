@@ -1324,6 +1324,13 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         statGroups = [imported] + extras
         recomputeCalculatedResistance()
         refreshStatTargetPopup()
+        if item.isUnidentified {
+            selectPopup(optionPopups["misc.identified"] ?? NSPopUpButton(), value: "false")
+            if let tier = item.unidentifiedTier, tier >= 5 {
+                minFields["misc.unidentified_tier"]?.stringValue = String(tier)
+                maxFields["misc.unidentified_tier"]?.stringValue = String(tier)
+            }
+        }
         if item.rarity == "Unique" {
             baseRestriction = TradeQueryBuilder.englishBase(for: item)
             baseDisplay = localizedBase(item)
@@ -1701,7 +1708,11 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         let typed = queryField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if let pastedItem, selectionLocked {
             if pastedItem.rarity == "Unique" {
-                filters.uniqueName = TradeQueryBuilder.englishName(for: pastedItem)
+                if pastedItem.isUnidentified {
+                    filters.uniqueName = TradeQueryBuilder.unidentifiedUniqueName(for: pastedItem)
+                } else {
+                    filters.uniqueName = TradeQueryBuilder.englishName(for: pastedItem)
+                }
             }
             filters.baseName = baseRestriction
         } else if let selection = selectedSuggestion, selectionLocked {

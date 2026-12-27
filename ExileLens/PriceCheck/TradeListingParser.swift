@@ -19,18 +19,18 @@ enum TradeListingParser {
     static func parseFetch(_ json: Any?) -> [TradeListing]? {
         guard let object = json as? [String: Any],
               let rows = object["result"] as? [Any] else { return nil }
-        let parsed = rows.compactMap { row -> TradeListing? in
-            guard let object = row as? [String: Any] else { return nil }
-            return parseRow(object)
+        var parsed: [TradeListing] = []
+        for row in rows {
+            guard let object = row as? [String: Any], let listing = parseRow(object) else { return nil }
+            parsed.append(listing)
         }
-        if !rows.isEmpty && parsed.isEmpty { return nil }
         return parsed
     }
 
     static func parseRow(_ row: [String: Any]) -> TradeListing? {
-        guard let id = row["id"] as? String else { return nil }
-        let item = row["item"] as? [String: Any] ?? [:]
-        let listing = row["listing"] as? [String: Any] ?? [:]
+        guard let id = row["id"] as? String,
+              let item = row["item"] as? [String: Any],
+              let listing = row["listing"] as? [String: Any] else { return nil }
         let priceObject = listing["price"] as? [String: Any]
         var price: TradeListingPrice?
         if let amount = PriceJSON.double(priceObject?["amount"]),
@@ -225,7 +225,12 @@ enum TradeListingParser {
 
     private static func listingFlags(_ item: [String: Any]) -> [String] {
         var flags: [String] = []
-        let status = ["corrupted", "desecrated", "duplicated", "split", "sanctified", "unmodifiable"]
+        if item["doubleCorrupted"] as? Bool == true {
+            flags.append("twice-corrupted")
+        } else if item["corrupted"] as? Bool == true {
+            flags.append("corrupted")
+        }
+        let status = ["desecrated", "duplicated", "split", "sanctified", "unmodifiable"]
         for key in status where item[key] as? Bool == true {
             flags.append(key == "duplicated" ? "mirrored" : key)
         }

@@ -72,9 +72,8 @@ enum ItemClipboardFacts {
             let label = String(trimmed[..<colon]).trimmingCharacters(in: .whitespaces)
             guard accepts(label, labels: labels) else { continue }
             var value = String(trimmed[trimmed.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
-            if let marker = value.range(of: " (") {
-                value = String(value[..<marker.lowerBound])
-            }
+            value = value.replacingOccurrences(of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression)
+            value = value.replacingOccurrences(of: #"\s*（[^）]*）"#, with: "", options: .regularExpression)
             guard !value.isEmpty else { continue }
             rows.append((label, value))
         }

@@ -459,6 +459,7 @@ enum TradeQueryBuilder {
     }
 
     static func weaponDPS(_ item: ParsedItemResult) -> Double? {
+        guard item.rarity != "Unique" else { return nil }
         let category = item.category.flatMap { categoryMap[$0] } ?? ""
         guard category.hasPrefix("weapon.") else { return nil }
         let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
@@ -731,6 +732,7 @@ enum TradeQueryBuilder {
     }
 
     private static func appendWeaponRows(item: ParsedItemResult, rows: inout [PriceFilterRow]) {
+        guard item.rarity != "Unique" else { return }
         let category = item.category.flatMap { categoryMap[$0] } ?? ""
         guard category.hasPrefix("weapon.") else { return }
         let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
