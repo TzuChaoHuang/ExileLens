@@ -302,6 +302,9 @@ final class ItemCheckView: NSView {
             }
 
             addFact(UIStrings.text(.rarity), ItemCheckStyle.rarityTitle(item.rarity), to: content)
+            if let statuses = itemStatusRow(item) {
+                addFull(statuses, to: content)
+            }
             if let itemLevel = item.itemLevel { addFact(UIStrings.text(.itemLevel), String(itemLevel), to: content) }
             if let requires = item.requires {
                 addFact(UIStrings.text(.requiredLevel), String(requires.level), to: content)
@@ -362,7 +365,17 @@ final class ItemCheckView: NSView {
         )
         let rightName = ItemCheckStyle.label(rightTitle, font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
         let close = iconButton("xmark", label: UIStrings.text(.closeListing), action: #selector(closeListing))
-        let left = NSStackView(views: [leftName, NSView(), rarityBadge(item.rarity)])
+        let leftBits: [NSView]
+        if let statuses = itemStatusRow(item) {
+            let leftColumn = NSStackView(views: [leftName, statuses])
+            leftColumn.orientation = .vertical
+            leftColumn.alignment = .leading
+            leftColumn.spacing = 2
+            leftBits = [leftColumn, NSView(), rarityBadge(item.rarity)]
+        } else {
+            leftBits = [leftName, NSView(), rarityBadge(item.rarity)]
+        }
+        let left = NSStackView(views: leftBits)
         let right = NSStackView(views: [rightName, NSView(), close])
         left.orientation = .horizontal
         right.orientation = .horizontal
@@ -870,9 +883,23 @@ final class ItemCheckView: NSView {
         return wrap
     }
 
+    private func itemStatusRow(_ item: ParsedItemResult) -> NSView? {
+        let flags = item.statusFlags
+        guard !flags.isEmpty else { return nil }
+        let labels = flags.map { flag in
+            ItemCheckStyle.label(flagTitle(flag), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.goldSoft)
+        }
+        let row = NSStackView(views: labels)
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        return row
+    }
+
     private func flagTitle(_ flag: String) -> String {
         switch flag {
         case "corrupted": return UIStrings.text(.flagCorrupted)
+        case "twice-corrupted": return UIStrings.text(.flagTwiceCorrupted)
         case "desecrated": return UIStrings.text(.flagDesecrated)
         case "fractured": return UIStrings.text(.flagFractured)
         case "mirrored": return UIStrings.text(.flagMirrored)
@@ -880,6 +907,7 @@ final class ItemCheckView: NSView {
         case "split": return UIStrings.text(.flagSplit)
         case "unmodifiable": return UIStrings.text(.flagUnmodifiable)
         case "unidentified": return UIStrings.text(.flagUnidentified)
+        case "foil": return UIStrings.text(.flagFoil)
         default: return flag
         }
     }

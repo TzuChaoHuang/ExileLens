@@ -71,7 +71,31 @@ struct ParsedItemResult {
     var isUnidentified: Bool = false
     var unidentifiedTier: Int? = nil
     var isCorrupted: Bool = false
+    var isTwiceCorrupted: Bool = false
+    var isUnmodifiable: Bool = false
+    var isMirrored: Bool = false
+    var isSanctified: Bool = false
+    var isFractured: Bool = false
+    var isDesecrated: Bool = false
+    var isFoil: Bool = false
     var isExceptional: Bool = false
+
+    var statusFlags: [String] {
+        var flags: [String] = []
+        if isTwiceCorrupted {
+            flags.append("twice-corrupted")
+        } else if isCorrupted {
+            flags.append("corrupted")
+        }
+        if isUnmodifiable { flags.append("unmodifiable") }
+        if isMirrored { flags.append("mirrored") }
+        if isSanctified { flags.append("sanctified") }
+        if isFractured { flags.append("fractured") }
+        if isDesecrated { flags.append("desecrated") }
+        if isFoil { flags.append("foil") }
+        if isUnidentified { flags.append("unidentified") }
+        return flags
+    }
     var gemLevel: Int? = nil
     var socketCount: Int? = nil
     var mapTier: Int? = nil
@@ -139,6 +163,7 @@ struct ParsedItemResult {
                 "int": requires.int,
             ]
         }
+        if !statusFlags.isEmpty { object["statusFlags"] = statusFlags }
         return object
     }
 
@@ -161,6 +186,9 @@ struct ParsedItemResult {
         if let stackSize { lines.append("堆疊：\(stackSize.value)/\(stackSize.max)") }
         if let requires {
             lines.append("需求：等級 \(requires.level)　力量 \(requires.str)　敏捷 \(requires.dex)　智慧 \(requires.int)")
+        }
+        if !statusFlags.isEmpty {
+            lines.append("狀態：\(statusFlags.joined(separator: "、"))")
         }
         if modifiers.isEmpty {
             lines.append("詞綴：無")
@@ -245,6 +273,13 @@ private final class ParserSession {
     var isUnidentified = false
     var unidentifiedTier: Int?
     var isCorrupted = false
+    var isTwiceCorrupted = false
+    var isUnmodifiable = false
+    var isMirrored = false
+    var isSanctified = false
+    var isFractured = false
+    var isDesecrated = false
+    var isFoil = false
     var isExceptional = false
     var gemLevel: Int?
     var socketCount: Int?
@@ -299,12 +334,22 @@ private final class ParserSession {
         try runSection(parseJewelery)
         try runSection(parseStackSize)
         try runSection(parseCorrupted)
+        try runSection(parseFoil)
         try runSection(parseMap)
         try runSection(parseWaystone)
         try runSection(parseSockets)
         try runSection(parseAugmentSockets)
+        try runSection(parseMirrored)
+        try runSection(parseSanctified)
+        try runSection(parseFracturedItem)
         for _ in 0..<5 {
             try runSection(parseModifiers)
+        }
+        if modifiers.contains(where: { $0.type == "fractured" }) {
+            isFractured = true
+        }
+        if modifiers.contains(where: { $0.type == "desecrated" }) {
+            isDesecrated = true
         }
         sumStats()
         calcBasePercentile()
@@ -336,6 +381,13 @@ private final class ParserSession {
             isUnidentified: isUnidentified,
             unidentifiedTier: unidentifiedTier,
             isCorrupted: isCorrupted,
+            isTwiceCorrupted: isTwiceCorrupted,
+            isUnmodifiable: isUnmodifiable,
+            isMirrored: isMirrored,
+            isSanctified: isSanctified,
+            isFractured: isFractured,
+            isDesecrated: isDesecrated,
+            isFoil: isFoil,
             isExceptional: isExceptional,
             gemLevel: gemLevel,
             socketCount: socketCount,
@@ -772,8 +824,54 @@ private final class ParserSession {
 
     private func parseCorrupted(_ section: [String]) throws -> SectionResult {
         let line = section[0].trimmingCharacters(in: .whitespaces)
-        if line == strings.string("CORRUPTED") || line == strings.string("DOUBLE_CORRUPTED") || section[0] == strings.string("UNMODIFIABLE") {
+        if line == strings.string("CORRUPTED") || line == "已污染" {
             isCorrupted = true
+            return .parsed
+        }
+        if line == strings.string("DOUBLE_CORRUPTED") {
+            isCorrupted = true
+            isTwiceCorrupted = true
+            return .parsed
+        }
+        if line == strings.string("UNMODIFIABLE") {
+            isCorrupted = true
+            isUnmodifiable = true
+            return .parsed
+        }
+        return .skipped
+    }
+
+    private func parseFoil(_ section: [String]) throws -> SectionResult {
+        guard rarity == "Unique" else { return .parserSkipped }
+        if section[0].trimmingCharacters(in: .whitespaces) == strings.string("FOIL_UNIQUE") {
+            isFoil = true
+            return .parsed
+        }
+        return .skipped
+    }
+
+    private func parseMirrored(_ section: [String]) throws -> SectionResult {
+        guard section.count == 1 else { return .skipped }
+        if section[0].trimmingCharacters(in: .whitespaces) == strings.string("MIRRORED") {
+            isMirrored = true
+            return .parsed
+        }
+        return .skipped
+    }
+
+    private func parseSanctified(_ section: [String]) throws -> SectionResult {
+        guard section.count == 1 else { return .skipped }
+        if section[0].trimmingCharacters(in: .whitespaces) == strings.string("SANCTIFIED") {
+            isSanctified = true
+            return .parsed
+        }
+        return .skipped
+    }
+
+    private func parseFracturedItem(_ section: [String]) throws -> SectionResult {
+        guard section.count == 1 else { return .skipped }
+        if section[0].trimmingCharacters(in: .whitespaces) == strings.string("FRACTURED_ITEM") {
+            isFractured = true
             return .parsed
         }
         return .skipped

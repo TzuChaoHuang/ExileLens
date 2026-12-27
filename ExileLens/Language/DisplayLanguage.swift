@@ -142,6 +142,8 @@ enum UIStrings {
         case flagSplit
         case flagUnmodifiable
         case flagUnidentified
+        case flagTwiceCorrupted
+        case flagFoil
         case noListingSummary
         case openHistory
         case invalidNumber
@@ -469,6 +471,8 @@ enum UIStrings {
             case .flagSplit: return "已分裂"
             case .flagUnmodifiable: return "無法變更"
             case .flagUnidentified: return "未鑑定"
+            case .flagTwiceCorrupted: return "雙重汙染"
+            case .flagFoil: return "貼模"
             case .noListingSummary: return "沒有掛單"
             case .openHistory: return "開啟 %@"
             case .invalidNumber: return "數字無效"
@@ -798,6 +802,8 @@ enum UIStrings {
             case .flagSplit: return "Split"
             case .flagUnmodifiable: return "Unmodifiable"
             case .flagUnidentified: return "Unidentified"
+            case .flagTwiceCorrupted: return "Twice Corrupted"
+            case .flagFoil: return "Foil"
             case .noListingSummary: return "No listings"
             case .openHistory: return "Open %@"
             case .invalidNumber: return "Invalid number"

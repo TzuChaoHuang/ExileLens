@@ -220,6 +220,12 @@ enum Phase3Verifier {
             if !item.modifiers.contains(where: { $0.type == "fractured" }) {
                 return "missing fractured modifier"
             }
+            if !item.isFractured {
+                return "fractured banner was not recorded"
+            }
+            if item.unknownModifiers.contains(where: { $0.text.contains("破裂之物") }) {
+                return "fractured banner left unparsed"
+            }
         }
         if expectationName == "zh-unique-gatecrasher-full" {
             if item.itemLevel != 82 { return "itemLevel expected 82 got \(item.itemLevel.map(String.init) ?? "nil")" }
