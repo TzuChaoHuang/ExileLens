@@ -97,12 +97,15 @@ enum TradeQueryBuilder {
         if item.isUnidentified { return true }
         if item.category == "Tablet" || isTablet(item) { return true }
         if isGem(item) { return true }
-        if item.rarity == "Unique" { return false }
         if item.category == "Map", !isWaystone(item) { return true }
         guard let category = item.category, categoryMap[category] != nil else { return true }
         let rows = filters ?? filterRows(for: item, matchMode: matchMode)
         let searchable = rows.contains { row in
-            row.modifierIndex != nil || row.id.hasPrefix("pseudo.") || row.id.hasPrefix("count:")
+            row.modifierIndex != nil
+                || row.id.hasPrefix("pseudo.")
+                || row.id.hasPrefix("count:")
+                || row.id.hasPrefix("equipment.")
+                || row.id.hasPrefix("map.")
         }
         return !searchable
     }
@@ -302,7 +305,7 @@ enum TradeQueryBuilder {
                 let fixedUnique = item.rarity == "Unique" && stat.roll?.hasRange == true && stat.roll?.min == stat.roll?.max && stat.roll?.option == nil
                 let waystoneOrGem = isWaystone(item) || isGem(item)
                 let enabled = !grants && !rune && !recipeOff && !fixedUnique && !waystoneOrGem && (!highTierOnly || highTier)
-                if let rule = resistance[hash], let value {
+                if let rule = resistance[hash], let value, !rune {
                     if enabled {
                         resistanceTotal += value * rule.mult
                         if rule.chaos { sawChaos = true }

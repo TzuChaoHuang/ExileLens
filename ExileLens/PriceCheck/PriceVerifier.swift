@@ -164,14 +164,60 @@ enum PriceVerifier {
             record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
 
             record("mace-query", true, "filters=\(built.filters.count)")
-            if let listing = marketListing {
-                let groups = ListingMarket.grouped(item: item, listings: [listing])
-                record("mace-highly-similar-group", groups.highly.count == 1, "highly=\(groups.highly.count) similar=\(groups.similar.count) plain=\(groups.plain.count)")
-                let floor = ListingMarket.suggestion(item: item, listings: [listing], filters: built.filters)
-                record("mace-floor-suggestion", floor != nil && (floor?.basisKind == .floor || floor?.basisKind == .median), "basis=\(String(describing: floor?.basisKind)) amount=\(floor?.amount.map { String($0) } ?? "nil")")
-            } else {
-                record("mace-highly-similar-group", false, "market listing missing")
+            let attackItem = ParsedItemResult(
+                language: "en",
+                name: "Attack Gloves",
+                baseType: "Vaal Gloves",
+                itemClass: nil,
+                rarity: "Rare",
+                category: "Gloves",
+                itemLevel: 81,
+                quality: nil,
+                armourAR: nil,
+                armourEV: nil,
+                armourES: nil,
+                basePercentile: nil,
+                stackSize: nil,
+                requires: nil,
+                infoName: "Attack Gloves",
+                infoRef: "Vaal Gloves",
+                infoNamespace: "ITEM",
+                modifiers: [
+                    ParsedModifierLine(type: "explicit", generation: "prefix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: nil, stats: [
+                        ParsedStatLine(
+                            ref: "Adds # to # Fire Damage to Attacks",
+                            matcher: "Adds # to # Fire Damage to Attacks",
+                            roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 20, min: 16, max: 24, option: nil, hasRange: true, parts: [ParsedRollPart(value: 16, min: 16, max: 16), ParsedRollPart(value: 24, min: 24, max: 24)]),
+                            tradeIds: ["explicit": ["stat_1573130764"]]
+                        ),
+                    ]),
+                ],
+                unknownModifiers: [],
+                rawText: ""
+            )
+            let attackFilters = TradeQueryBuilder.filterRows(for: attackItem, matchMode: .quick)
+            func attackListing(id: String, amount: Double) -> TradeListing {
+                TradeListing(
+                    id: id,
+                    name: "Vaal Gloves",
+                    itemName: "",
+                    baseType: "Vaal Gloves",
+                    rarity: "Rare",
+                    itemLevel: 80,
+                    price: TradeListingPrice(amount: amount, currency: "divine"),
+                    account: nil,
+                    listed: nil,
+                    properties: [],
+                    requirements: [],
+                    modLines: [TradeListingMod(text: "Adds 16 to 24 Fire Damage to Attacks", hash: "stat.explicit.stat_1573130764", tradeId: "explicit.stat_1573130764")]
+                )
             }
+            let attackListings = [attackListing(id: "a", amount: 1), attackListing(id: "b", amount: 5), attackListing(id: "c", amount: 9)]
+            let groups = ListingMarket.grouped(item: attackItem, listings: attackListings, filters: attackFilters)
+            record("attack-highly-similar-group", groups.highly.count == 3, "highly=\(groups.highly.count) similar=\(groups.similar.count) plain=\(groups.plain.count)")
+            let floor = ListingMarket.suggestion(item: attackItem, listings: attackListings, filters: attackFilters)
+            record("attack-floor-suggestion", floor?.basisKind == .floor && floor?.amount == 1, "basis=\(String(describing: floor?.basisKind)) amount=\(floor.map { String($0.amount) } ?? "nil")")
+            record("mace-local-damage-not-attack-flat", ListingMarket.itemProfile(item, filters: built.filters).isEmpty, ListingMarket.itemProfile(item, filters: built.filters).map { "\($0.form):\($0.element)" }.joined(separator: ","))
             let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
             let dps = built.filters.first(where: { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" })
             record("mace-t3-enabled", !t3.isEmpty && t3.allSatisfy { !$0.enabled } && dps?.enabled == true, t3.map { "\($0.title)=\($0.enabled)" }.joined(separator: ",") + " dps=\(dps?.searchMin.map { String($0) } ?? "nil")")
@@ -1102,7 +1148,11 @@ enum PriceVerifier {
             let query = (TradeQueryBuilder.build(item: unique, overrides: [:], weightedMode: "client", matchMode: .exact).body["query"] as? [String: Any]) ?? [:]
             record("runeforged-gatecrasher", unique.infoRef == "Gatecrasher" && base == "Runeforged Sturdy Crossbow" && query["type"] as? String == "Runeforged Sturdy Crossbow", "base=\(base ?? "nil") type=\(query["type"] ?? "nil") parsed=\(unique.baseType ?? "")")
             let quickUnique = (TradeQueryBuilder.build(item: unique, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
-            record("unique-quick-name-without-base", quickUnique["name"] as? String == "Gatecrasher" && quickUnique["type"] == nil, "name=\(quickUnique["name"] ?? "nil") type=\(quickUnique["type"] ?? "nil")")
+            record("unique-quick-no-mods-pins-base", quickUnique["name"] as? String == "Gatecrasher" && quickUnique["type"] as? String == "Runeforged Sturdy Crossbow", "name=\(quickUnique["name"] ?? "nil") type=\(quickUnique["type"] ?? "nil")")
+            if let full = Phase3Verifier.loadSample("zh-unique-gatecrasher-full"), case .success(let fullUnique) = ItemParser.parseClipboard(full) {
+                let fullQuery = (TradeQueryBuilder.build(item: fullUnique, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
+                record("unique-quick-name-without-base", fullQuery["name"] as? String == "Gatecrasher" && fullQuery["type"] == nil, "name=\(fullQuery["name"] ?? "nil") type=\(fullQuery["type"] ?? "nil") mods=\(fullUnique.modifiers.count)")
+            }
         case .failure:
             record("runeforged-gatecrasher", false, "rejected official English variant")
         }

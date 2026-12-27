@@ -32,6 +32,8 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     private var moveStartMouse = NSPoint.zero
     private var searchedOverrides: [String: Bool] = [:]
     private var searchedMode: PriceMatchMode = .quick
+    private var loadingMore = false
+    private var loadMoreGeneration = 0
 
     var onOpenSettings: (() -> Void)?
     var onRequestPermission: (() -> Void)?
@@ -359,16 +361,22 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
     }
 
     private func loadMoreListings() {
-        guard !resultsStale, case .listings(let result) = pricePhase, result.remainingCount > 0 else { return }
+        guard !resultsStale, !loadingMore, case .listings(let result) = pricePhase, result.remainingCount > 0 else { return }
         let item = currentItem
         let filters = priceFilters
         let generation = priceGeneration
+        loadMoreGeneration += 1
+        let loadGeneration = loadMoreGeneration
+        loadingMore = true
         Task { [weak self] in
             guard let self else { return }
             let phase = await self.priceService.loadMore(result: result, item: item, filters: filters)
             await MainActor.run {
-                guard generation == self.priceGeneration else { return }
-                self.pricePhase = phase
+                guard generation == self.priceGeneration, loadGeneration == self.loadMoreGeneration else { return }
+                self.loadingMore = false
+                if case .listings = phase {
+                    self.pricePhase = phase
+                }
                 self.refreshPriceView()
             }
         }
@@ -378,6 +386,7 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         guard let item = currentItem else { return }
         priceGeneration += 1
         let generation = priceGeneration
+        loadingMore = false
         resultsStale = false
         pricePhase = .loading(UIStrings.text(.priceLoading))
         refreshPriceView()

@@ -522,12 +522,12 @@ final class ItemCheckView: NSView {
             if let note = result.note {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             }
-            if !result.listings.isEmpty {
+            if !result.listings.isEmpty || result.remainingCount > 0 {
                 let item: ParsedItemResult? = {
                     if case .item(let current) = presentation { return current }
                     return nil
                 }()
-                let groups = ListingMarket.grouped(item: item, listings: result.listings)
+                let groups = ListingMarket.grouped(item: item, listings: result.listings, filters: filters)
                 if groups.highly.isEmpty && groups.similar.isEmpty {
                     for listing in groups.plain {
                         views.append(listingRow(listing, index: result.listings.firstIndex(where: { $0.id == listing.id }) ?? 0))
@@ -632,13 +632,23 @@ final class ItemCheckView: NSView {
     private func resistanceStatKeys() -> Set<String> {
         Set(filters.compactMap { row -> String? in
             guard TradeQueryBuilder.isResistance(row), let modifierIndex = row.modifierIndex, let statIndex = row.statIndex else { return nil }
+            if case .item(let item) = presentation,
+               item.modifiers.indices.contains(modifierIndex) {
+                let type = item.modifiers[modifierIndex].type
+                if type == "rune" || type == "added-rune" { return nil }
+            }
             return "\(modifierIndex).\(statIndex)"
         })
     }
 
     private func resistanceGroupViews(item: ParsedItemResult) -> [NSView] {
         guard let total = filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" }) else { return [] }
-        let folded = filters.filter { TradeQueryBuilder.isResistance($0) }
+        let folded = filters.filter { row in
+            guard TradeQueryBuilder.isResistance(row), let modifierIndex = row.modifierIndex else { return false }
+            guard item.modifiers.indices.contains(modifierIndex) else { return false }
+            let type = item.modifiers[modifierIndex].type
+            return type != "rune" && type != "added-rune"
+        }
         var views: [NSView] = [pseudoResistanceRow(item: item, filter: total, foldedCount: folded.count)]
         if let chaos = filters.first(where: { $0.rowId == "pseudo.pseudo_total_chaos_resistance" }) {
             views.append(pseudoChaosRow(chaos))
@@ -788,8 +798,9 @@ final class ItemCheckView: NSView {
         let price = ItemCheckStyle.label(priceText, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
         price.widthAnchor.constraint(equalToConstant: 88).isActive = true
 
-        let title = listing.itemName.isEmpty ? (listing.baseType ?? listing.name) : listing.itemName
-        let name = ItemCheckStyle.label(ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.itemName.isEmpty ? listing.baseType : listing.itemName), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
+        let rowName = listing.itemName.isEmpty ? listing.name : listing.itemName
+        let title = rowName
+        let name = ItemCheckStyle.label(ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.itemName.isEmpty ? (listing.baseType ?? listing.name) : listing.baseType), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
         name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         var nameBits: [NSView] = [name]
         if let itemLevel = listing.itemLevel {
@@ -804,11 +815,18 @@ final class ItemCheckView: NSView {
         nameLine.alignment = .centerY
 
         var facts: [String] = []
-        if !listing.itemName.isEmpty, let base = listing.baseType, base != listing.itemName {
-            facts.append(base)
+        if !listing.itemName.isEmpty {
+            let base = listing.baseType ?? listing.name
+            if !base.isEmpty, base != listing.itemName {
+                facts.append(base)
+            }
         }
         if let quality = listing.quality {
-            facts.append("q\(quality)")
+            var qualityText = "q\(quality)"
+            if let kind = listing.qualityKind, !kind.isEmpty {
+                qualityText += " \(kind)"
+            }
+            facts.append(qualityText)
         }
         let factLine = ItemCheckStyle.label(facts.joined(separator: " · "), font: .systemFont(ofSize: 10), color: ItemCheckStyle.faint)
         let center = NSStackView(views: [nameLine, factLine])
