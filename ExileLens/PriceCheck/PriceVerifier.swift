@@ -558,8 +558,14 @@ enum PriceVerifier {
             ResistanceMath.listingTotal(listing) == 50
                 && resistanceCompare?.left?.numeric == 64
                 && resistanceCompare?.right?.numeric == 50
-                && resistanceCompare?.direction == .leftBetter,
-            "listing=\(ResistanceMath.listingTotal(listing).map { String($0) } ?? "nil") left=\(resistanceCompare?.left?.numeric.map { String($0) } ?? "nil") right=\(resistanceCompare?.right?.numeric.map { String($0) } ?? "nil") dir=\(String(describing: resistanceCompare?.direction))"
+                && resistanceCompare?.direction == .leftBetter
+                && resistanceCompare?.left?.bound == "+14",
+            "listing=\(ResistanceMath.listingTotal(listing).map { String($0) } ?? "nil") left=\(resistanceCompare?.left?.numeric.map { String($0) } ?? "nil") right=\(resistanceCompare?.right?.numeric.map { String($0) } ?? "nil") dir=\(String(describing: resistanceCompare?.direction)) delta=\(resistanceCompare?.left?.bound ?? "nil")"
+        )
+        record(
+            "chaos-pseudo-title-single-percent",
+            UIStrings.text(.pseudoChaosResistanceTitle) == (DisplayLanguage.current == .english ? "+#% to Chaos Resistance" : "+#% 混沌抗性"),
+            UIStrings.text(.pseudoChaosResistanceTitle)
         )
         record(
             "amulet-compare-keeps-resistance-lines",
@@ -568,6 +574,43 @@ enum PriceVerifier {
         )
         let uniqueQuick = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
         record("amulet-quick-still-omits-base", (uniqueQuick.body["query"] as? [String: Any])?["type"] == nil, "rare amulet")
+
+        if let armour = parsedSample("en-rare-armour-advanced", label: "armour-advanced", record: record) {
+            let high = TradeQueryBuilder.build(item: armour, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
+            let highTotal = high.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+            record(
+                "armour-high-tier-all-resistances-excluded",
+                ResistanceMath.itemTotal(armour) == 30
+                    && ResistanceMath.searchTotal(item: armour, filters: high.filters) == 0
+                    && highTotal?.enabled == false,
+                "item=\(ResistanceMath.itemTotal(armour).map { String($0) } ?? "nil") search=\(ResistanceMath.searchTotal(item: armour, filters: high.filters).map { String($0) } ?? "nil") enabled=\(highTotal?.enabled ?? false)"
+            )
+        }
+        if let sample = Phase3Verifier.loadSample("zh-real-rare-amulet") {
+            let runeClipboard = sample + "\n--------\n+12(10-12)%冰冷抗性 (rune)\n"
+            switch ItemParser.parseClipboard(runeClipboard) {
+            case .success(let runeItem):
+                let built = TradeQueryBuilder.build(item: runeItem, overrides: [:], weightedMode: "client", matchMode: .quick)
+                let total = built.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+                let runeRows = built.filters.filter { row in
+                    guard TradeQueryBuilder.isResistance(row), let index = row.modifierIndex else { return false }
+                    let type = runeItem.modifiers[index].type
+                    return type == "rune" || type == "added-rune"
+                }
+                record(
+                    "rune-resistance-excluded-from-total",
+                    !runeRows.isEmpty
+                        && ResistanceMath.itemTotal(runeItem) == 64
+                        && ResistanceMath.searchTotal(item: runeItem, filters: built.filters) == 64
+                        && total?.searchMin == 54,
+                    "runes=\(runeRows.count) item=\(ResistanceMath.itemTotal(runeItem).map { String($0) } ?? "nil") search=\(ResistanceMath.searchTotal(item: runeItem, filters: built.filters).map { String($0) } ?? "nil") min=\(total?.searchMin.map { String($0) } ?? "nil") mods=\(runeItem.modifiers.map { "\($0.type):\($0.stats.map(\.ref).joined(separator: "/"))" }.joined(separator: ","))"
+                )
+            case .failure:
+                record("rune-resistance-excluded-from-total", false, "rune clipboard parse failed")
+            }
+        } else {
+            record("rune-resistance-excluded-from-total", false, "missing amulet sample")
+        }
     }
 
     private static func verifyShield(record: (String, Bool, String) -> Void) {

@@ -397,6 +397,8 @@ enum TradeQueryBuilder {
                   item.modifiers.indices.contains(modifierIndex),
                   item.modifiers[modifierIndex].stats.indices.contains(statIndex),
                   let value = item.modifiers[modifierIndex].stats[statIndex].roll?.value else { continue }
+            let modifier = item.modifiers[modifierIndex]
+            if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             let hash = row.id.split(separator: ".").last.map(String.init) ?? row.id
             guard let rule = resistance[hash] else { continue }
             total += value * rule.mult

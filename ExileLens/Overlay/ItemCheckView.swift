@@ -418,7 +418,8 @@ final class ItemCheckView: NSView {
     private func sideView(_ side: CompareSide, showsBound: Bool) -> NSView {
         let tier = ItemCheckStyle.label(side.tier, font: .systemFont(ofSize: 11, weight: .semibold), color: side.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)
         tier.alignment = .center
-        tier.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        let tierWidth = side.tier == UIStrings.text(.statPseudo) ? ItemCheckStyle.pseudoMarkWidth : 28
+        tier.widthAnchor.constraint(equalToConstant: tierWidth).isActive = true
         let text = ItemCheckStyle.label(side.text, font: .systemFont(ofSize: 12), color: side.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
         text.alignment = .center
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -656,11 +657,11 @@ final class ItemCheckView: NSView {
     }
 
     private func pseudoResistanceRow(item: ParsedItemResult, filter: PriceFilterRow, foldedCount: Int) -> NSView {
-        let total = ResistanceMath.searchTotal(item: item, filters: filters) ?? ResistanceMath.itemTotal(item) ?? 0
+        let total = ResistanceMath.searchTotal(item: item, filters: filters) ?? 0
         let title = UIStrings.format(.pseudoTotalResistanceTitle, ItemCheckStyle.format(total))
         let mark = ItemCheckStyle.label(UIStrings.text(.statPseudo), font: .systemFont(ofSize: 11, weight: .semibold), color: filter.enabled ? ItemCheckStyle.pseudo : ItemCheckStyle.faint)
         mark.alignment = .center
-        mark.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        mark.widthAnchor.constraint(equalToConstant: ItemCheckStyle.pseudoMarkWidth).isActive = true
         let text = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: filter.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
         text.alignment = .center
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -695,7 +696,7 @@ final class ItemCheckView: NSView {
         let title = UIStrings.text(.pseudoChaosResistanceTitle)
         let mark = ItemCheckStyle.label(UIStrings.text(.statPseudo), font: .systemFont(ofSize: 11, weight: .semibold), color: filter.enabled ? ItemCheckStyle.pseudo : ItemCheckStyle.faint)
         mark.alignment = .center
-        mark.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        mark.widthAnchor.constraint(equalToConstant: ItemCheckStyle.pseudoMarkWidth).isActive = true
         let text = ItemCheckStyle.label(title, font: .systemFont(ofSize: 12), color: filter.enabled ? ItemCheckStyle.text : ItemCheckStyle.faint, wrap: true)
         text.alignment = .center
         let bound = ItemCheckStyle.label(boundText(filter), font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: filter.enabled ? ItemCheckStyle.goldSoft : ItemCheckStyle.faint)

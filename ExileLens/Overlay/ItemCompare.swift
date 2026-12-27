@@ -70,12 +70,19 @@ enum ItemCompare {
         let leftTotal = ResistanceMath.itemTotal(item)
         let rightTotal = ResistanceMath.listingTotal(listing)
         guard leftTotal != nil || rightTotal != nil else { return nil }
+        let signedDifference: String
+        if let leftTotal, let rightTotal, leftTotal != rightTotal {
+            let delta = leftTotal - rightTotal
+            signedDifference = delta > 0 ? "+\(ItemCheckStyle.format(delta))" : ItemCheckStyle.format(delta)
+        } else {
+            signedDifference = ""
+        }
         let left = leftTotal.map { total in
             CompareSide(
                 tier: UIStrings.text(.statPseudo),
                 text: UIStrings.text(.totalResistance),
                 value: "\(ItemCheckStyle.format(total))%",
-                bound: "",
+                bound: signedDifference,
                 filterIds: [],
                 enabled: true,
                 numeric: total,

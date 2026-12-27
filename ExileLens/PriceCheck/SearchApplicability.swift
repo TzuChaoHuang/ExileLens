@@ -137,16 +137,22 @@ enum ResistanceMath {
     static func searchTotal(item: ParsedItemResult, filters: [PriceFilterRow]) -> Double? {
         var total = 0.0
         var any = false
-        for row in filters where TradeQueryBuilder.isResistance(row) && row.detail != UIStrings.text(.excludedHighTier) {
+        var sawResistance = false
+        for row in filters where TradeQueryBuilder.isResistance(row) {
+            sawResistance = true
+            if row.detail == UIStrings.text(.excludedHighTier) { continue }
             guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
                   item.modifiers.indices.contains(modifierIndex),
                   item.modifiers[modifierIndex].stats.indices.contains(statIndex),
                   let value = item.modifiers[modifierIndex].stats[statIndex].roll?.value,
                   let rule = rules[hash(of: row.id)] else { continue }
+            let modifier = item.modifiers[modifierIndex]
+            if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             total += value * rule.mult
             any = true
         }
-        return any ? total.rounded() : nil
+        if any { return total.rounded() }
+        return sawResistance ? 0 : nil
     }
 
     static func listingTotal(_ listing: TradeListing) -> Double? {
