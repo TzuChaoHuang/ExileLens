@@ -1113,6 +1113,9 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
         suggestions = []
         suggestionTable.reloadData()
         updateSuggestionSpace()
+        selectPopup(optionPopups["misc.identified"] ?? NSPopUpButton(), value: nil)
+        minFields["misc.unidentified_tier"]?.stringValue = ""
+        maxFields["misc.unidentified_tier"]?.stringValue = ""
         refreshChips()
         setStatus(.hint)
     }
@@ -1329,7 +1332,14 @@ final class ItemSearchWindowController: NSObject, NSWindowDelegate, NSTextFieldD
             if let tier = item.unidentifiedTier, tier >= 5 {
                 minFields["misc.unidentified_tier"]?.stringValue = String(tier)
                 maxFields["misc.unidentified_tier"]?.stringValue = String(tier)
+            } else {
+                minFields["misc.unidentified_tier"]?.stringValue = ""
+                maxFields["misc.unidentified_tier"]?.stringValue = ""
             }
+        } else {
+            selectPopup(optionPopups["misc.identified"] ?? NSPopUpButton(), value: nil)
+            minFields["misc.unidentified_tier"]?.stringValue = ""
+            maxFields["misc.unidentified_tier"]?.stringValue = ""
         }
         if item.rarity == "Unique" {
             baseRestriction = TradeQueryBuilder.englishBase(for: item)

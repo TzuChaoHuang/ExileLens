@@ -248,6 +248,20 @@ enum PriceVerifier {
             refreshed[0].price = TradeListingPrice(amount: 4, currency: "divine")
             let refreshedFloor = ListingMarket.suggestion(item: attackItem, listings: refreshed, filters: attackFilters)
             record("listing-refresh-uses-updated-price", refreshedFloor?.amount == 4, "amount=\(refreshedFloor.map { String($0.amount) } ?? "nil")")
+            var catalysedAttack = attackItem
+            catalysedAttack.modifiers = [
+                ParsedModifierLine(type: "explicit", generation: "prefix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: 40, stats: [
+                    ParsedStatLine(
+                        ref: "Adds # to # Fire Damage to Attacks",
+                        matcher: "Adds # to # Fire Damage to Attacks",
+                        roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 20, min: 16, max: 24, option: nil, hasRange: true, parts: [ParsedRollPart(value: 16, min: 16, max: 16), ParsedRollPart(value: 24, min: 24, max: 24)]),
+                        tradeIds: ["explicit": ["explicit.stat_1573130764"]]
+                    ),
+                ]),
+            ]
+            let catalysedFilters = TradeQueryBuilder.filterRows(for: catalysedAttack, matchMode: .quick)
+            let catalysedFloor = ListingMarket.suggestion(item: catalysedAttack, listings: attackListings, filters: catalysedFilters)
+            record("catalyst-attack-damage-uses-effective-roll", catalysedFloor?.basisKind == .floor, "basis=\(String(describing: catalysedFloor?.basisKind)) amount=\(catalysedFloor.map { String($0.amount) } ?? "nil")")
             record("mace-local-damage-not-attack-flat", ListingMarket.itemProfile(item, filters: built.filters).isEmpty, ListingMarket.itemProfile(item, filters: built.filters).map { "\($0.form):\($0.element)" }.joined(separator: ","))
             let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
             let dps = built.filters.first(where: { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" })
@@ -1183,6 +1197,9 @@ enum PriceVerifier {
             if let full = Phase3Verifier.loadSample("zh-unique-gatecrasher-full"), case .success(let fullUnique) = ItemParser.parseClipboard(full) {
                 let fullQuery = (TradeQueryBuilder.build(item: fullUnique, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
                 record("unique-quick-name-without-base", fullQuery["name"] as? String == "Gatecrasher" && fullQuery["type"] == nil, "name=\(fullQuery["name"] ?? "nil") type=\(fullQuery["type"] ?? "nil") mods=\(fullUnique.modifiers.count)")
+                let addedPhysical = TradeQueryBuilder.filterRows(for: fullUnique, matchMode: .quick).first(where: { $0.id.contains("stat_1940865751") })
+                let dpsRows = TradeQueryBuilder.filterRows(for: fullUnique, matchMode: .quick).filter { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" || $0.rowId == "equipment.edps" }
+                record("unique-weapon-keeps-variable-damage", addedPhysical?.enabled == true && addedPhysical?.searchMin != nil && dpsRows.isEmpty, "enabled=\(addedPhysical?.enabled ?? false) min=\(addedPhysical?.searchMin.map { String($0) } ?? "nil") dps=\(dpsRows.map(\.rowId).joined(separator: ","))")
             }
         case .failure:
             record("runeforged-gatecrasher", false, "rejected official English variant")
@@ -1398,7 +1415,14 @@ enum PriceVerifier {
             ResistanceMath.itemTotal(catalysed) == 63 && ResistanceMath.searchTotal(item: catalysed, filters: catalysedBuilt.filters) == 63 && catalysedTotal?.searchMin == 54,
             "item=\(ResistanceMath.itemTotal(catalysed).map { String($0) } ?? "nil") search=\(ResistanceMath.searchTotal(item: catalysed, filters: catalysedBuilt.filters).map { String($0) } ?? "nil") min=\(catalysedTotal?.searchMin.map { String($0) } ?? "nil")"
         )
-
+        if let amulet = parsedSample("zh-real-rare-amulet", label: "amulet-display", record: record) {
+            let high = TradeQueryBuilder.build(item: amulet, overrides: [:], weightedMode: "client", matchMode: .quick, highTierOnly: true)
+            record(
+                "high-tier-keeps-item-resistance-total",
+                ResistanceMath.itemTotal(amulet) == 64 && ResistanceMath.searchTotal(item: amulet, filters: high.filters) == 30,
+                "item=\(ResistanceMath.itemTotal(amulet).map { String($0) } ?? "nil") search=\(ResistanceMath.searchTotal(item: amulet, filters: high.filters).map { String($0) } ?? "nil")"
+            )
+        }
         let uniqueChaos = ParsedItemResult(
             language: "en",
             name: "Fixed Chaos Unique",

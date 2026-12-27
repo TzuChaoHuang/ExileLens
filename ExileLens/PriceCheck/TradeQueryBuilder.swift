@@ -721,6 +721,7 @@ enum TradeQueryBuilder {
     }
 
     private static func martial(_ item: ParsedItemResult) -> Bool {
+        guard item.rarity != "Unique" else { return false }
         let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
         let phys = averageDamage(item, identities: ["physical"]) ?? 0
         let elemental = averageDamage(item, identities: ["elemental"]) ?? elementalSum(item)

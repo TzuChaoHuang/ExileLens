@@ -260,7 +260,8 @@ enum ListingMarket {
             let stat = modifier.stats[statIndex]
             guard let tag = damageTag(ref: stat.ref, tradeIds: [row.id] + stat.tradeIds.values.flatMap { $0 }),
                   tag.form == "flat",
-                  let value = stat.roll?.value else { continue }
+                  let roll = stat.roll else { continue }
+            let value = ResistanceMath.effectiveValue(roll: roll, modifier: modifier)
             total += value * (damageWeights[tag.element] ?? 1)
             any = true
         }

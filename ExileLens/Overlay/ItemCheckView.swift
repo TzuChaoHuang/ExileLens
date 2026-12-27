@@ -689,7 +689,7 @@ final class ItemCheckView: NSView {
     }
 
     private func pseudoResistanceRow(item: ParsedItemResult, filter: PriceFilterRow, foldedCount: Int) -> NSView {
-        let total = ResistanceMath.searchTotal(item: item, filters: filters) ?? 0
+        let total = ResistanceMath.itemTotal(item) ?? 0
         let title = UIStrings.format(.pseudoTotalResistanceTitle, ItemCheckStyle.format(total))
         let mark = ItemCheckStyle.label(UIStrings.text(.statPseudo), font: .systemFont(ofSize: 11, weight: .semibold), color: filter.enabled ? ItemCheckStyle.pseudo : ItemCheckStyle.faint)
         mark.alignment = .center
