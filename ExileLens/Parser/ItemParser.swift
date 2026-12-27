@@ -828,7 +828,7 @@ private final class ParserSession {
             isCorrupted = true
             return .parsed
         }
-        if line == strings.string("DOUBLE_CORRUPTED") {
+        if line == strings.string("DOUBLE_CORRUPTED") || line == "雙重汙染" || line == "雙重污染" {
             isCorrupted = true
             isTwiceCorrupted = true
             return .parsed

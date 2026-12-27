@@ -162,6 +162,32 @@ enum PriceVerifier {
             unidentified.isUnidentified = true
             let unidentifiedQuery = (TradeQueryBuilder.build(item: unidentified, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
             record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
+            let unidentifiedSapphire = """
+            Item Class: Jewels
+            Rarity: Unique
+            Sapphire
+            --------
+            Unidentified
+            """
+            if case .success(let jewel) = ItemParser.parseClipboard(unidentifiedSapphire) {
+                let query = (TradeQueryBuilder.build(item: jewel, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
+                record("unidentified-sapphire-omits-ambiguous-name", query["name"] == nil && query["type"] as? String == "Sapphire", "name=\(query["name"] ?? "nil") type=\(query["type"] ?? "nil") unidentified=\(jewel.isUnidentified)")
+            } else {
+                record("unidentified-sapphire-omits-ambiguous-name", false, "sapphire parse failed")
+            }
+            let unidentifiedCrossbow = """
+            Item Class: Crossbows
+            Rarity: Unique
+            Makeshift Crossbow
+            --------
+            Unidentified
+            """
+            if case .success(let crossbow) = ItemParser.parseClipboard(unidentifiedCrossbow) {
+                let query = (TradeQueryBuilder.build(item: crossbow, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
+                record("unidentified-unique-resolves-single-name", query["name"] as? String == "Mist Whisper" && query["type"] as? String == "Makeshift Crossbow", "name=\(query["name"] ?? "nil") type=\(query["type"] ?? "nil")")
+            } else {
+                record("unidentified-unique-resolves-single-name", false, "crossbow parse failed")
+            }
 
             record("mace-query", true, "filters=\(built.filters.count)")
             let attackItem = ParsedItemResult(
@@ -188,7 +214,7 @@ enum PriceVerifier {
                             ref: "Adds # to # Fire Damage to Attacks",
                             matcher: "Adds # to # Fire Damage to Attacks",
                             roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 20, min: 16, max: 24, option: nil, hasRange: true, parts: [ParsedRollPart(value: 16, min: 16, max: 16), ParsedRollPart(value: 24, min: 24, max: 24)]),
-                            tradeIds: ["explicit": ["stat_1573130764"]]
+                            tradeIds: ["explicit": ["explicit.stat_1573130764"]]
                         ),
                     ]),
                 ],
@@ -1188,7 +1214,7 @@ enum PriceVerifier {
         record("rune-damage-not-in-listing-profile", ListingMarket.listingProfile(runeListing).isEmpty, ListingMarket.listingProfile(runeListing).map { "\($0.form):\($0.element)" }.joined(separator: ","))
 
         record("fetch-empty-page-valid", TradeListingParser.parseFetch(["result": []])?.isEmpty == true, "empty")
-        record("fetch-malformed-rejected", TradeListingParser.parseFetch(["error": "nope"]) == nil && TradeListingParser.parseFetch(nil) == nil, "malformed")
+        record("fetch-malformed-rejected", TradeListingParser.parseFetch(["error": "nope"]) == nil && TradeListingParser.parseFetch(nil) == nil && TradeListingParser.parseFetch(["result": [[:]]]) == nil, "malformed")
 
         let typeLineTitle = ItemTranslator.listingTitle(name: "Strife Pick", baseType: "Strife Pick")
         record("typeline-listing-title", typeLineTitle != UIStrings.text(.unnamedListing) && !typeLineTitle.isEmpty, typeLineTitle)
@@ -1246,6 +1272,18 @@ enum PriceVerifier {
                 && weaponRows.first(where: { $0.rowId == "equipment.edps" }) == nil,
             "dps=\(ListingMarket.weaponDPS(weapon).map { String($0) } ?? "nil") rows=\(weaponRows.map(\.rowId).joined(separator: ","))"
         )
+        var combined = weapon
+        combined.rawText = """
+        Physical Damage: 50-70
+        Elemental Damage: 10-30, 20-40
+        Attacks per Second: 1.00
+        """
+        record("combined-elemental-ranges-sum", ListingMarket.weaponDPS(combined) == 110, "dps=\(ListingMarket.weaponDPS(combined).map { String($0) } ?? "nil")")
+        var refreshed = attackListings
+        _ = ListingMarket.grouped(item: attackItem, listings: refreshed, filters: attackFilters)
+        refreshed[0].price = TradeListingPrice(amount: 4, currency: "divine")
+        let refreshedFloor = ListingMarket.suggestion(item: attackItem, listings: refreshed, filters: attackFilters)
+        record("listing-refresh-uses-updated-price", refreshedFloor?.amount == 4, "amount=\(refreshedFloor.map { String($0.amount) } ?? "nil")")
 
         let catalysed = ParsedItemResult(
             language: "en",

@@ -33,8 +33,8 @@ enum ListingMarket {
     ]
 
     private static let cacheLock = NSLock()
+    private static let profileCacheLimit = 256
     private static var listingProfileCache: [String: [ListingDamageTag]] = [:]
-    private static var groupedCache: [String: (highly: [TradeListing], similar: [TradeListing], plain: [TradeListing])] = [:]
 
     static func arranged(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow] = []) -> [TradeListing] {
         let groups = grouped(item: item, listings: listings, filters: filters)
@@ -45,25 +45,12 @@ enum ListingMarket {
     }
 
     static func grouped(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow] = []) -> (highly: [TradeListing], similar: [TradeListing], plain: [TradeListing]) {
-        let key = groupedCacheKey(item: item, listings: listings, filters: filters)
-        cacheLock.lock()
-        let cached = groupedCache[key]
-        cacheLock.unlock()
-        if let cached { return cached }
         guard let item else {
-            let plain = ([], [], listings)
-            cacheLock.lock()
-            groupedCache[key] = plain
-            cacheLock.unlock()
-            return plain
+            return ([TradeListing](), [TradeListing](), listings)
         }
         let profile = itemProfile(item, filters: filters)
         guard !profile.isEmpty else {
-            let plain = ([], [], listings)
-            cacheLock.lock()
-            groupedCache[key] = plain
-            cacheLock.unlock()
-            return plain
+            return ([TradeListing](), [TradeListing](), listings)
         }
         var highly: [TradeListing] = []
         var similar: [TradeListing] = []
@@ -75,11 +62,7 @@ enum ListingMarket {
             case .other: other.append(listing)
             }
         }
-        let groups = (highly, similar + other, [TradeListing]())
-        cacheLock.lock()
-        groupedCache[key] = groups
-        cacheLock.unlock()
-        return groups
+        return (highly, similar + other, [TradeListing]())
     }
 
     static func suggestion(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow] = []) -> PriceSuggestion? {
@@ -137,6 +120,9 @@ enum ListingMarket {
             }
         }
         cacheLock.lock()
+        if listingProfileCache.count >= profileCacheLimit {
+            listingProfileCache.removeAll(keepingCapacity: true)
+        }
         listingProfileCache[key] = tags
         cacheLock.unlock()
         return tags
@@ -344,8 +330,13 @@ enum ListingMarket {
 
     private static func explicitAttackFlat(_ tradeId: String) -> String? {
         let bare = tradeId.split(separator: "|").first.map(String.init) ?? tradeId
-        guard bare.hasPrefix("explicit.") else { return nil }
-        return attackFlat[ResistanceMath.hash(of: bare)]
+        if bare.hasPrefix("explicit.") {
+            return attackFlat[ResistanceMath.hash(of: bare)]
+        }
+        if !bare.contains(".") {
+            return attackFlat[ResistanceMath.hash(of: bare)]
+        }
+        return nil
     }
 
     private static func isRuneMod(_ mod: TradeListingMod) -> Bool {
@@ -357,13 +348,6 @@ enum ListingMarket {
 
     private static func listingCacheKey(_ listing: TradeListing) -> String {
         listing.id + "|" + listing.modLines.map { "\($0.kind ?? "")|\($0.tradeId ?? "")|\($0.text)" }.joined(separator: ";")
-    }
-
-    private static func groupedCacheKey(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow]) -> String {
-        let itemKey = item.map { "\($0.rawText.hashValue)|\($0.category ?? "")" } ?? "none"
-        let filterKey = filters.map { "\($0.rowId)=\($0.enabled)" }.joined(separator: ",")
-        let listingKey = listings.map(listingCacheKey).joined(separator: ",")
-        return "\(itemKey)#\(filterKey)#\(listingKey)"
     }
 
     private static func percentTag(in text: String) -> ListingDamageTag? {

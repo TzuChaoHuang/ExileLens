@@ -17,6 +17,8 @@ final class ItemCheckView: NSView {
     private var highTierOnly = false
     private var resistanceFoldOpen = false
     private var listingIconCache: [String: NSImage] = [:]
+    private var listingIconWaiters: [String: [NSImageView]] = [:]
+    private var listingIconLoading: Set<String> = []
 
     var onToggleFilters: (([String]) -> Void)?
     var onResearch: (() -> Void)?
@@ -806,13 +808,22 @@ final class ItemCheckView: NSView {
             if let cached = listingIconCache[raw] {
                 icon.image = cached
             } else {
-                URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-                    guard let data, let image = NSImage(data: data) else { return }
-                    DispatchQueue.main.async {
-                        self?.listingIconCache[raw] = image
-                        icon.image = image
-                    }
-                }.resume()
+                listingIconWaiters[raw, default: []].append(icon)
+                if listingIconLoading.insert(raw).inserted {
+                    URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+                        let image = data.flatMap(NSImage.init(data:))
+                        DispatchQueue.main.async {
+                            guard let self else { return }
+                            self.listingIconLoading.remove(raw)
+                            let waiters = self.listingIconWaiters.removeValue(forKey: raw) ?? []
+                            guard let image else { return }
+                            self.listingIconCache[raw] = image
+                            for waiter in waiters {
+                                waiter.image = image
+                            }
+                        }
+                    }.resume()
+                }
             }
         }
 

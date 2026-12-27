@@ -92,6 +92,21 @@ enum TradeQueryBuilder {
         record(for: item)?.refName ?? item.infoRef
     }
 
+    static func unidentifiedUniqueName(for item: ParsedItemResult) -> String? {
+        guard item.isUnidentified, item.rarity == "Unique" else { return nil }
+        guard let base = englishBase(for: item), !base.isEmpty else { return nil }
+        guard let data = try? ParserDataStore.shared.languageData("en") else { return nil }
+        var names: [String] = []
+        var seen = Set<String>()
+        for record in data.items where record.namespace == "UNIQUE" && record.uniqueBase == base {
+            let ref = record.refName.isEmpty ? record.name : record.refName
+            if seen.insert(ref).inserted {
+                names.append(ref)
+            }
+        }
+        return names.count == 1 ? names[0] : nil
+    }
+
     static func pinsBaseType(item: ParsedItemResult, matchMode: PriceMatchMode, filters: [PriceFilterRow]? = nil) -> Bool {
         if matchMode == .exact { return true }
         if item.isUnidentified { return true }
@@ -144,7 +159,13 @@ enum TradeQueryBuilder {
             "status": ["option": "securable"],
         ]
         if item.rarity == "Unique" {
-            query["name"] = englishName(for: item)
+            if item.isUnidentified {
+                if let resolved = unidentifiedUniqueName(for: item) {
+                    query["name"] = resolved
+                }
+            } else {
+                query["name"] = englishName(for: item)
+            }
         }
         if pinsBaseType(item: item, matchMode: matchMode, filters: rows),
            let base = englishBase(for: item), !base.isEmpty {
@@ -783,7 +804,7 @@ enum TradeQueryBuilder {
     private static func qualityScaled(_ value: Double, item: ParsedItemResult) -> Double {
         guard value > 0 else { return value }
         let current = Double(item.quality ?? 0)
-        let modifiable = item.rarity != "Unique" && !item.isCorrupted
+        let modifiable = item.rarity != "Unique" && !item.isCorrupted && !item.isMirrored && !item.isSanctified
         let target = modifiable ? max(20, current) : current
         guard target != current else { return value }
         return value * (1 + target / 100) / (1 + current / 100)
@@ -800,10 +821,16 @@ enum TradeQueryBuilder {
     private static func averageDamage(_ item: ParsedItemResult, identities: [String]) -> Double? {
         for row in ItemClipboardFacts.rows(from: item.rawText) {
             guard let identity = PropertyIdentity.id(for: row.label), identities.contains(identity) else { continue }
-            let numbers = row.value.split { !$0.isNumber && $0 != "." }.compactMap { Double($0) }
-            guard let first = numbers.first else { return nil }
-            if numbers.count >= 2 { return (first + numbers[1]) / 2 }
-            return first
+            let chunks = row.value.split { $0 == "," || $0 == "，" }.map(String.init)
+            var total = 0.0
+            var any = false
+            for chunk in chunks {
+                let numbers = chunk.split { !$0.isNumber && $0 != "." }.compactMap { Double($0) }
+                guard let first = numbers.first else { continue }
+                total += numbers.count >= 2 ? (first + numbers[1]) / 2 : first
+                any = true
+            }
+            return any ? total : nil
         }
         return nil
     }

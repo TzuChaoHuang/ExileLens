@@ -154,6 +154,7 @@ enum Phase3Verifier {
             }
         }
         failures += verifyMissingUniques(into: &samples)
+        failures += verifyStatusLines(into: &samples)
         let report: [String: Any] = [
             "ok": failures == 0,
             "failures": failures,
@@ -364,6 +365,63 @@ enum Phase3Verifier {
             switch error { case .message(let detail): message = detail }
             samples.append(["name": "unique-gatecrasher-runeforged", "ok": false, "error": message])
             failures += 1
+        }
+        return failures
+    }
+
+    private static func verifyStatusLines(into samples: inout [[String: Any]]) -> Int {
+        var failures = 0
+        let cases: [(String, String, String, (ParsedItemResult) -> String?)] = [
+            ("zh-status-corrupted", "zh-real-rare-amulet", "已汙染", { $0.isCorrupted && !$0.isTwiceCorrupted ? nil : "expected corrupted" }),
+            ("zh-status-corrupted-variant", "zh-real-rare-amulet", "已污染", { $0.isCorrupted ? nil : "expected corrupted variant" }),
+            ("zh-status-twice-mixed", "zh-real-rare-amulet", "雙重 Corrupted", { $0.isTwiceCorrupted && $0.isCorrupted ? nil : "expected twice corrupted" }),
+            ("zh-status-twice-polluted", "zh-real-rare-amulet", "雙重汙染", { $0.isTwiceCorrupted ? nil : "expected 雙重汙染" }),
+            ("zh-status-twice-variant", "zh-real-rare-amulet", "雙重污染", { $0.isTwiceCorrupted ? nil : "expected 雙重污染" }),
+            ("zh-status-unmodifiable", "zh-real-rare-amulet", "不可調整的", { $0.isUnmodifiable && $0.isCorrupted ? nil : "expected unmodifiable" }),
+            ("zh-status-mirrored", "zh-real-rare-amulet", "已複製", { $0.isMirrored ? nil : "expected mirrored" }),
+            ("zh-status-sanctified", "zh-real-rare-amulet", "聖化的", { $0.isSanctified ? nil : "expected sanctified" }),
+            ("zh-status-fractured-banner", "zh-real-rare-amulet", "破裂之物", { item in
+                if !item.isFractured { return "fractured banner was not recorded" }
+                if item.modifiers.contains(where: { $0.type == "fractured" }) { return "amulet unexpectedly has a fractured modifier" }
+                if item.unknownModifiers.contains(where: { $0.text.contains("破裂之物") }) { return "fractured banner left unparsed" }
+                return nil
+            }),
+            ("en-status-corrupted", "en-rare-armour-plain", "Corrupted", { $0.isCorrupted && !$0.isTwiceCorrupted ? nil : "expected corrupted" }),
+            ("en-status-twice", "en-rare-armour-plain", "Twice Corrupted", { $0.isTwiceCorrupted && $0.isCorrupted ? nil : "expected twice corrupted" }),
+            ("en-status-unmodifiable", "en-rare-armour-plain", "Unmodifiable", { $0.isUnmodifiable && $0.isCorrupted ? nil : "expected unmodifiable" }),
+            ("en-status-mirrored", "en-rare-armour-plain", "Mirrored", { $0.isMirrored ? nil : "expected mirrored" }),
+            ("en-status-sanctified", "en-rare-armour-plain", "Sanctified", { $0.isSanctified ? nil : "expected sanctified" }),
+            ("en-status-fractured-banner", "en-rare-armour-plain", "Fractured Item", { item in
+                if !item.isFractured { return "fractured banner was not recorded" }
+                if item.modifiers.contains(where: { $0.type == "fractured" }) { return "armour unexpectedly has a fractured modifier" }
+                if item.unknownModifiers.contains(where: { $0.text.contains("Fractured Item") }) { return "fractured banner left unparsed" }
+                return nil
+            }),
+        ]
+        for (name, sample, banner, check) in cases {
+            guard let base = loadSample(sample) else {
+                failures += 1
+                samples.append(["name": name, "ok": false, "error": "missing \(sample)"])
+                continue
+            }
+            let text = base.trimmingCharacters(in: .whitespacesAndNewlines) + "\n--------\n" + banner + "\n"
+            switch ItemParser.parseClipboard(text) {
+            case .success(let item):
+                if let problem = check(item) {
+                    failures += 1
+                    samples.append(["name": name, "ok": false, "error": problem, "parsed": item.summary()])
+                } else if !item.statusFlags.isEmpty {
+                    samples.append(["name": name, "ok": true, "parsed": item.summary()])
+                } else {
+                    failures += 1
+                    samples.append(["name": name, "ok": false, "error": "status flags empty"])
+                }
+            case .failure(let error):
+                let message: String
+                switch error { case .message(let detail): message = detail }
+                failures += 1
+                samples.append(["name": name, "ok": false, "error": message])
+            }
         }
         return failures
     }

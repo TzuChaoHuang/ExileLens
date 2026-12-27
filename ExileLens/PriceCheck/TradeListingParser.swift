@@ -19,10 +19,12 @@ enum TradeListingParser {
     static func parseFetch(_ json: Any?) -> [TradeListing]? {
         guard let object = json as? [String: Any],
               let rows = object["result"] as? [Any] else { return nil }
-        return rows.compactMap { row in
+        let parsed = rows.compactMap { row -> TradeListing? in
             guard let object = row as? [String: Any] else { return nil }
             return parseRow(object)
         }
+        if !rows.isEmpty && parsed.isEmpty { return nil }
+        return parsed
     }
 
     static func parseRow(_ row: [String: Any]) -> TradeListing? {
