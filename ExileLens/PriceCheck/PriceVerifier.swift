@@ -1170,6 +1170,167 @@ enum PriceVerifier {
         case .failure:
             record("unmatched-unique-base-rejected", true, "item.unknown")
         }
+
+        let runeListing = TradeListing(
+            id: "rune-phys",
+            name: "Rune Gloves",
+            itemName: "",
+            baseType: "Rune Gloves",
+            rarity: "Rare",
+            itemLevel: 80,
+            price: nil,
+            account: nil,
+            listed: nil,
+            properties: [],
+            requirements: [],
+            modLines: [TradeListingMod(text: "Adds 10 to 20 Physical Damage to Attacks", hash: "stat.rune.stat_3032590688", tradeId: "rune.stat_3032590688", kind: "rune")]
+        )
+        record("rune-damage-not-in-listing-profile", ListingMarket.listingProfile(runeListing).isEmpty, ListingMarket.listingProfile(runeListing).map { "\($0.form):\($0.element)" }.joined(separator: ","))
+
+        record("fetch-empty-page-valid", TradeListingParser.parseFetch(["result": []])?.isEmpty == true, "empty")
+        record("fetch-malformed-rejected", TradeListingParser.parseFetch(["error": "nope"]) == nil && TradeListingParser.parseFetch(nil) == nil, "malformed")
+
+        let typeLineTitle = ItemTranslator.listingTitle(name: "Strife Pick", baseType: "Strife Pick")
+        record("typeline-listing-title", typeLineTitle != UIStrings.text(.unnamedListing) && !typeLineTitle.isEmpty, typeLineTitle)
+
+        let medianListings = (1...4).map { index in
+            TradeListing(
+                id: "median-\(index)",
+                name: "Median \(index)",
+                itemName: "",
+                baseType: "Median",
+                rarity: "Rare",
+                itemLevel: 70,
+                price: TradeListingPrice(amount: Double(index == 4 ? 10 : index), currency: "divine"),
+                account: nil,
+                listed: nil,
+                properties: [],
+                requirements: [],
+                modLines: []
+            )
+        }
+        let median = ListingMarket.suggestion(item: nil, listings: medianListings, filters: [])
+        record("fallback-median-sample-count", median?.basisKind == .median && median?.sampleCount == 3, "count=\(median?.sampleCount ?? -1) amount=\(median.map { String($0.amount) } ?? "nil")")
+
+        let weapon = ParsedItemResult(
+            language: "en",
+            name: "Low DPS Mace",
+            baseType: "Driftwood Club",
+            itemClass: nil,
+            rarity: "Rare",
+            category: "One Hand Mace",
+            itemLevel: 20,
+            quality: 20,
+            armourAR: nil,
+            armourEV: nil,
+            armourES: nil,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Low DPS Mace",
+            infoRef: "Driftwood Club",
+            infoNamespace: "ITEM",
+            modifiers: [],
+            unknownModifiers: [],
+            rawText: """
+            Physical Damage: 50-70
+            Fire Damage: 20-40
+            Attacks per Second: 1.00
+            """
+        )
+        let weaponRows = TradeQueryBuilder.filterRows(for: weapon)
+        record(
+            "weapon-dps-below-filter-threshold",
+            ListingMarket.weaponDPS(weapon) == 90
+                && weaponRows.first(where: { $0.rowId == "equipment.dps" }) == nil
+                && weaponRows.first(where: { $0.rowId == "equipment.edps" }) == nil,
+            "dps=\(ListingMarket.weaponDPS(weapon).map { String($0) } ?? "nil") rows=\(weaponRows.map(\.rowId).joined(separator: ","))"
+        )
+
+        let catalysed = ParsedItemResult(
+            language: "en",
+            name: "Catalysed Amulet",
+            baseType: "Gold Amulet",
+            itemClass: nil,
+            rarity: "Rare",
+            category: "Amulet",
+            itemLevel: 80,
+            quality: nil,
+            armourAR: nil,
+            armourEV: nil,
+            armourES: nil,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Catalysed Amulet",
+            infoRef: "Gold Amulet",
+            infoNamespace: "ITEM",
+            modifiers: [
+                ParsedModifierLine(type: "explicit", generation: "suffix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: 40, stats: [
+                    ParsedStatLine(
+                        ref: "#% to Fire Resistance",
+                        matcher: "#% to Fire Resistance",
+                        roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 45, min: 41, max: 45, option: nil, hasRange: true, parts: [ParsedRollPart(value: 45, min: 41, max: 45)]),
+                        tradeIds: ["explicit": ["stat_3372524247"]]
+                    ),
+                ]),
+            ],
+            unknownModifiers: [],
+            rawText: ""
+        )
+        let catalysedBuilt = TradeQueryBuilder.build(item: catalysed, overrides: [:], weightedMode: "client", matchMode: .quick)
+        let catalysedTotal = catalysedBuilt.filters.first(where: { $0.rowId == "pseudo.pseudo_total_resistance" })
+        record(
+            "catalyst-resistance-uses-effective-roll",
+            ResistanceMath.itemTotal(catalysed) == 63 && ResistanceMath.searchTotal(item: catalysed, filters: catalysedBuilt.filters) == 63 && catalysedTotal?.searchMin == 54,
+            "item=\(ResistanceMath.itemTotal(catalysed).map { String($0) } ?? "nil") search=\(ResistanceMath.searchTotal(item: catalysed, filters: catalysedBuilt.filters).map { String($0) } ?? "nil") min=\(catalysedTotal?.searchMin.map { String($0) } ?? "nil")"
+        )
+
+        let uniqueChaos = ParsedItemResult(
+            language: "en",
+            name: "Fixed Chaos Unique",
+            baseType: "Gold Amulet",
+            itemClass: nil,
+            rarity: "Unique",
+            category: "Amulet",
+            itemLevel: 80,
+            quality: nil,
+            armourAR: nil,
+            armourEV: nil,
+            armourES: nil,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Fixed Chaos Unique",
+            infoRef: "Gold Amulet",
+            infoNamespace: "ITEM",
+            modifiers: [
+                ParsedModifierLine(type: "explicit", generation: "suffix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: nil, stats: [
+                    ParsedStatLine(
+                        ref: "#% to Chaos Resistance",
+                        matcher: "#% to Chaos Resistance",
+                        roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 17, min: 17, max: 17, option: nil, hasRange: true, parts: [ParsedRollPart(value: 17, min: 17, max: 17)]),
+                        tradeIds: ["explicit": ["stat_2923486259"]]
+                    ),
+                ]),
+                ParsedModifierLine(type: "explicit", generation: "suffix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: nil, stats: [
+                    ParsedStatLine(
+                        ref: "#% to Fire Resistance",
+                        matcher: "#% to Fire Resistance",
+                        roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 30, min: 20, max: 30, option: nil, hasRange: true, parts: [ParsedRollPart(value: 30, min: 20, max: 30)]),
+                        tradeIds: ["explicit": ["stat_3372524247"]]
+                    ),
+                ]),
+            ],
+            unknownModifiers: [],
+            rawText: ""
+        )
+        let uniqueBuilt = TradeQueryBuilder.build(item: uniqueChaos, overrides: [:], weightedMode: "client", matchMode: .quick)
+        record(
+            "unique-fixed-chaos-keeps-pseudo-row",
+            uniqueBuilt.filters.contains(where: { $0.rowId == "pseudo.pseudo_total_chaos_resistance" }),
+            uniqueBuilt.filters.map(\.rowId).joined(separator: ",")
+        )
     }
 
     private static func parsedItem(_ text: String) -> ParsedItemResult? {

@@ -174,6 +174,7 @@ struct TradePriceResult: Equatable {
     var tradeURL: URL?
     var resultIds: [String] = []
     var loadedCount: Int = 0
+    var loadMoreError: String? = nil
 
     var remainingCount: Int {
         max(0, resultIds.count - loadedCount)

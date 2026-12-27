@@ -32,6 +32,10 @@ enum ListingMarket {
         "chaos": 1,
     ]
 
+    private static let cacheLock = NSLock()
+    private static var listingProfileCache: [String: [ListingDamageTag]] = [:]
+    private static var groupedCache: [String: (highly: [TradeListing], similar: [TradeListing], plain: [TradeListing])] = [:]
+
     static func arranged(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow] = []) -> [TradeListing] {
         let groups = grouped(item: item, listings: listings, filters: filters)
         if groups.highly.isEmpty && groups.similar.isEmpty {
@@ -41,9 +45,26 @@ enum ListingMarket {
     }
 
     static func grouped(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow] = []) -> (highly: [TradeListing], similar: [TradeListing], plain: [TradeListing]) {
-        guard let item else { return ([], [], listings) }
+        let key = groupedCacheKey(item: item, listings: listings, filters: filters)
+        cacheLock.lock()
+        let cached = groupedCache[key]
+        cacheLock.unlock()
+        if let cached { return cached }
+        guard let item else {
+            let plain = ([], [], listings)
+            cacheLock.lock()
+            groupedCache[key] = plain
+            cacheLock.unlock()
+            return plain
+        }
         let profile = itemProfile(item, filters: filters)
-        guard !profile.isEmpty else { return ([], [], listings) }
+        guard !profile.isEmpty else {
+            let plain = ([], [], listings)
+            cacheLock.lock()
+            groupedCache[key] = plain
+            cacheLock.unlock()
+            return plain
+        }
         var highly: [TradeListing] = []
         var similar: [TradeListing] = []
         var other: [TradeListing] = []
@@ -54,7 +75,11 @@ enum ListingMarket {
             case .other: other.append(listing)
             }
         }
-        return (highly, similar + other, [])
+        let groups = (highly, similar + other, [TradeListing]())
+        cacheLock.lock()
+        groupedCache[key] = groups
+        cacheLock.unlock()
+        return groups
     }
 
     static func suggestion(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow] = []) -> PriceSuggestion? {
@@ -90,14 +115,20 @@ enum ListingMarket {
     }
 
     static func listingProfile(_ listing: TradeListing) -> [ListingDamageTag] {
+        let key = listingCacheKey(listing)
+        cacheLock.lock()
+        let cached = listingProfileCache[key]
+        cacheLock.unlock()
+        if let cached { return cached }
         var tags: [ListingDamageTag] = []
         for mod in listing.modLines {
-            if let tradeId = mod.tradeId, let element = attackFlat[ResistanceMath.hash(of: tradeId)] {
+            if isRuneMod(mod) { continue }
+            if let tradeId = mod.tradeId, let element = explicitAttackFlat(tradeId) {
                 tags.append(ListingDamageTag(form: "flat", element: element))
                 continue
             }
             if let resolved = ItemTranslator.resolve(mod),
-               let tag = damageTag(ref: resolved.ref, tradeIds: resolved.tradeIds.values.flatMap { $0 }) {
+               let tag = damageTag(ref: resolved.ref, tradeIds: resolved.tradeIds["explicit"] ?? []) {
                 tags.append(tag)
                 continue
             }
@@ -105,6 +136,9 @@ enum ListingMarket {
                 tags.append(tag)
             }
         }
+        cacheLock.lock()
+        listingProfileCache[key] = tags
+        cacheLock.unlock()
         return tags
     }
 
@@ -118,16 +152,7 @@ enum ListingMarket {
     }
 
     static func weaponDPS(_ item: ParsedItemResult) -> Double? {
-        let category = item.category.flatMap { TradeQueryBuilder.categoryId(for: $0) } ?? ""
-        guard category.hasPrefix("weapon.") else { return nil }
-        let rows = TradeQueryBuilder.filterRows(for: item)
-        if let dps = rows.first(where: { $0.rowId == "equipment.dps" })?.searchMin, dps > 0 {
-            return dps
-        }
-        let pdps = rows.first(where: { $0.rowId == "equipment.pdps" })?.searchMin ?? 0
-        let edps = rows.first(where: { $0.rowId == "equipment.edps" })?.searchMin ?? 0
-        if pdps + edps > 0 { return pdps + edps }
-        return clipboardWeaponDPS(item)
+        TradeQueryBuilder.weaponDPS(item)
     }
 
     private static func floor(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow]) -> PriceSuggestion? {
@@ -192,7 +217,7 @@ enum ListingMarket {
         return PriceSuggestion(
             amount: cheapest[(cheapest.count - 1) / 2],
             currency: first.currency,
-            sampleCount: same.count,
+            sampleCount: cheapest.count,
             fixture: false,
             basisKind: .median
         )
@@ -260,8 +285,9 @@ enum ListingMarket {
         var total = 0.0
         var any = false
         for mod in listing.modLines {
-            let hash = mod.tradeId.map { ResistanceMath.hash(of: $0) } ?? mod.hash.map { ResistanceMath.hash(of: $0) }
-            guard let hash, let element = attackFlat[hash] else { continue }
+            if isRuneMod(mod) { continue }
+            let tradeId = mod.tradeId ?? mod.hash.flatMap { TradeListingParser.tradeId(from: $0) }
+            guard let tradeId, let element = explicitAttackFlat(tradeId) else { continue }
             guard let value = ListingMatch.comparableValue(in: mod.text) else { continue }
             total += value * (damageWeights[element] ?? 1)
             any = true
@@ -277,7 +303,11 @@ enum ListingMarket {
         })
         let norms = Set(listing.modLines.map { normalized($0.text) })
         var missing = 0
+        var seen = Set<String>()
         for row in filters where row.enabled && row.modifierIndex != nil && !row.id.hasPrefix("pseudo.") {
+            if row.id.hasPrefix("count:") { continue }
+            if TradeQueryBuilder.flatDamage[row.id] != nil { continue }
+            if !seen.insert(row.id).inserted { continue }
             let hash = ResistanceMath.hash(of: row.id)
             if hashes.contains(hash) { continue }
             if norms.contains(normalized(row.title)) { continue }
@@ -285,21 +315,6 @@ enum ListingMarket {
         }
         _ = item
         return missing
-    }
-
-    private static func clipboardWeaponDPS(_ item: ParsedItemResult) -> Double? {
-        var aps: Double?
-        var physical: Double?
-        var elemental: Double?
-        for row in ItemClipboardFacts.rows(from: item.rawText) {
-            guard let identity = PropertyIdentity.id(for: row.label) else { continue }
-            if identity == "aps" { aps = ListingMatch.comparableValue(in: row.value) }
-            if identity == "physical" { physical = ListingMatch.comparableValue(in: row.value) }
-            if identity == "elemental" { elemental = ListingMatch.comparableValue(in: row.value) }
-        }
-        guard let aps, aps > 0 else { return nil }
-        let dps = ((physical ?? 0) + (elemental ?? 0)) * aps
-        return dps > 0 ? dps : nil
     }
 
     private static func signature(_ profile: [ListingDamageTag]) -> (hasPhys: Bool, pattern: String, count: Int) {
@@ -320,11 +335,35 @@ enum ListingMarket {
 
     private static func damageTag(ref: String, tradeIds: [String]) -> ListingDamageTag? {
         for tradeId in tradeIds {
-            if let element = attackFlat[ResistanceMath.hash(of: tradeId)] {
+            if let element = explicitAttackFlat(tradeId) {
                 return ListingDamageTag(form: "flat", element: element)
             }
         }
         return percentTag(in: ref)
+    }
+
+    private static func explicitAttackFlat(_ tradeId: String) -> String? {
+        let bare = tradeId.split(separator: "|").first.map(String.init) ?? tradeId
+        guard bare.hasPrefix("explicit.") else { return nil }
+        return attackFlat[ResistanceMath.hash(of: bare)]
+    }
+
+    private static func isRuneMod(_ mod: TradeListingMod) -> Bool {
+        if mod.kind == "rune" { return true }
+        if let tradeId = mod.tradeId, tradeId.hasPrefix("rune.") || tradeId.hasPrefix("added-rune.") { return true }
+        if let hash = mod.hash, hash.contains(".rune.") || hash.hasPrefix("rune.") { return true }
+        return false
+    }
+
+    private static func listingCacheKey(_ listing: TradeListing) -> String {
+        listing.id + "|" + listing.modLines.map { "\($0.kind ?? "")|\($0.tradeId ?? "")|\($0.text)" }.joined(separator: ";")
+    }
+
+    private static func groupedCacheKey(item: ParsedItemResult?, listings: [TradeListing], filters: [PriceFilterRow]) -> String {
+        let itemKey = item.map { "\($0.rawText.hashValue)|\($0.category ?? "")" } ?? "none"
+        let filterKey = filters.map { "\($0.rowId)=\($0.enabled)" }.joined(separator: ",")
+        let listingKey = listings.map(listingCacheKey).joined(separator: ",")
+        return "\(itemKey)#\(filterKey)#\(listingKey)"
     }
 
     private static func percentTag(in text: String) -> ListingDamageTag? {

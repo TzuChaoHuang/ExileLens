@@ -305,11 +305,12 @@ enum TradeQueryBuilder {
                 let fixedUnique = item.rarity == "Unique" && stat.roll?.hasRange == true && stat.roll?.min == stat.roll?.max && stat.roll?.option == nil
                 let waystoneOrGem = isWaystone(item) || isGem(item)
                 let enabled = !grants && !rune && !recipeOff && !fixedUnique && !waystoneOrGem && (!highTierOnly || highTier)
-                if let rule = resistance[hash], let value, !rune {
+                if let rule = resistance[hash], let roll = stat.roll, !rune {
+                    let effective = ResistanceMath.effectiveValue(roll: roll, modifier: modifier)
                     if enabled {
-                        resistanceTotal += value * rule.mult
-                        if rule.chaos { sawChaos = true }
+                        resistanceTotal += effective * rule.mult
                     }
+                    if rule.chaos { sawChaos = true }
                     resistanceRows.append(PriceFilterRow(
                         id: primary,
                         rowId: "mod.\(modifierIndex).\(statIndex)",
@@ -399,12 +400,12 @@ enum TradeQueryBuilder {
             guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
                   item.modifiers.indices.contains(modifierIndex),
                   item.modifiers[modifierIndex].stats.indices.contains(statIndex),
-                  let value = item.modifiers[modifierIndex].stats[statIndex].roll?.value else { continue }
+                  let roll = item.modifiers[modifierIndex].stats[statIndex].roll else { continue }
             let modifier = item.modifiers[modifierIndex]
             if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             let hash = row.id.split(separator: ".").last.map(String.init) ?? row.id
             guard let rule = resistance[hash] else { continue }
-            total += value * rule.mult
+            total += ResistanceMath.effectiveValue(roll: roll, modifier: modifier) * rule.mult
             if rule.chaos { sawChaos = true }
             contributors += 1
         }
@@ -414,9 +415,37 @@ enum TradeQueryBuilder {
             rows[index].searchMin = contributors == 0 ? nil : lowered(rounded, percent: matchMode.lowerPercent)
             if contributors == 0 { rows[index].enabled = false }
         }
+        if sawChaos, rows.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_chaos_resistance" }) == nil,
+           let totalIndex = rows.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_resistance" }) {
+            rows.insert(
+                PriceFilterRow(
+                    id: "pseudo.pseudo_total_chaos_resistance",
+                    rowId: "pseudo.pseudo_total_chaos_resistance",
+                    title: UIStrings.text(.chaosResistancePresent),
+                    searchMin: nil,
+                    searchMax: nil,
+                    enabled: true,
+                    detail: UIStrings.text(.pseudoDetail),
+                    modifierIndex: nil,
+                    statIndex: nil
+                ),
+                at: totalIndex + 1
+            )
+        }
         if let index = rows.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_chaos_resistance" }), !sawChaos {
             rows[index].enabled = false
         }
+    }
+
+    static func weaponDPS(_ item: ParsedItemResult) -> Double? {
+        let category = item.category.flatMap { categoryMap[$0] } ?? ""
+        guard category.hasPrefix("weapon.") else { return nil }
+        let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
+        guard aps > 0 else { return nil }
+        let physHit = qualityScaled(averageDamage(item, identities: ["physical"]) ?? 0, item: item)
+        let elementalHit = averageDamage(item, identities: ["elemental"]) ?? elementalSum(item)
+        let dps = (physHit + elementalHit) * aps
+        return dps > 0 ? (dps * 10).rounded() / 10 : nil
     }
 
     static func better(for stat: ParsedStatLine) -> Int {

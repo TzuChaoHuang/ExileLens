@@ -16,6 +16,7 @@ final class ItemCheckView: NSView {
     private var resultsStale = false
     private var highTierOnly = false
     private var resistanceFoldOpen = false
+    private var listingIconCache: [String: NSImage] = [:]
 
     var onToggleFilters: (([String]) -> Void)?
     var onResearch: (() -> Void)?
@@ -355,7 +356,10 @@ final class ItemCheckView: NSView {
 
     private func compareHeader(item: ParsedItemResult, listing: TradeListing) -> NSView {
         let leftName = ItemCheckStyle.label(ItemTranslator.displayedItemName(item), font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
-        let rightTitle = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
+        let rightTitle = ItemTranslator.listingTitle(
+            name: listing.itemName.isEmpty ? listing.name : listing.itemName,
+            baseType: listing.itemName.isEmpty ? (listing.baseType ?? listing.name) : listing.baseType
+        )
         let rightName = ItemCheckStyle.label(rightTitle, font: ItemCheckStyle.serif(16), color: ItemCheckStyle.gold, wrap: true)
         let close = iconButton("xmark", label: UIStrings.text(.closeListing), action: #selector(closeListing))
         let left = NSStackView(views: [leftName, NSView(), rarityBadge(item.rarity)])
@@ -521,6 +525,9 @@ final class ItemCheckView: NSView {
             views.append(ItemCheckStyle.label(result.league, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint))
             if let note = result.note {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
+            }
+            if let loadMoreError = result.loadMoreError {
+                views.append(ItemCheckStyle.label(loadMoreError, font: .systemFont(ofSize: 11), color: ItemCheckStyle.negative, wrap: true))
             }
             if !result.listings.isEmpty || result.remainingCount > 0 {
                 let item: ParsedItemResult? = {
@@ -783,10 +790,17 @@ final class ItemCheckView: NSView {
         icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
         if let raw = listing.icon, let url = URL(string: raw) {
-            URLSession.shared.dataTask(with: url) { data, _, _ in
-                guard let data, let image = NSImage(data: data) else { return }
-                DispatchQueue.main.async { icon.image = image }
-            }.resume()
+            if let cached = listingIconCache[raw] {
+                icon.image = cached
+            } else {
+                URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+                    guard let data, let image = NSImage(data: data) else { return }
+                    DispatchQueue.main.async {
+                        self?.listingIconCache[raw] = image
+                        icon.image = image
+                    }
+                }.resume()
+            }
         }
 
         let priceText: String
@@ -815,12 +829,6 @@ final class ItemCheckView: NSView {
         nameLine.alignment = .centerY
 
         var facts: [String] = []
-        if !listing.itemName.isEmpty {
-            let base = listing.baseType ?? listing.name
-            if !base.isEmpty, base != listing.itemName {
-                facts.append(base)
-            }
-        }
         if let quality = listing.quality {
             var qualityText = "q\(quality)"
             if let kind = listing.qualityKind, !kind.isEmpty {

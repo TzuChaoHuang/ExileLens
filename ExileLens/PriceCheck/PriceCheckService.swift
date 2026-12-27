@@ -73,20 +73,25 @@ final class PriceCheckService {
             let fetch = try await trade.fetch(ids: next, queryId: result.queryId)
             if let failure = failure(from: fetch) {
                 var kept = result
-                kept.note = failure.detail
+                kept.loadMoreError = failure.detail
                 return .listings(kept)
             }
-            let fetched = TradeListingParser.parse(fetch.json)
+            guard let fetched = TradeListingParser.parseFetch(fetch.json) else {
+                var kept = result
+                kept.loadMoreError = UIStrings.text(.tradeNoQueryDetail)
+                return .listings(kept)
+            }
             var listings = result.listings + fetched
             listings = ListingMarket.arranged(item: item, listings: listings, filters: filters)
             var updated = result
             updated.listings = listings
             updated.loadedCount = result.loadedCount + next.count
             updated.suggestion = item == nil ? suggest(listings) : ListingMarket.suggestion(item: item, listings: listings, filters: filters)
+            updated.loadMoreError = nil
             return .listings(updated)
         } catch {
             var kept = result
-            kept.note = error.localizedDescription
+            kept.loadMoreError = error.localizedDescription
             return .listings(kept)
         }
     }
@@ -129,7 +134,9 @@ final class PriceCheckService {
             if let failure = failure(from: fetch) {
                 return .failed(failure)
             }
-            var listings = TradeListingParser.parse(fetch.json)
+            guard var listings = TradeListingParser.parseFetch(fetch.json) else {
+                return .failed(PriceCheckFailure(kind: .tradeNoQueryId, needsLogin: false))
+            }
             listings = ListingMarket.arranged(item: item, listings: listings, filters: filters)
             return .listings(TradePriceResult(
                 league: league,

@@ -120,14 +120,19 @@ enum ResistanceMath {
         return minimum * rule.mult
     }
 
+    static func effectiveValue(roll: ParsedRoll, modifier: ParsedModifierLine) -> Double {
+        guard let incr = modifier.rollIncr, !roll.unscalable else { return roll.value }
+        return increased(roll.value, incr, roll.dp)
+    }
+
     static func itemTotal(_ item: ParsedItemResult) -> Double? {
         var total = 0.0
         var any = false
         for modifier in item.modifiers {
             if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             for stat in modifier.stats {
-                guard let rule = rule(for: stat), let value = stat.roll?.value else { continue }
-                total += value * rule.mult
+                guard let rule = rule(for: stat), let roll = stat.roll else { continue }
+                total += effectiveValue(roll: roll, modifier: modifier) * rule.mult
                 any = true
             }
         }
@@ -144,11 +149,11 @@ enum ResistanceMath {
             guard let modifierIndex = row.modifierIndex, let statIndex = row.statIndex,
                   item.modifiers.indices.contains(modifierIndex),
                   item.modifiers[modifierIndex].stats.indices.contains(statIndex),
-                  let value = item.modifiers[modifierIndex].stats[statIndex].roll?.value,
+                  let roll = item.modifiers[modifierIndex].stats[statIndex].roll,
                   let rule = rules[hash(of: row.id)] else { continue }
             let modifier = item.modifiers[modifierIndex]
             if modifier.type == "rune" || modifier.type == "added-rune" { continue }
-            total += value * rule.mult
+            total += effectiveValue(roll: roll, modifier: modifier) * rule.mult
             any = true
         }
         if any { return total.rounded() }
@@ -182,5 +187,12 @@ enum ResistanceMath {
             if let rule = rules[hash(of: tradeId)] { return rule }
         }
         return nil
+    }
+
+    private static func increased(_ value: Double, _ percent: Double, _ dp: Bool) -> Double {
+        let result = value + (value * percent) / 100
+        let rounding = pow(10.0, dp ? 2.0 : 0.0)
+        let scaled = (result + Double.ulpOfOne) * rounding
+        return trunc(scaled) / rounding
     }
 }
