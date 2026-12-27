@@ -28,7 +28,7 @@ final class PriceCheckService {
     func search(body: [String: Any]) async -> PriceCheckPhase {
         do {
             let league = try await itemSearchLeague()
-            return await listings(league: league, body: body, note: nil)
+            return await listings(league: league, body: body, note: nil, item: nil, filters: [])
         } catch {
             return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
         }
@@ -49,33 +49,54 @@ final class PriceCheckService {
                 let weightedResponse = try await trade.search(league: league, query: weighted.body)
                 if weightedResponse.status == 200 {
                     built = weighted
-                    let phase = await listings(league: league, response: weightedResponse, note: built.note)
+                    let phase = await listings(league: league, response: weightedResponse, note: built.note, item: item, filters: built.filters)
                     return (phase, built.filters)
                 } else if isComplexQuery(weightedResponse) || weightedResponse.status == 400 {
                     built = preview
                 } else {
                     built = weighted
-                    let phase = await listings(league: league, response: weightedResponse, note: built.note)
+                    let phase = await listings(league: league, response: weightedResponse, note: built.note, item: item, filters: built.filters)
                     return (phase, built.filters)
                 }
             }
-            let phase = await listings(league: league, body: built.body, note: built.note)
+            let phase = await listings(league: league, body: built.body, note: built.note, item: item, filters: built.filters)
             return (phase, built.filters)
         } catch {
             return (.failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false)), preview.filters)
         }
     }
 
-    private func listings(league: String, body: [String: Any], note: String?) async -> PriceCheckPhase {
+    func loadMore(result: TradePriceResult, item: ParsedItemResult?, filters: [PriceFilterRow]) async -> PriceCheckPhase {
+        let next = Array(result.resultIds.dropFirst(result.loadedCount).prefix(ListingMarket.pageSize))
+        guard !next.isEmpty else { return .listings(result) }
         do {
-            let response = try await trade.search(league: league, query: body)
-            return await listings(league: league, response: response, note: note)
+            let fetch = try await trade.fetch(ids: next, queryId: result.queryId)
+            if let failure = failure(from: fetch) {
+                return .failed(failure)
+            }
+            let fetched = TradeListingParser.parse(fetch.json)
+            var listings = result.listings + fetched
+            listings = ListingMarket.arranged(item: item, listings: listings)
+            var updated = result
+            updated.listings = listings
+            updated.loadedCount = result.loadedCount + next.count
+            updated.suggestion = item == nil ? suggest(listings) : ListingMarket.suggestion(item: item, listings: listings, filters: filters)
+            return .listings(updated)
         } catch {
             return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
         }
     }
 
-    private func listings(league: String, response: HTTPResponse, note: String?) async -> PriceCheckPhase {
+    private func listings(league: String, body: [String: Any], note: String?, item: ParsedItemResult?, filters: [PriceFilterRow]) async -> PriceCheckPhase {
+        do {
+            let response = try await trade.search(league: league, query: body)
+            return await listings(league: league, response: response, note: note, item: item, filters: filters)
+        } catch {
+            return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))
+        }
+    }
+
+    private func listings(league: String, response: HTTPResponse, note: String?, item: ParsedItemResult?, filters: [PriceFilterRow]) async -> PriceCheckPhase {
         if let failure = failure(from: response) {
             return .failed(failure)
         }
@@ -84,7 +105,7 @@ final class PriceCheckService {
             return .failed(PriceCheckFailure(kind: .tradeNoQueryId, needsLogin: false))
         }
         let total = PriceJSON.int(object["total"]) ?? 0
-        let ids = (object["result"] as? [String]) ?? []
+        let ids = Array(((object["result"] as? [String]) ?? []).prefix(100))
         if total == 0 || ids.isEmpty {
             return .listings(TradePriceResult(
                 league: league,
@@ -93,23 +114,29 @@ final class PriceCheckService {
                 listings: [],
                 suggestion: nil,
                 note: note,
-                tradeURL: tradeURL(league: league, queryId: queryId)
+                tradeURL: tradeURL(league: league, queryId: queryId),
+                resultIds: ids,
+                loadedCount: 0
             ))
         }
         do {
-            let fetch = try await trade.fetch(ids: Array(ids.prefix(10)), queryId: queryId)
+            let page = Array(ids.prefix(ListingMarket.pageSize))
+            let fetch = try await trade.fetch(ids: page, queryId: queryId)
             if let failure = failure(from: fetch) {
                 return .failed(failure)
             }
-            let listings = TradeListingParser.parse(fetch.json)
+            var listings = TradeListingParser.parse(fetch.json)
+            listings = ListingMarket.arranged(item: item, listings: listings)
             return .listings(TradePriceResult(
                 league: league,
                 queryId: queryId,
                 total: total,
                 listings: listings,
-                suggestion: suggest(listings),
+                suggestion: item == nil ? suggest(listings) : ListingMarket.suggestion(item: item, listings: listings, filters: filters),
                 note: note,
-                tradeURL: tradeURL(league: league, queryId: queryId)
+                tradeURL: tradeURL(league: league, queryId: queryId),
+                resultIds: ids,
+                loadedCount: page.count
             ))
         } catch {
             return .failed(PriceCheckFailure(kind: .transport(error.localizedDescription), needsLogin: false))

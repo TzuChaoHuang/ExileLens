@@ -94,9 +94,10 @@ enum TradeQueryBuilder {
 
     static func pinsBaseType(item: ParsedItemResult, matchMode: PriceMatchMode, filters: [PriceFilterRow]? = nil) -> Bool {
         if matchMode == .exact { return true }
-        if item.rarity != "Rare" { return true }
         if item.isUnidentified { return true }
         if item.category == "Tablet" || isTablet(item) { return true }
+        if isGem(item) { return true }
+        if item.rarity == "Unique" { return false }
         if item.category == "Map", !isWaystone(item) { return true }
         guard let category = item.category, categoryMap[category] != nil else { return true }
         let rows = filters ?? filterRows(for: item, matchMode: matchMode)
@@ -722,22 +723,7 @@ enum TradeQueryBuilder {
 
     private static func appendSocketRow(item: ParsedItemResult, rows: inout [PriceFilterRow]) {
         guard let current = item.socketCount, current > 0 else { return }
-        let normal = baseSockets(item)
-        let enabled = current > normal || item.isCorrupted
-        rows.append(equipmentRow(id: "rune_sockets", title: "\(PropertyIdentity.label("sockets")) \(current)", value: current, enabled: enabled))
-    }
-
-    private static func baseSockets(_ item: ParsedItemResult) -> Int {
-        if item.infoRef == "Darkness Enthroned" { return 2 }
-        if item.infoRef == "Grasping Ring" || item.infoRef == "Corona Amulet" { return 1 }
-        switch item.category {
-        case "Body Armour", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Crossbow", "Bow", "Warstaff", "Staff", "Talisman":
-            return 2
-        case "Helmet", "Shield", "Gloves", "Boots", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Claw", "Dagger", "Focus", "Spear", "Flail", "Wand", "Buckler", "Sceptre":
-            return 1
-        default:
-            return 0
-        }
+        rows.append(equipmentRow(id: "rune_sockets", title: "\(PropertyIdentity.label("sockets")) \(current)", value: current, enabled: true))
     }
 
     private static func scaledEquipment(_ value: Double, item: ParsedItemResult, round: Bool = true) -> Int {

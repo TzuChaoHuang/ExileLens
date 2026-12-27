@@ -20,7 +20,7 @@ final class Trade2Client {
     }
 
     func fetch(ids: [String], queryId: String) async throws -> HTTPResponse {
-        let chunk = ids.prefix(10).joined(separator: ",")
+        let chunk = ids.prefix(ListingMarket.pageSize).joined(separator: ",")
         let encodedQuery = queryId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? queryId
         let path = "/api/trade2/fetch/\(chunk)?query=\(encodedQuery)"
         return try await call(method: "GET", path: path, body: nil, policy: "trade-fetch-request-limit")

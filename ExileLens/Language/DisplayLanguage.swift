@@ -123,7 +123,25 @@ enum UIStrings {
         case annul
         case fixtureMedian
         case suggestedPrice
+        case floorBasis
         case listingCount
+        case groupHighlySimilar
+        case groupSimilar
+        case loadMoreResults
+        case whisperListing
+        case whisperCopied
+        case listedAgeSeconds
+        case listedAgeMinutes
+        case listedAgeHours
+        case listedAgeDays
+        case flagCorrupted
+        case flagDesecrated
+        case flagFractured
+        case flagMirrored
+        case flagSanctified
+        case flagSplit
+        case flagUnmodifiable
+        case flagUnidentified
         case noListingSummary
         case openHistory
         case invalidNumber
@@ -432,7 +450,25 @@ enum UIStrings {
             case .annul: return "無效石"
             case .fixtureMedian: return "示範資料的中位價，不是即時行情。"
             case .suggestedPrice: return "建議 %@ %@"
+            case .floorBasis: return "依可比對掛單估算的底價，不是全市場最低價。"
             case .listingCount: return "%d 筆掛單"
+            case .groupHighlySimilar: return "高度相似"
+            case .groupSimilar: return "相似"
+            case .loadMoreResults: return "載入更多掛單（剩餘 %d）"
+            case .whisperListing: return "複製密語"
+            case .whisperCopied: return "已複製密語，可貼到遊戲聊天聯絡賣家。"
+            case .listedAgeSeconds: return "%d秒前"
+            case .listedAgeMinutes: return "%d分前"
+            case .listedAgeHours: return "%d小時前"
+            case .listedAgeDays: return "%d天前"
+            case .flagCorrupted: return "已汙染"
+            case .flagDesecrated: return "褻瀆"
+            case .flagFractured: return "破裂"
+            case .flagMirrored: return "已複製"
+            case .flagSanctified: return "已聖化"
+            case .flagSplit: return "已分裂"
+            case .flagUnmodifiable: return "無法變更"
+            case .flagUnidentified: return "未鑑定"
             case .noListingSummary: return "沒有掛單"
             case .openHistory: return "開啟 %@"
             case .invalidNumber: return "數字無效"
@@ -743,7 +779,25 @@ enum UIStrings {
             case .annul: return "Orb of Annulment"
             case .fixtureMedian: return "Fixture median, not a live price."
             case .suggestedPrice: return "Suggested %@ %@"
+            case .floorBasis: return "Floor estimated from comparable listings. This is not the lowest market price."
             case .listingCount: return "%d listings"
+            case .groupHighlySimilar: return "Highly similar"
+            case .groupSimilar: return "Similar"
+            case .loadMoreResults: return "Load more results (%d left)"
+            case .whisperListing: return "Copy whisper"
+            case .whisperCopied: return "Whisper copied. Paste it in game chat to contact the seller."
+            case .listedAgeSeconds: return "%ds ago"
+            case .listedAgeMinutes: return "%dm ago"
+            case .listedAgeHours: return "%dh ago"
+            case .listedAgeDays: return "%dd ago"
+            case .flagCorrupted: return "Corrupted"
+            case .flagDesecrated: return "Desecrated"
+            case .flagFractured: return "Fractured"
+            case .flagMirrored: return "Mirrored"
+            case .flagSanctified: return "Sanctified"
+            case .flagSplit: return "Split"
+            case .flagUnmodifiable: return "Unmodifiable"
+            case .flagUnidentified: return "Unidentified"
             case .noListingSummary: return "No listings"
             case .openHistory: return "Open %@"
             case .invalidNumber: return "Invalid number"

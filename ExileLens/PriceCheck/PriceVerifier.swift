@@ -16,6 +16,45 @@ enum PriceVerifier {
             AppLog.shared.write("price verify \(name) \(ok ? "ok" : "FAIL") \(detail)")
         }
 
+        let marketListing = TradeListingParser.parse([
+            "result": [[
+                "id": "market-row",
+                "listing": [
+                    "price": ["amount": 3, "currency": "divine"],
+                    "account": ["name": "seller"],
+                    "indexed": "2026-12-27T10:00:00Z",
+                    "whisper": "@seller hi",
+                ],
+                "item": [
+                    "name": "Amber Strike",
+                    "typeLine": "Strife Pick",
+                    "baseType": "Strife Pick",
+                    "rarity": "Rare",
+                    "ilvl": 81,
+                    "icon": "https://web.poecdn.com/image.png",
+                    "corrupted": true,
+                    "identified": true,
+                    "sockets": [["type": "rune"]],
+                    "properties": [["name": "Quality", "values": [["+20%", 1]]]],
+                    "extended": ["dps": 180, "hashes": ["fractured": [["stat.fractured.stat_1", [0]]]]],
+                    "explicitMods": [
+                        ["description": "Adds 16 to 34 Physical Damage", "hash": "stat.explicit.stat_3032590688"],
+                    ],
+                ],
+            ]],
+        ]).first
+        record(
+            "listing-market-fields",
+            marketListing?.icon != nil
+                && marketListing?.whisper == "@seller hi"
+                && marketListing?.quality == 20
+                && marketListing?.sockets == 1
+                && marketListing?.flags.contains("corrupted") == true
+                && marketListing?.flags.contains("fractured") == true
+                && marketListing?.extended["dps"] == 180,
+            "icon=\(marketListing?.icon ?? "nil") whisper=\(marketListing?.whisper ?? "nil") q=\(marketListing?.quality.map(String.init) ?? "nil") sockets=\(marketListing?.sockets ?? -1) flags=\(marketListing?.flags.joined(separator: ",") ?? "") dps=\(marketListing?.extended["dps"].map { String($0) } ?? "nil")"
+        )
+
         let objectMods = TradeListingParser.parse(PriceFixture.objectOnlyPayload())
         record(
             "object-mods",
@@ -125,6 +164,14 @@ enum PriceVerifier {
             record("unidentified-base", unidentifiedQuery["type"] as? String == "Strife Pick", "type=\(unidentifiedQuery["type"] ?? "nil")")
 
             record("mace-query", true, "filters=\(built.filters.count)")
+            if let listing = marketListing {
+                let groups = ListingMarket.grouped(item: item, listings: [listing])
+                record("mace-highly-similar-group", groups.highly.count == 1, "highly=\(groups.highly.count) similar=\(groups.similar.count) plain=\(groups.plain.count)")
+                let floor = ListingMarket.suggestion(item: item, listings: [listing], filters: built.filters)
+                record("mace-floor-suggestion", floor != nil && (floor?.basisKind == .floor || floor?.basisKind == .median), "basis=\(String(describing: floor?.basisKind)) amount=\(floor?.amount.map { String($0) } ?? "nil")")
+            } else {
+                record("mace-highly-similar-group", false, "market listing missing")
+            }
             let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
             let dps = built.filters.first(where: { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" })
             record("mace-t3-enabled", !t3.isEmpty && t3.allSatisfy { !$0.enabled } && dps?.enabled == true, t3.map { "\($0.title)=\($0.enabled)" }.joined(separator: ",") + " dps=\(dps?.searchMin.map { String($0) } ?? "nil")")
@@ -519,6 +566,8 @@ enum PriceVerifier {
             compareRows.contains { $0.left?.text.contains("閃電") == true || $0.left?.text.localizedCaseInsensitiveContains("Lightning") == true },
             compareRows.compactMap(\.left?.text).joined(separator: " | ")
         )
+        let uniqueQuick = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
+        record("amulet-quick-still-omits-base", (uniqueQuick.body["query"] as? [String: Any])?["type"] == nil, "rare amulet")
     }
 
     private static func verifyShield(record: (String, Bool, String) -> Void) {
@@ -1009,6 +1058,8 @@ enum PriceVerifier {
             let base = TradeQueryBuilder.englishBase(for: unique)
             let query = (TradeQueryBuilder.build(item: unique, overrides: [:], weightedMode: "client", matchMode: .exact).body["query"] as? [String: Any]) ?? [:]
             record("runeforged-gatecrasher", unique.infoRef == "Gatecrasher" && base == "Runeforged Sturdy Crossbow" && query["type"] as? String == "Runeforged Sturdy Crossbow", "base=\(base ?? "nil") type=\(query["type"] ?? "nil") parsed=\(unique.baseType ?? "")")
+            let quickUnique = (TradeQueryBuilder.build(item: unique, overrides: [:], weightedMode: "client", matchMode: .quick).body["query"] as? [String: Any]) ?? [:]
+            record("unique-quick-name-without-base", quickUnique["name"] as? String == "Gatecrasher" && quickUnique["type"] == nil, "name=\(quickUnique["name"] ?? "nil") type=\(quickUnique["type"] ?? "nil")")
         case .failure:
             record("runeforged-gatecrasher", false, "rejected official English variant")
         }

@@ -47,6 +47,7 @@ enum TradeListingParser {
         for key in modKeys {
             mods.append(contentsOf: modLines(item[key], kind: kind(for: key), extended: extended))
         }
+        let quality = listingQuality(item["properties"])
         return TradeListing(
             id: id,
             name: displayName,
@@ -59,7 +60,14 @@ enum TradeListingParser {
             listed: listing["indexed"] as? String,
             properties: facts(item["properties"]),
             requirements: facts(item["requirements"]),
-            modLines: mods
+            modLines: mods,
+            icon: item["icon"] as? String,
+            whisper: listing["whisper"] as? String,
+            flags: listingFlags(item),
+            quality: quality.value,
+            qualityKind: quality.kind,
+            sockets: listingSockets(item),
+            extended: listingExtended(extended)
         )
     }
 
@@ -204,6 +212,58 @@ enum TradeListingParser {
         result = replace(result, pattern: #"\[([^\]]+)\]"#, template: "$1")
         result = replace(result, pattern: #"<[^>]+>"#, template: "")
         return result.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func listingFlags(_ item: [String: Any]) -> [String] {
+        var flags: [String] = []
+        let status = ["corrupted", "desecrated", "duplicated", "split", "sanctified", "unmodifiable"]
+        for key in status where item[key] as? Bool == true {
+            flags.append(key == "duplicated" ? "mirrored" : key)
+        }
+        let hashes = ((item["extended"] as? [String: Any])?["hashes"] as? [String: Any])?["fractured"] as? [Any]
+        if let hashes, !hashes.isEmpty {
+            flags.append("fractured")
+        }
+        if item["identified"] as? Bool == false {
+            flags.append("unidentified")
+        }
+        return flags
+    }
+
+    private static func listingQuality(_ raw: Any?) -> (value: Int?, kind: String?) {
+        guard let rows = raw as? [[String: Any]] else { return (nil, nil) }
+        for row in rows {
+            let label = plain(row["name"] as? String ?? "")
+            guard label.hasPrefix("Quality") || label.hasPrefix("品質") else { continue }
+            var value = ""
+            if let values = row["values"] as? [Any], let first = values.first {
+                if let pair = first as? [Any], let text = pair.first as? String {
+                    value = plain(text)
+                } else if let text = first as? String {
+                    value = plain(text)
+                }
+            }
+            let digits = value.replacingOccurrences(of: "+", with: "").replacingOccurrences(of: "%", with: "")
+            let kind = label.split(separator: "(").dropFirst().first.map { String($0).replacingOccurrences(of: ")", with: "").replacingOccurrences(of: " Modifiers", with: "") }
+            return (Int(digits), kind)
+        }
+        return (nil, nil)
+    }
+
+    private static func listingSockets(_ item: [String: Any]) -> Int {
+        let sockets = item["sockets"] as? [[String: Any]] ?? []
+        return sockets.filter { ($0["type"] as? String) == "rune" || $0["type"] == nil }.count
+    }
+
+    private static func listingExtended(_ raw: [String: Any]?) -> [String: Double] {
+        guard let raw else { return [:] }
+        var values: [String: Double] = [:]
+        for key in ["dps", "pdps", "edps", "ar", "ev", "es", "ward", "block", "spirit"] {
+            if let number = PriceJSON.double(raw[key]), number > 0 {
+                values[key] = number.rounded()
+            }
+        }
+        return values
     }
 
     private static func facts(_ raw: Any?) -> [TradeListingFact] {

@@ -340,6 +340,13 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
             self?.itemView.selectListing(index)
             self?.resizePanel(expanded: index != nil)
         }
+        itemView.onLoadMore = { [weak self] in
+            self?.loadMoreListings()
+        }
+        itemView.onCopyWhisper = { whisper in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(whisper, forType: .string)
+        }
         itemView.onPreferredWidth = { [weak self] width in
             guard let self else { return }
             if width > 600 {
@@ -348,6 +355,22 @@ final class OverlayPanelController: NSObject, NSWindowDelegate {
         }
         itemView.onOpenHistory = { [weak self] entry in
             self?.showParseResult(entry.clipboard)
+        }
+    }
+
+    private func loadMoreListings() {
+        guard !resultsStale, case .listings(let result) = pricePhase, result.remainingCount > 0 else { return }
+        let item = currentItem
+        let filters = priceFilters
+        let generation = priceGeneration
+        Task { [weak self] in
+            guard let self else { return }
+            let phase = await self.priceService.loadMore(result: result, item: item, filters: filters)
+            await MainActor.run {
+                guard generation == self.priceGeneration else { return }
+                self.pricePhase = phase
+                self.refreshPriceView()
+            }
         }
     }
 

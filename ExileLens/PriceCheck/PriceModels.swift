@@ -103,6 +103,13 @@ struct TradeListing: Equatable {
     var properties: [TradeListingFact]
     var requirements: [TradeListingFact]
     var modLines: [TradeListingMod]
+    var icon: String? = nil
+    var whisper: String? = nil
+    var flags: [String] = []
+    var quality: Int? = nil
+    var qualityKind: String? = nil
+    var sockets: Int = 0
+    var extended: [String: Double] = [:]
 
     var mods: [String] { modLines.map(\.text) }
 }
@@ -138,13 +145,21 @@ enum PriceMatchMode: String, Equatable {
 }
 
 struct PriceSuggestion: Equatable {
+    enum BasisKind: Equatable {
+        case median
+        case floor
+        case fixture
+    }
+
     var amount: Double
     var currency: String
     var sampleCount: Int = 0
     var fixture: Bool = false
+    var basisKind: BasisKind = .median
 
     var basis: String {
-        if fixture { return UIStrings.text(.fixtureMedian) }
+        if fixture || basisKind == .fixture { return UIStrings.text(.fixtureMedian) }
+        if basisKind == .floor { return UIStrings.text(.floorBasis) }
         return UIStrings.format(.medianBasis, sampleCount, PriceFormat.currencyName(currency))
     }
 }
@@ -157,6 +172,12 @@ struct TradePriceResult: Equatable {
     var suggestion: PriceSuggestion?
     var note: String?
     var tradeURL: URL?
+    var resultIds: [String] = []
+    var loadedCount: Int = 0
+
+    var remainingCount: Int {
+        max(0, resultIds.count - loadedCount)
+    }
 }
 
 struct PriceFilterRow: Equatable {

@@ -27,6 +27,8 @@ final class ItemCheckView: NSView {
     var onOpenHistory: ((PriceHistoryEntry) -> Void)?
     var onSelectListing: ((Int?) -> Void)?
     var onPreferredWidth: ((CGFloat) -> Void)?
+    var onLoadMore: (() -> Void)?
+    var onCopyWhisper: ((String) -> Void)?
 
     private enum Presentation {
         case empty
@@ -520,9 +522,33 @@ final class ItemCheckView: NSView {
                 views.append(ItemCheckStyle.label(note, font: .systemFont(ofSize: 11), color: ItemCheckStyle.faint, wrap: true))
             }
             if !result.listings.isEmpty {
-                views.append(listingHeader())
-                for (index, listing) in result.listings.enumerated() {
-                    views.append(listingRow(listing, index: index))
+                let item: ParsedItemResult? = {
+                    if case .item(let current) = presentation { return current }
+                    return nil
+                }()
+                let groups = ListingMarket.grouped(item: item, listings: result.listings)
+                if groups.highly.isEmpty && groups.similar.isEmpty {
+                    for listing in groups.plain {
+                        views.append(listingRow(listing, index: result.listings.firstIndex(where: { $0.id == listing.id }) ?? 0))
+                    }
+                } else {
+                    if !groups.highly.isEmpty {
+                        views.append(listingGroupHeader(UIStrings.text(.groupHighlySimilar), count: groups.highly.count))
+                        for listing in groups.highly {
+                            views.append(listingRow(listing, index: result.listings.firstIndex(where: { $0.id == listing.id }) ?? 0))
+                        }
+                    }
+                    if !groups.similar.isEmpty {
+                        views.append(listingGroupHeader(UIStrings.text(.groupSimilar), count: groups.similar.count))
+                        for listing in groups.similar {
+                            views.append(listingRow(listing, index: result.listings.firstIndex(where: { $0.id == listing.id }) ?? 0))
+                        }
+                    }
+                }
+                if result.remainingCount > 0 {
+                    let more = textButton(UIStrings.format(.loadMoreResults, result.remainingCount), action: #selector(loadMore))
+                    styleTextButton(more)
+                    views.append(more)
                 }
             }
         }
@@ -734,19 +760,24 @@ final class ItemCheckView: NSView {
         return row
     }
 
-    private func listingHeader() -> NSView {
-        let price = ItemCheckStyle.label(UIStrings.text(.price), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
-        let level = ItemCheckStyle.label(UIStrings.text(.level), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
-        let account = ItemCheckStyle.label(UIStrings.text(.account), font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
-        price.widthAnchor.constraint(equalToConstant: 88).isActive = true
-        level.widthAnchor.constraint(equalToConstant: 36).isActive = true
-        let row = NSStackView(views: [price, level, account])
-        row.orientation = .horizontal
-        row.spacing = 8
-        return row
+    private func listingGroupHeader(_ title: String, count: Int) -> NSView {
+        let label = ItemCheckStyle.label("\(title)  \(count)", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.faint)
+        return label
     }
 
     private func listingRow(_ listing: TradeListing, index: Int) -> NSView {
+        let icon = NSImageView()
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        if let raw = listing.icon, let url = URL(string: raw) {
+            URLSession.shared.dataTask(with: url) { data, _, _ in
+                guard let data, let image = NSImage(data: data) else { return }
+                DispatchQueue.main.async { icon.image = image }
+            }.resume()
+        }
+
         let priceText: String
         if let listingPrice = listing.price {
             priceText = "\(PriceFormat.amount(listingPrice.amount)) \(PriceFormat.currencyName(listingPrice.currency))"
@@ -754,22 +785,76 @@ final class ItemCheckView: NSView {
             priceText = "—"
         }
         let price = ItemCheckStyle.label(priceText, font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
-        let level = ItemCheckStyle.label(listing.itemLevel.map(String.init) ?? "—", font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
-        let account = ItemCheckStyle.label(listing.account ?? listing.name, font: .systemFont(ofSize: 12), color: ItemCheckStyle.muted)
         price.widthAnchor.constraint(equalToConstant: 88).isActive = true
-        level.widthAnchor.constraint(equalToConstant: 36).isActive = true
-        account.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let row = ClickRow(views: [price, level, account])
+
+        let title = listing.itemName.isEmpty ? (listing.baseType ?? listing.name) : listing.itemName
+        let name = ItemCheckStyle.label(ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.itemName.isEmpty ? listing.baseType : listing.itemName), font: .systemFont(ofSize: 12), color: ItemCheckStyle.text)
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        var nameBits: [NSView] = [name]
+        if let itemLevel = listing.itemLevel {
+            nameBits.append(ItemCheckStyle.label("i\(itemLevel)", font: .systemFont(ofSize: 10, weight: .semibold), color: ItemCheckStyle.goldSoft))
+        }
+        for flag in listing.flags {
+            nameBits.append(ItemCheckStyle.label(flagTitle(flag), font: .systemFont(ofSize: 9, weight: .semibold), color: ItemCheckStyle.muted))
+        }
+        let nameLine = NSStackView(views: nameBits)
+        nameLine.orientation = .horizontal
+        nameLine.spacing = 6
+        nameLine.alignment = .centerY
+
+        var facts: [String] = []
+        if !listing.itemName.isEmpty, let base = listing.baseType, base != listing.itemName {
+            facts.append(base)
+        }
+        if let quality = listing.quality {
+            facts.append("q\(quality)")
+        }
+        let factLine = ItemCheckStyle.label(facts.joined(separator: " · "), font: .systemFont(ofSize: 10), color: ItemCheckStyle.faint)
+        let center = NSStackView(views: [nameLine, factLine])
+        center.orientation = .vertical
+        center.alignment = .leading
+        center.spacing = 1
+
+        let age = ItemCheckStyle.label(ListingMarket.listedAge(listing.listed) ?? "", font: .systemFont(ofSize: 10), color: ItemCheckStyle.faint)
+        age.widthAnchor.constraint(equalToConstant: 52).isActive = true
+
+        let row = ClickRow(views: [icon, price, center, age])
         row.orientation = .horizontal
+        row.alignment = .centerY
         row.spacing = 8
-        let title = ItemTranslator.listingTitle(name: listing.itemName, baseType: listing.baseType)
         row.toolTip = title
         row.setAccessibilityLabel(title)
         row.selected = selectedListingID == listing.id
         row.onClick = { [weak self] in
             self?.onSelectListing?(index)
         }
-        return row
+        guard let whisper = listing.whisper, !whisper.isEmpty else { return row }
+        let button = NSButton(title: UIStrings.text(.whisperListing), target: self, action: #selector(copyWhisper(_:)))
+        button.isBordered = false
+        button.font = .systemFont(ofSize: 10)
+        button.contentTintColor = ItemCheckStyle.goldSoft
+        button.identifier = NSUserInterfaceItemIdentifier(whisper)
+        button.toolTip = UIStrings.text(.whisperListing)
+        let wrap = NSStackView(views: [row, button])
+        wrap.orientation = .horizontal
+        wrap.alignment = .centerY
+        wrap.spacing = 6
+        row.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return wrap
+    }
+
+    private func flagTitle(_ flag: String) -> String {
+        switch flag {
+        case "corrupted": return UIStrings.text(.flagCorrupted)
+        case "desecrated": return UIStrings.text(.flagDesecrated)
+        case "fractured": return UIStrings.text(.flagFractured)
+        case "mirrored": return UIStrings.text(.flagMirrored)
+        case "sanctified": return UIStrings.text(.flagSanctified)
+        case "split": return UIStrings.text(.flagSplit)
+        case "unmodifiable": return UIStrings.text(.flagUnmodifiable)
+        case "unidentified": return UIStrings.text(.flagUnidentified)
+        default: return flag
+        }
     }
 
     private func attributeRow(
@@ -898,6 +983,11 @@ final class ItemCheckView: NSView {
     }
 
     @objc private func research() { onResearch?() }
+    @objc private func loadMore() { onLoadMore?() }
+    @objc private func copyWhisper(_ sender: NSButton) {
+        guard let whisper = sender.identifier?.rawValue, !whisper.isEmpty else { return }
+        onCopyWhisper?(whisper)
+    }
     @objc private func toggleHighTier() { onToggleHighTier?() }
     @objc private func toggleQuick() { onToggleQuickMode?() }
     @objc private func openTrade() { onOpenTrade?() }
