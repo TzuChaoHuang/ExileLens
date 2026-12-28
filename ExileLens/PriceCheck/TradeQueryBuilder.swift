@@ -503,15 +503,15 @@ enum TradeQueryBuilder {
             ))
         }
         if let armour = item.armourAR, armour > 0 {
-            let value = scaledEquipment(Double(armour), item: item)
+            let value = scaledEquipment(Double(armour), item: item, defence: .armour)
             rows.append(equipmentRow(id: "ar", title: "\(UIStrings.text(.armourValue)) \(value)", value: value))
         }
         if let evasion = item.armourEV, evasion > 0 {
-            let value = scaledEquipment(Double(evasion), item: item)
+            let value = scaledEquipment(Double(evasion), item: item, defence: .evasion)
             rows.append(equipmentRow(id: "ev", title: "\(UIStrings.text(.evasionValue)) \(value)", value: value))
         }
         if let shield = item.armourES, shield > 0 {
-            let value = scaledEquipment(Double(shield), item: item)
+            let value = scaledEquipment(Double(shield), item: item, defence: .energyShield)
             rows.append(equipmentRow(id: "es", title: "\(UIStrings.text(.energyShieldValue)) \(value)", value: value))
         }
         if let ward = item.armourRW, ward > 0 {
@@ -799,9 +799,15 @@ enum TradeQueryBuilder {
         }
     }
 
-    private static func scaledEquipment(_ value: Double, item: ParsedItemResult, round: Bool = true) -> Int {
-        let scaled = qualityScaled(value, item: item)
-        return round ? Int(scaled.rounded()) : Int(scaled.rounded())
+    private enum DefenceStat {
+        case armour
+        case evasion
+        case energyShield
+    }
+
+    private static func scaledEquipment(_ value: Double, item: ParsedItemResult, defence: DefenceStat) -> Int {
+        let scaled = runeFilledDefence(qualityScaled(value, item: item), item: item, defence: defence)
+        return Int(scaled.rounded())
     }
 
     private static func qualityScaled(_ value: Double, item: ParsedItemResult) -> Double {
@@ -834,7 +840,27 @@ enum TradeQueryBuilder {
         if category == "Wand" || category == "Staff" || category == "Sceptre" { return 0 }
         let empty = emptyAugmentSockets(item)
         guard empty > 0 else { return 0 }
-        return greaterIronPhysicalPercent(category: category) * Double(empty)
+        return greaterIronPercent(category: category, matching: { $0.localizedCaseInsensitiveContains("Physical Damage") }) * Double(empty)
+    }
+
+    private static func runeFilledDefence(_ raw: Double, item: ParsedItemResult, defence: DefenceStat) -> Double {
+        guard raw > 0 else { return raw }
+        let runeIncr = assumedRuneDefenceIncrease(item)
+        guard runeIncr > 0 else { return raw }
+        let incr = increasedDefence(item, defence: defence)
+        return raw * ((1 + (incr + runeIncr) / 100) / (1 + incr / 100))
+    }
+
+    private static func assumedRuneDefenceIncrease(_ item: ParsedItemResult) -> Double {
+        let category = item.category ?? ""
+        if category == "Wand" || category == "Staff" || category == "Sceptre" { return 0 }
+        let empty = emptyAugmentSockets(item)
+        guard empty > 0 else { return 0 }
+        return greaterIronPercent(category: category, matching: {
+            $0.localizedCaseInsensitiveContains("Armour")
+                || $0.localizedCaseInsensitiveContains("Evasion")
+                || $0.localizedCaseInsensitiveContains("Energy Shield")
+        }) * Double(empty)
     }
 
     private static func emptyAugmentSockets(_ item: ParsedItemResult) -> Int {
@@ -843,8 +869,43 @@ enum TradeQueryBuilder {
         guard normal > 0 || current > 0 else { return 0 }
         let modifiable = item.rarity != "Unique" && !item.isCorrupted && !item.isMirrored && !item.isSanctified && !item.isUnmodifiable
         if item.socketCount == nil && !modifiable { return 0 }
-        if item.modifiers.contains(where: { $0.type == "rune" || $0.type == "added-rune" }) { return 0 }
+        // Overlay counts a socket as filled only for a parsed rune augment.
+        // Any such rune sets empty to 0; added-rune lines do not.
+        if item.modifiers.contains(where: { $0.type == "rune" && !$0.stats.isEmpty }) { return 0 }
         return max(normal, current)
+    }
+
+    private static func increasedDefence(_ item: ParsedItemResult, defence: DefenceStat) -> Double {
+        let refs: Set<String>
+        switch defence {
+        case .armour:
+            refs = [
+                "#% increased Armour",
+                "#% increased Armour and Energy Shield",
+                "#% increased Armour and Evasion",
+                "#% increased Armour, Evasion and Energy Shield",
+            ]
+        case .evasion:
+            refs = [
+                "#% increased Evasion Rating",
+                "#% increased Armour and Evasion",
+                "#% increased Evasion and Energy Shield",
+                "#% increased Armour, Evasion and Energy Shield",
+            ]
+        case .energyShield:
+            refs = [
+                "#% increased Energy Shield",
+                "#% increased Armour and Energy Shield",
+                "#% increased Evasion and Energy Shield",
+                "#% increased Armour, Evasion and Energy Shield",
+            ]
+        }
+        return item.modifiers.reduce(0) { total, modifier in
+            total + modifier.stats.reduce(0) { sum, stat in
+                guard refs.contains(stat.ref) else { return sum }
+                return sum + (stat.roll?.value ?? 0)
+            }
+        }
     }
 
     private static func increasedPhysical(_ item: ParsedItemResult) -> Double {
@@ -856,17 +917,18 @@ enum TradeQueryBuilder {
         }
     }
 
-    private static func greaterIronPhysicalPercent(category: String) -> Double {
+    private static func greaterIronPercent(category: String, matching: (String) -> Bool) -> Double {
         guard let data = try? ParserDataStore.shared.languageData("en"),
               let record = data.items(namespace: "ITEM", name: "Greater Iron Rune", translated: false)?.first,
               let augments = record.raw["augment"] as? [[String: Any]] else {
-            return martialIronCategories.contains(category) ? 18 : 0
+            if matching("Physical Damage") { return martialIronCategories.contains(category) ? 18 : 0 }
+            return defenceIronCategories.contains(category) ? 18 : 0
         }
         for entry in augments {
             let categories = entry["categories"] as? [String] ?? []
             guard categories.contains(category) else { continue }
             let text = (entry["string"] as? String) ?? ""
-            guard text.localizedCaseInsensitiveContains("Physical Damage") else { continue }
+            guard matching(text) else { continue }
             if let values = entry["values"] as? [Any], let first = values.first {
                 if let number = first as? NSNumber { return number.doubleValue }
                 if let number = first as? Double { return number }
@@ -880,6 +942,10 @@ enum TradeQueryBuilder {
         "Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace",
         "One Hand Sword", "Spear", "Talisman", "Two Hand Axe", "Two Hand Mace",
         "Two Hand Sword", "Warstaff",
+    ]
+
+    private static let defenceIronCategories: Set<String> = [
+        "Helmet", "Body Armour", "Boots", "Gloves", "Buckler", "Focus", "Shield",
     ]
 
     private static func clipboardNumber(_ item: ParsedItemResult, identities: [String]) -> Double? {

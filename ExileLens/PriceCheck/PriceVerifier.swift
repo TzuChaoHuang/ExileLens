@@ -1522,7 +1522,9 @@ enum PriceVerifier {
             infoRef: "Driftwood Club",
             infoNamespace: "ITEM",
             modifiers: [
-                ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: []),
+                ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: [
+                    ParsedStatLine(ref: "#% increased Physical Damage", matcher: "#% increased Physical Damage", roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 16, min: 16, max: 16, option: nil, hasRange: false, parts: [ParsedRollPart(value: 16, min: 16, max: 16)]), tradeIds: ["rune": ["rune.stat_1509134228"]]),
+                ]),
             ],
             unknownModifiers: [],
             rawText: """
@@ -1610,7 +1612,9 @@ enum PriceVerifier {
         )
         var filledSocketBow = emptySocketBow
         filledSocketBow.modifiers = [
-            ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: []),
+            ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: [
+                ParsedStatLine(ref: "#% increased Physical Damage", matcher: "#% increased Physical Damage", roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 18, min: 18, max: 18, option: nil, hasRange: false, parts: [ParsedRollPart(value: 18, min: 18, max: 18)]), tradeIds: ["rune": ["rune.stat_1509134228"]]),
+            ]),
         ]
         let filledSocketFloor = ListingMarket.suggestion(item: filledSocketBow, listings: [emptySocketListing], filters: [])
         record(
@@ -1618,6 +1622,74 @@ enum PriceVerifier {
             ListingMarket.weaponDPS(filledSocketBow) == 100
                 && filledSocketFloor?.amount == 4.3,
             "dps=\(ListingMarket.weaponDPS(filledSocketBow).map { String($0) } ?? "nil") amount=\(filledSocketFloor.map { String($0.amount) } ?? "nil")"
+        )
+        var emptySocketArmour = ParsedItemResult(
+            language: "en",
+            name: "Empty Socket Plate",
+            baseType: "Adherent's Raiment",
+            itemClass: nil,
+            rarity: "Rare",
+            category: "Body Armour",
+            itemLevel: 80,
+            quality: 20,
+            armourAR: 100,
+            armourEV: 80,
+            armourES: 60,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Empty Socket Plate",
+            infoRef: "Adherent's Raiment",
+            infoNamespace: "ITEM",
+            modifiers: [
+                ParsedModifierLine(type: "explicit", generation: "prefix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: nil, stats: [
+                    ParsedStatLine(ref: "#% increased Armour", matcher: "#% increased Armour", roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 50, min: 50, max: 50, option: nil, hasRange: false, parts: [ParsedRollPart(value: 50, min: 50, max: 50)]), tradeIds: ["explicit": ["explicit.stat_1062208444"]]),
+                ]),
+            ],
+            unknownModifiers: [],
+            rawText: ""
+        )
+        emptySocketArmour.socketCount = 2
+        let emptySocketArmourRows = TradeQueryBuilder.filterRows(for: emptySocketArmour)
+        let emptySocketAR = emptySocketArmourRows.first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        let emptySocketEV = emptySocketArmourRows.first(where: { $0.rowId == "equipment.ev" })?.searchMin
+        let emptySocketES = emptySocketArmourRows.first(where: { $0.rowId == "equipment.es" })?.searchMin
+        let emptySocketArmourFilter = emptySocketArmourRows.first(where: { $0.rowId == "equipment.rune_sockets" })
+        let emptySocketArmourListing = TradeListing(
+            id: "empty-socket-armour",
+            name: "Listed Plate",
+            itemName: "",
+            baseType: "Adherent's Raiment",
+            rarity: "Rare",
+            itemLevel: 80,
+            price: TradeListingPrice(amount: 10, currency: "divine"),
+            account: nil,
+            listed: nil,
+            properties: [],
+            requirements: [],
+            modLines: [],
+            extended: ["ar": 130]
+        )
+        let emptySocketArmourFloor = ListingMarket.suggestion(item: emptySocketArmour, listings: [emptySocketArmourListing], filters: emptySocketArmourRows)
+        record(
+            "empty-socket-armour-assumes-greater-iron-runes",
+            emptySocketAR == 124 && emptySocketEV == 109 && emptySocketES == 82
+                && emptySocketArmourFilter?.enabled == false
+                && emptySocketArmourFloor?.basisKind == .floor
+                && emptySocketArmourFloor?.amount == 9.5,
+            "ar=\(emptySocketAR.map { String($0) } ?? "nil") ev=\(emptySocketEV.map { String($0) } ?? "nil") es=\(emptySocketES.map { String($0) } ?? "nil") sockets=\(emptySocketArmourFilter.map { String($0.enabled) } ?? "nil") amount=\(emptySocketArmourFloor.map { String($0.amount) } ?? "nil")"
+        )
+        var partialSocketArmour = emptySocketArmour
+        partialSocketArmour.modifiers.append(
+            ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: [
+                ParsedStatLine(ref: "#% increased Armour, Evasion and Energy Shield", matcher: "#% increased Armour, Evasion and Energy Shield", roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 18, min: 18, max: 18, option: nil, hasRange: false, parts: [ParsedRollPart(value: 18, min: 18, max: 18)]), tradeIds: ["rune": ["rune.stat_3523867985"]]),
+            ])
+        )
+        let partialSocketAR = TradeQueryBuilder.filterRows(for: partialSocketArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        record(
+            "partial-socket-armour-does-not-refill-empty",
+            partialSocketAR == 100,
+            "ar=\(partialSocketAR.map { String($0) } ?? "nil")"
         )
         let fracturedAttack = TradeListing(
             id: "fractured-fire",
@@ -1682,7 +1754,7 @@ enum PriceVerifier {
         sanctifiedArmour.isSanctified = true
         let mirroredAR = TradeQueryBuilder.filterRows(for: mirroredArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
         let sanctifiedAR = TradeQueryBuilder.filterRows(for: sanctifiedArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
-        record("mirrored-armour-keeps-printed-defence", rareAR == 120 && mirroredAR == 100, "rare=\(rareAR.map { String($0) } ?? "nil") mirrored=\(mirroredAR.map { String($0) } ?? "nil")")
+        record("mirrored-armour-keeps-printed-defence", rareAR == 163 && mirroredAR == 100, "rare=\(rareAR.map { String($0) } ?? "nil") mirrored=\(mirroredAR.map { String($0) } ?? "nil")")
         record("sanctified-armour-keeps-printed-defence", sanctifiedAR == 100, "sanctified=\(sanctifiedAR.map { String($0) } ?? "nil")")
 
         let catalysed = ParsedItemResult(
