@@ -504,26 +504,26 @@ enum TradeQueryBuilder {
         }
         if let armour = item.armourAR, armour > 0 {
             let value = scaledEquipment(Double(armour), item: item, defence: .armour)
-            rows.append(equipmentRow(id: "ar", title: "\(UIStrings.text(.armourValue)) \(value)", value: value))
+            rows.append(equipmentRow(id: "ar", title: "\(UIStrings.text(.armourValue)) \(value)", value: value, item: item, matchMode: matchMode))
         }
         if let evasion = item.armourEV, evasion > 0 {
             let value = scaledEquipment(Double(evasion), item: item, defence: .evasion)
-            rows.append(equipmentRow(id: "ev", title: "\(UIStrings.text(.evasionValue)) \(value)", value: value))
+            rows.append(equipmentRow(id: "ev", title: "\(UIStrings.text(.evasionValue)) \(value)", value: value, item: item, matchMode: matchMode))
         }
         if let shield = item.armourES, shield > 0 {
             let value = scaledEquipment(Double(shield), item: item, defence: .energyShield)
-            rows.append(equipmentRow(id: "es", title: "\(UIStrings.text(.energyShieldValue)) \(value)", value: value))
+            rows.append(equipmentRow(id: "es", title: "\(UIStrings.text(.energyShieldValue)) \(value)", value: value, item: item, matchMode: matchMode))
         }
         if let ward = item.armourRW, ward > 0 {
-            rows.append(equipmentRow(id: "ward", title: "\(PropertyIdentity.label("ward")) \(ward)", value: ward))
+            rows.append(equipmentRow(id: "ward", title: "\(PropertyIdentity.label("ward")) \(ward)", value: ward, item: item, matchMode: matchMode))
         }
         if let block = item.armourBLOCK, block > 0 {
-            rows.append(equipmentRow(id: "block", title: "\(PropertyIdentity.label("block")) \(block)", value: block))
+            rows.append(equipmentRow(id: "block", title: "\(PropertyIdentity.label("block")) \(block)", value: block, item: item, matchMode: matchMode))
         }
         if let spirit = clipboardNumber(item, identities: ["spirit"]), spirit > 0 {
-            rows.append(equipmentRow(id: "spirit", title: "\(PropertyIdentity.label("spirit")) \(Int(spirit.rounded()))", value: Int(spirit.rounded())))
+            rows.append(equipmentRow(id: "spirit", title: "\(PropertyIdentity.label("spirit")) \(Int(spirit.rounded()))", value: Int(spirit.rounded()), item: item, matchMode: matchMode))
         }
-        appendWeaponRows(item: item, rows: &rows)
+        appendWeaponRows(item: item, matchMode: matchMode, rows: &rows)
         appendWaystoneRows(item: item, matchMode: matchMode, rows: &rows)
         appendSocketRow(item: item, rows: &rows)
         if let gemLevel = item.gemLevel {
@@ -732,7 +732,7 @@ enum TradeQueryBuilder {
         ["fire", "cold", "lightning"].compactMap { averageDamage(item, identities: [$0]) }.reduce(0, +)
     }
 
-    private static func appendWeaponRows(item: ParsedItemResult, rows: inout [PriceFilterRow]) {
+    private static func appendWeaponRows(item: ParsedItemResult, matchMode: PriceMatchMode, rows: inout [PriceFilterRow]) {
         guard item.rarity != "Unique" else { return }
         let category = item.category.flatMap { categoryMap[$0] } ?? ""
         guard category.hasPrefix("weapon.") else { return }
@@ -743,13 +743,13 @@ enum TradeQueryBuilder {
         let pdps = physHit * aps
         let edps = elementalHit * aps
         if pdps >= 50 {
-            rows.append(decimalEquipmentRow(id: "pdps", title: "\(PropertyIdentity.label("physical")) DPS \(PriceFormat.amount(pdps))", value: pdps))
+            rows.append(decimalEquipmentRow(id: "pdps", title: "\(PropertyIdentity.label("physical")) DPS \(PriceFormat.amount(pdps))", value: pdps, item: item, matchMode: matchMode))
         }
         if edps >= 50 {
-            rows.append(decimalEquipmentRow(id: "edps", title: "\(PropertyIdentity.label("elemental")) DPS \(PriceFormat.amount(edps))", value: edps))
+            rows.append(decimalEquipmentRow(id: "edps", title: "\(PropertyIdentity.label("elemental")) DPS \(PriceFormat.amount(edps))", value: edps, item: item, matchMode: matchMode))
         }
         if pdps + edps >= 100 {
-            rows.append(decimalEquipmentRow(id: "dps", title: "\(UIStrings.text(.damagePerSecond)) \(PriceFormat.amount(pdps + edps))", value: pdps + edps))
+            rows.append(decimalEquipmentRow(id: "dps", title: "\(UIStrings.text(.damagePerSecond)) \(PriceFormat.amount(pdps + edps))", value: pdps + edps, item: item, matchMode: matchMode))
         }
     }
 
@@ -783,7 +783,7 @@ enum TradeQueryBuilder {
         guard let current = item.socketCount, current > 0 else { return }
         let normal = baseSockets(item)
         let enabled = current > normal || item.isCorrupted
-        rows.append(equipmentRow(id: "rune_sockets", title: "\(PropertyIdentity.label("sockets")) \(current)", value: current, enabled: enabled))
+        rows.append(equipmentRow(id: "rune_sockets", title: "\(PropertyIdentity.label("sockets")) \(current)", value: current, enabled: enabled, exact: true))
     }
 
     private static func baseSockets(_ item: ParsedItemResult) -> Int {
@@ -836,6 +836,7 @@ enum TradeQueryBuilder {
     }
 
     private static func assumedRunePhysicalIncrease(_ item: ParsedItemResult) -> Double {
+        guard assumesRuneFill(item) else { return 0 }
         let category = item.category ?? ""
         if category == "Wand" || category == "Staff" || category == "Sceptre" { return 0 }
         let empty = emptyAugmentSockets(item)
@@ -852,6 +853,7 @@ enum TradeQueryBuilder {
     }
 
     private static func assumedRuneDefenceIncrease(_ item: ParsedItemResult) -> Double {
+        guard assumesRuneFill(item) else { return 0 }
         let category = item.category ?? ""
         if category == "Wand" || category == "Staff" || category == "Sceptre" { return 0 }
         let empty = emptyAugmentSockets(item)
@@ -861,6 +863,10 @@ enum TradeQueryBuilder {
                 || $0.localizedCaseInsensitiveContains("Evasion")
                 || $0.localizedCaseInsensitiveContains("Energy Shield")
         }) * Double(empty)
+    }
+
+    private static func assumesRuneFill(_ item: ParsedItemResult) -> Bool {
+        !(item.isExceptional && item.rarity == "Normal")
     }
 
     private static func emptyAugmentSockets(_ item: ParsedItemResult) -> Int {
@@ -973,31 +979,48 @@ enum TradeQueryBuilder {
         return nil
     }
 
-    private static func decimalEquipmentRow(id: String, title: String, value: Double) -> PriceFilterRow {
-        PriceFilterRow(
+    private static func decimalEquipmentRow(id: String, title: String, value: Double, item: ParsedItemResult, matchMode: PriceMatchMode) -> PriceFilterRow {
+        let effective = (value * 10).rounded() / 10
+        return PriceFilterRow(
             id: "equipment.\(id)",
             rowId: "equipment.\(id)",
             title: title,
-            searchMin: (value * 10).rounded() / 10,
+            searchMin: equipmentSearchMin(effective, item: item, matchMode: matchMode, exact: false),
             searchMax: nil,
             enabled: true,
             detail: UIStrings.text(.equipmentValueDetail),
             modifierIndex: nil,
-            statIndex: nil
+            statIndex: nil,
+            effectiveValue: effective
         )
     }
 
-    private static func equipmentRow(id: String, title: String, value: Int, enabled: Bool = true) -> PriceFilterRow {
-        PriceFilterRow(
+    private static func equipmentRow(id: String, title: String, value: Int, enabled: Bool = true, exact: Bool = false, item: ParsedItemResult? = nil, matchMode: PriceMatchMode = .quick) -> PriceFilterRow {
+        let effective = Double(value)
+        let searchMin: Double
+        if exact {
+            searchMin = effective
+        } else if let item {
+            searchMin = equipmentSearchMin(effective, item: item, matchMode: matchMode, exact: false)
+        } else {
+            searchMin = effective
+        }
+        return PriceFilterRow(
             id: "equipment.\(id)",
             rowId: "equipment.\(id)",
             title: title,
-            searchMin: Double(value),
+            searchMin: searchMin,
             searchMax: nil,
             enabled: enabled,
             detail: UIStrings.text(.equipmentValueDetail),
             modifierIndex: nil,
-            statIndex: nil
+            statIndex: nil,
+            effectiveValue: effective
         )
+    }
+
+    private static func equipmentSearchMin(_ value: Double, item: ParsedItemResult, matchMode: PriceMatchMode, exact: Bool) -> Double {
+        if exact || (item.isExceptional && item.rarity == "Normal") { return value }
+        return lowered(value, percent: matchMode.lowerPercent)
     }
 }

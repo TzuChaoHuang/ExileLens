@@ -966,7 +966,7 @@ enum PriceVerifier {
         record("shield-exact-keeps-quality", typeFilter(exact, "quality") != nil, "quality=\(typeFilter(exact, "quality") ?? "nil")")
         let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
         let armourRow = built.filters.first(where: { $0.rowId == "equipment.ar" })
-        record("shield-armour-visible", armourRow?.enabled == true && armourRow?.searchMin == 1647, "enabled=\(armourRow?.enabled ?? false) min=\(armourRow?.searchMin.map { String($0) } ?? "nil")")
+        record("shield-armour-visible", armourRow?.enabled == true && armourRow?.effectiveValue == 1647 && armourRow?.searchMin == 1400, "enabled=\(armourRow?.enabled ?? false) value=\(armourRow?.effectiveValue.map { String($0) } ?? "nil") min=\(armourRow?.searchMin.map { String($0) } ?? "nil")")
         let withoutArmour = TradeQueryBuilder.build(item: item, overrides: ["equipment.ar": false], weightedMode: "client", matchMode: .quick)
         let armourFilter = (((withoutArmour.body["query"] as? [String: Any])?["filters"] as? [String: Any])?["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any]
         record("shield-armour-removable", armourFilter?["ar"] == nil, "ar=\(armourFilter?["ar"] ?? "nil")")
@@ -1602,13 +1602,31 @@ enum PriceVerifier {
         let emptySocketFloor = ListingMarket.suggestion(item: emptySocketBow, listings: [emptySocketListing], filters: [])
         let emptySocketRows = TradeQueryBuilder.filterRows(for: emptySocketBow)
         let emptySocketFilter = emptySocketRows.first(where: { $0.rowId == "equipment.rune_sockets" })
+        let emptySocketPDPS = emptySocketRows.first(where: { $0.rowId == "equipment.pdps" })
+        let emptySocketDPS = emptySocketRows.first(where: { $0.rowId == "equipment.dps" })
         record(
             "empty-socket-bow-assumes-greater-iron-runes",
             ListingMarket.weaponDPS(emptySocketBow) == 136
                 && emptySocketFloor?.basisKind == .floor
                 && emptySocketFloor?.amount == 9.3
-                && emptySocketFilter?.enabled == false,
-            "dps=\(ListingMarket.weaponDPS(emptySocketBow).map { String($0) } ?? "nil") amount=\(emptySocketFloor.map { String($0.amount) } ?? "nil") sockets=\(emptySocketFilter.map { String($0.enabled) } ?? "nil")"
+                && emptySocketFilter?.enabled == false
+                && emptySocketPDPS?.effectiveValue == 136 && emptySocketPDPS?.searchMin == 116
+                && emptySocketDPS?.effectiveValue == 136 && emptySocketDPS?.searchMin == 116,
+            "dps=\(ListingMarket.weaponDPS(emptySocketBow).map { String($0) } ?? "nil") amount=\(emptySocketFloor.map { String($0.amount) } ?? "nil") sockets=\(emptySocketFilter.map { String($0.enabled) } ?? "nil") pdps=\(emptySocketPDPS?.searchMin.map { String($0) } ?? "nil") total=\(emptySocketDPS?.searchMin.map { String($0) } ?? "nil")"
+        )
+        var exceptionalBow = emptySocketBow
+        exceptionalBow.rarity = "Normal"
+        exceptionalBow.isExceptional = true
+        let exceptionalBowRows = TradeQueryBuilder.filterRows(for: exceptionalBow)
+        let exceptionalBowDPS = exceptionalBowRows.first(where: { $0.rowId == "equipment.dps" })
+        let exceptionalBowFloor = ListingMarket.suggestion(item: exceptionalBow, listings: [emptySocketListing], filters: exceptionalBowRows)
+        record(
+            "exceptional-normal-bow-skips-rune-fill",
+            ListingMarket.weaponDPS(exceptionalBow) == 100
+                && exceptionalBowDPS?.effectiveValue == 100
+                && exceptionalBowDPS?.searchMin == 100
+                && exceptionalBowFloor?.amount == 4.3,
+            "dps=\(ListingMarket.weaponDPS(exceptionalBow).map { String($0) } ?? "nil") min=\(exceptionalBowDPS?.searchMin.map { String($0) } ?? "nil") amount=\(exceptionalBowFloor.map { String($0.amount) } ?? "nil")"
         )
         var filledSocketBow = emptySocketBow
         filledSocketBow.modifiers = [
@@ -1651,9 +1669,12 @@ enum PriceVerifier {
         )
         emptySocketArmour.socketCount = 2
         let emptySocketArmourRows = TradeQueryBuilder.filterRows(for: emptySocketArmour)
-        let emptySocketAR = emptySocketArmourRows.first(where: { $0.rowId == "equipment.ar" })?.searchMin
-        let emptySocketEV = emptySocketArmourRows.first(where: { $0.rowId == "equipment.ev" })?.searchMin
-        let emptySocketES = emptySocketArmourRows.first(where: { $0.rowId == "equipment.es" })?.searchMin
+        let emptySocketARRow = emptySocketArmourRows.first(where: { $0.rowId == "equipment.ar" })
+        let emptySocketEVRow = emptySocketArmourRows.first(where: { $0.rowId == "equipment.ev" })
+        let emptySocketESRow = emptySocketArmourRows.first(where: { $0.rowId == "equipment.es" })
+        let emptySocketAR = emptySocketARRow?.effectiveValue
+        let emptySocketEV = emptySocketEVRow?.effectiveValue
+        let emptySocketES = emptySocketESRow?.effectiveValue
         let emptySocketArmourFilter = emptySocketArmourRows.first(where: { $0.rowId == "equipment.rune_sockets" })
         let emptySocketArmourListing = TradeListing(
             id: "empty-socket-armour",
@@ -1674,10 +1695,56 @@ enum PriceVerifier {
         record(
             "empty-socket-armour-assumes-greater-iron-runes",
             emptySocketAR == 124 && emptySocketEV == 109 && emptySocketES == 82
+                && emptySocketARRow?.searchMin == 105 && emptySocketEVRow?.searchMin == 93 && emptySocketESRow?.searchMin == 70
                 && emptySocketArmourFilter?.enabled == false
                 && emptySocketArmourFloor?.basisKind == .floor
                 && emptySocketArmourFloor?.amount == 9.5,
-            "ar=\(emptySocketAR.map { String($0) } ?? "nil") ev=\(emptySocketEV.map { String($0) } ?? "nil") es=\(emptySocketES.map { String($0) } ?? "nil") sockets=\(emptySocketArmourFilter.map { String($0.enabled) } ?? "nil") amount=\(emptySocketArmourFloor.map { String($0.amount) } ?? "nil")"
+            "ar=\(emptySocketAR.map { String($0) } ?? "nil")/\(emptySocketARRow?.searchMin.map { String($0) } ?? "nil") ev=\(emptySocketEV.map { String($0) } ?? "nil")/\(emptySocketEVRow?.searchMin.map { String($0) } ?? "nil") es=\(emptySocketES.map { String($0) } ?? "nil")/\(emptySocketESRow?.searchMin.map { String($0) } ?? "nil") sockets=\(emptySocketArmourFilter.map { String($0.enabled) } ?? "nil") amount=\(emptySocketArmourFloor.map { String($0.amount) } ?? "nil")"
+        )
+        let comparisonListings = [
+            TradeListing(id: "armour-115", name: "Lower Plate", itemName: "", baseType: "Adherent's Raiment", rarity: "Rare", itemLevel: 80, price: TradeListingPrice(amount: 5, currency: "divine"), account: nil, listed: nil, properties: [], requirements: [], modLines: [], extended: ["ar": 115]),
+            TradeListing(id: "armour-130", name: "Higher Plate", itemName: "", baseType: "Adherent's Raiment", rarity: "Rare", itemLevel: 80, price: TradeListingPrice(amount: 10, currency: "divine"), account: nil, listed: nil, properties: [], requirements: [], modLines: [], extended: ["ar": 130]),
+        ]
+        let comparisonFloor = ListingMarket.suggestion(item: emptySocketArmour, listings: comparisonListings, filters: emptySocketArmourRows)
+        let comparisonQuery = TradeQueryBuilder.build(item: emptySocketArmour, overrides: [:], weightedMode: "client", matchMode: .quick)
+        let comparisonMin = ((((comparisonQuery.body["query"] as? [String: Any])?["filters"] as? [String: Any])?["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any])?["ar"] as? [String: Any]
+        record(
+            "equipment-tolerance-keeps-comparison-pool",
+            PriceJSON.int(comparisonMin?["min"]) == 105
+                && comparisonFloor?.basisKind == .floor
+                && comparisonFloor?.amount == 8
+                && comparisonFloor?.sampleCount == 2,
+            "min=\(comparisonMin?["min"] ?? "nil") amount=\(comparisonFloor.map { String($0.amount) } ?? "nil") count=\(comparisonFloor?.sampleCount ?? -1)"
+        )
+        var exceptionalChest = ParsedItemResult(
+            language: "en",
+            name: "Exceptional Chest",
+            baseType: "Adherent's Raiment",
+            itemClass: nil,
+            rarity: "Normal",
+            category: "Body Armour",
+            itemLevel: 80,
+            quality: 0,
+            armourAR: nil,
+            armourEV: nil,
+            armourES: 127,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Exceptional Chest",
+            infoRef: "Adherent's Raiment",
+            infoNamespace: "ITEM",
+            modifiers: [],
+            unknownModifiers: [],
+            rawText: ""
+        )
+        exceptionalChest.isExceptional = true
+        exceptionalChest.socketCount = 2
+        let exceptionalChestRow = TradeQueryBuilder.filterRows(for: exceptionalChest).first(where: { $0.rowId == "equipment.es" })
+        record(
+            "exceptional-normal-chest-skips-rune-fill",
+            exceptionalChestRow?.effectiveValue == 152 && exceptionalChestRow?.searchMin == 152,
+            "es=\(exceptionalChestRow?.effectiveValue.map { String($0) } ?? "nil") min=\(exceptionalChestRow?.searchMin.map { String($0) } ?? "nil")"
         )
         var partialSocketArmour = emptySocketArmour
         partialSocketArmour.modifiers.append(
@@ -1685,11 +1752,11 @@ enum PriceVerifier {
                 ParsedStatLine(ref: "#% increased Armour, Evasion and Energy Shield", matcher: "#% increased Armour, Evasion and Energy Shield", roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 18, min: 18, max: 18, option: nil, hasRange: false, parts: [ParsedRollPart(value: 18, min: 18, max: 18)]), tradeIds: ["rune": ["rune.stat_3523867985"]]),
             ])
         )
-        let partialSocketAR = TradeQueryBuilder.filterRows(for: partialSocketArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        let partialSocketARRow = TradeQueryBuilder.filterRows(for: partialSocketArmour).first(where: { $0.rowId == "equipment.ar" })
         record(
             "partial-socket-armour-does-not-refill-empty",
-            partialSocketAR == 100,
-            "ar=\(partialSocketAR.map { String($0) } ?? "nil")"
+            partialSocketARRow?.effectiveValue == 100 && partialSocketARRow?.searchMin == 85,
+            "ar=\(partialSocketARRow?.effectiveValue.map { String($0) } ?? "nil") min=\(partialSocketARRow?.searchMin.map { String($0) } ?? "nil")"
         )
         let fracturedAttack = TradeListing(
             id: "fractured-fire",
@@ -1747,13 +1814,13 @@ enum PriceVerifier {
             unknownModifiers: [],
             rawText: ""
         )
-        let rareAR = TradeQueryBuilder.filterRows(for: rareArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        let rareAR = TradeQueryBuilder.filterRows(for: rareArmour).first(where: { $0.rowId == "equipment.ar" })?.effectiveValue
         var mirroredArmour = rareArmour
         mirroredArmour.isMirrored = true
         var sanctifiedArmour = rareArmour
         sanctifiedArmour.isSanctified = true
-        let mirroredAR = TradeQueryBuilder.filterRows(for: mirroredArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
-        let sanctifiedAR = TradeQueryBuilder.filterRows(for: sanctifiedArmour).first(where: { $0.rowId == "equipment.ar" })?.searchMin
+        let mirroredAR = TradeQueryBuilder.filterRows(for: mirroredArmour).first(where: { $0.rowId == "equipment.ar" })?.effectiveValue
+        let sanctifiedAR = TradeQueryBuilder.filterRows(for: sanctifiedArmour).first(where: { $0.rowId == "equipment.ar" })?.effectiveValue
         record("mirrored-armour-keeps-printed-defence", rareAR == 163 && mirroredAR == 100, "rare=\(rareAR.map { String($0) } ?? "nil") mirrored=\(mirroredAR.map { String($0) } ?? "nil")")
         record("sanctified-armour-keeps-printed-defence", sanctifiedAR == 100, "sanctified=\(sanctifiedAR.map { String($0) } ?? "nil")")
 

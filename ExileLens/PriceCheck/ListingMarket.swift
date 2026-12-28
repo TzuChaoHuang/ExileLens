@@ -215,7 +215,7 @@ enum ListingMarket {
         var dims: [(relative: Double, weight: Double)] = []
         for key in ["es", "ar", "ev", "ward", "dps", "pdps", "edps", "spirit", "block"] {
             guard let row = active.first(where: { $0.rowId == "equipment.\(key)" && $0.enabled }),
-                  let mine = row.searchMin, mine > 0,
+                  let mine = row.effectiveValue ?? row.searchMin, mine > 0,
                   let theirs = listing.extended[key], theirs > 0 else { continue }
             dims.append(((theirs - mine) / max(abs(mine), 0.000_001), 1))
         }

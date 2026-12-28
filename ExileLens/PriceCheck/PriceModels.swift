@@ -191,6 +191,7 @@ struct PriceFilterRow: Equatable {
     var detail: String
     var modifierIndex: Int?
     var statIndex: Int?
+    var effectiveValue: Double? = nil
 
     init(
         id: String,
@@ -201,7 +202,8 @@ struct PriceFilterRow: Equatable {
         enabled: Bool,
         detail: String,
         modifierIndex: Int?,
-        statIndex: Int?
+        statIndex: Int?,
+        effectiveValue: Double? = nil
     ) {
         self.id = id
         self.rowId = rowId ?? id
@@ -212,6 +214,7 @@ struct PriceFilterRow: Equatable {
         self.detail = detail
         self.modifierIndex = modifierIndex
         self.statIndex = statIndex
+        self.effectiveValue = effectiveValue
     }
 }
 
