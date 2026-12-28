@@ -269,7 +269,7 @@ enum PriceVerifier {
             let implicitFloor = ListingMarket.suggestion(item: attackItem, listings: implicitListings, filters: attackFilters)
             record(
                 "implicit-attack-damage-keeps-scope",
-                implicitGroups.highly.count == 3 && implicitFloor?.amount == 1 && ListingMarket.listingProfile(implicitPhys).allSatisfy { $0.element != "phys" },
+                implicitGroups.highly.count == 3 && implicitFloor?.amount == 0.9 && ListingMarket.listingProfile(implicitPhys).allSatisfy { $0.element != "phys" },
                 "highly=\(implicitGroups.highly.count) similar=\(implicitGroups.similar.count) amount=\(implicitFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(implicitPhys).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
             )
             var hashlessImplicit = attackListing(id: "hashless-implicit", amount: 1)
@@ -281,6 +281,27 @@ enum PriceVerifier {
                 "hashless-implicit-attack-damage-keeps-scope",
                 hashlessGroups.highly.count == 3 && hashlessFloor?.amount == 1 && ListingMarket.listingProfile(hashlessImplicit).allSatisfy { $0.element != "phys" },
                 "highly=\(hashlessGroups.highly.count) similar=\(hashlessGroups.similar.count) amount=\(hashlessFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(hashlessImplicit).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
+            )
+            func scopedPhysListing(id: String, amount: Double, scope: String) -> TradeListing {
+                var listing = attackListing(id: id, amount: amount)
+                listing.modLines.append(TradeListingMod(text: "Adds 5 to 9 Physical Damage to Attacks", hash: "stat.\(scope).stat_3032590688", tradeId: "\(scope).stat_3032590688", kind: scope))
+                return listing
+            }
+            let fracturedListings = [scopedPhysListing(id: "fractured-phys", amount: 1, scope: "fractured"), attackListing(id: "fractured-plain", amount: 5), attackListing(id: "fractured-plain-2", amount: 9)]
+            let fracturedGroups = ListingMarket.grouped(item: attackItem, listings: fracturedListings, filters: attackFilters)
+            let fracturedFloor = ListingMarket.suggestion(item: attackItem, listings: fracturedListings, filters: attackFilters)
+            record(
+                "fractured-physical-keeps-explicit-grouping",
+                fracturedGroups.highly.count == 3 && fracturedFloor?.amount == 0.9 && ListingMarket.listingProfile(fracturedListings[0]).allSatisfy { $0.element != "phys" },
+                "highly=\(fracturedGroups.highly.count) amount=\(fracturedFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(fracturedListings[0]).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
+            )
+            let desecratedListings = [scopedPhysListing(id: "desecrated-phys", amount: 1, scope: "desecrated"), attackListing(id: "desecrated-plain", amount: 5), attackListing(id: "desecrated-plain-2", amount: 9)]
+            let desecratedGroups = ListingMarket.grouped(item: attackItem, listings: desecratedListings, filters: attackFilters)
+            let desecratedFloor = ListingMarket.suggestion(item: attackItem, listings: desecratedListings, filters: attackFilters)
+            record(
+                "desecrated-physical-keeps-explicit-grouping",
+                desecratedGroups.highly.count == 3 && desecratedFloor?.amount == 0.9 && ListingMarket.listingProfile(desecratedListings[0]).allSatisfy { $0.element != "phys" },
+                "highly=\(desecratedGroups.highly.count) amount=\(desecratedFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(desecratedListings[0]).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
             )
             var implicitDamageItem = attackItem
             implicitDamageItem.modifiers.append(
@@ -1497,7 +1518,7 @@ enum PriceVerifier {
             requirements: [],
             modLines: [TradeListingMod(text: "Adds 16 to 24 Fire Damage to Attacks", hash: "stat.fractured.stat_1573130764", tradeId: "fractured.stat_1573130764", kind: "fractured")]
         )
-        record("fractured-attack-damage-profile", ListingMarket.listingProfile(fracturedAttack).contains(where: { $0.form == "flat" && $0.element == "fire" }), ListingMarket.listingProfile(fracturedAttack).map { "\($0.form):\($0.element)" }.joined(separator: ","))
+        record("fractured-attack-damage-profile", ListingMarket.listingProfile(fracturedAttack).isEmpty, ListingMarket.listingProfile(fracturedAttack).map { "\($0.form):\($0.element)" }.joined(separator: ","))
         let twiceListing = TradeListingParser.parse([
             "result": [[
                 "id": "twice",

@@ -333,11 +333,8 @@ enum ListingMarket {
 
     private static func explicitAttackFlat(_ tradeId: String) -> String? {
         let bare = tradeId.split(separator: "|").first.map(String.init) ?? tradeId
-        let scopes = ["explicit.", "fractured.", "desecrated.", "crafted."]
-        if scopes.contains(where: { bare.hasPrefix($0) }) || !bare.contains(".") {
-            return attackFlat[ResistanceMath.hash(of: bare)]
-        }
-        return nil
+        guard bare.hasPrefix("explicit.") else { return nil }
+        return attackFlat[ResistanceMath.hash(of: bare)]
     }
 
     private static func isRuneMod(_ mod: TradeListingMod) -> Bool {
