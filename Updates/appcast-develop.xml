@@ -3,8 +3,25 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.28 build 28.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.29 build 30.</description>
     <language>en</language>
+    <item>
+      <title>ExileLens 0.4.17-dev.29</title>
+      <pubDate>Mon, 28 Dec 2026 16:10:00 +0000</pubDate>
+      <sparkle:version>30</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.29</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.29 (build 30).</p>
+        <p>Shows total resistance as a folded row, syncs the price-check result list with the overlay, and parses item statuses such as 已污染 and 雙重污染.</p>
+        <p>This develop build is signed with the same ExileLens Develop Signing certificate as 0.4.17-dev.28, so an update can keep Accessibility permission.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.29/ExileLens-0.4.17-dev.29.app.zip"
+        sparkle:edSignature="oQEwlEKBil7sGOPmOVBleqHuUXDScJn4IqYjcvc5o3mpS8K7wd31BiSAObh3sOBdbXzSCnFk8VCvZ5GpVFvjAA=="
+        length="3571542"
+        type="application/octet-stream" />
+    </item>
     <item>
       <title>ExileLens 0.4.17-dev.28</title>
       <pubDate>Fri, 25 Dec 2026 19:35:00 +0000</pubDate>
