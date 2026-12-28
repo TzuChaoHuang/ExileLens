@@ -112,7 +112,7 @@ enum ListingMarket {
                 tags.append(ListingDamageTag(form: "flat", element: element))
                 continue
             }
-            if scopedId == nil,
+            if scopedId == nil, mod.kind != "implicit",
                let resolved = ItemTranslator.resolve(mod),
                let tag = damageTag(ref: resolved.ref, tradeIds: resolved.tradeIds["explicit"] ?? []) {
                 tags.append(tag)
@@ -260,7 +260,8 @@ enum ListingMarket {
             let modifier = item.modifiers[modifierIndex]
             if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             let stat = modifier.stats[statIndex]
-            guard let tag = damageTag(ref: stat.ref, tradeIds: [row.id] + stat.tradeIds.values.flatMap { $0 }),
+            let scopedIds = [row.id] + (stat.tradeIds[modifier.type] ?? [])
+            guard let tag = damageTag(ref: stat.ref, tradeIds: scopedIds),
                   tag.form == "flat",
                   let roll = stat.roll else { continue }
             let value = ResistanceMath.effectiveValue(roll: roll, modifier: modifier)
@@ -274,9 +275,8 @@ enum ListingMarket {
         var total = 0.0
         var any = false
         for mod in listing.modLines {
-            if isRuneMod(mod) { continue }
             let tradeId = mod.tradeId ?? mod.hash.flatMap { TradeListingParser.tradeId(from: $0) }
-            guard let tradeId, let element = explicitAttackFlat(tradeId) else { continue }
+            guard let tradeId, let element = attackFlat[ResistanceMath.hash(of: tradeId)] else { continue }
             guard let value = ListingMatch.comparableValue(in: mod.text) else { continue }
             total += value * (damageWeights[element] ?? 1)
             any = true

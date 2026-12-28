@@ -272,6 +272,94 @@ enum PriceVerifier {
                 implicitGroups.highly.count == 3 && implicitFloor?.amount == 1 && ListingMarket.listingProfile(implicitPhys).allSatisfy { $0.element != "phys" },
                 "highly=\(implicitGroups.highly.count) similar=\(implicitGroups.similar.count) amount=\(implicitFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(implicitPhys).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
             )
+            var hashlessImplicit = attackListing(id: "hashless-implicit", amount: 1)
+            hashlessImplicit.modLines.append(TradeListingMod(text: "Adds 5 to 9 Physical Damage to Attacks", hash: nil, tradeId: nil, kind: "implicit"))
+            let hashlessListings = [hashlessImplicit, attackListing(id: "hashless-plain", amount: 5), attackListing(id: "hashless-plain-2", amount: 9)]
+            let hashlessGroups = ListingMarket.grouped(item: attackItem, listings: hashlessListings, filters: attackFilters)
+            let hashlessFloor = ListingMarket.suggestion(item: attackItem, listings: hashlessListings, filters: attackFilters)
+            record(
+                "hashless-implicit-attack-damage-keeps-scope",
+                hashlessGroups.highly.count == 3 && hashlessFloor?.amount == 1 && ListingMarket.listingProfile(hashlessImplicit).allSatisfy { $0.element != "phys" },
+                "highly=\(hashlessGroups.highly.count) similar=\(hashlessGroups.similar.count) amount=\(hashlessFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(hashlessImplicit).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
+            )
+            var implicitDamageItem = attackItem
+            implicitDamageItem.modifiers.append(
+                ParsedModifierLine(type: "implicit", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: [
+                    ParsedStatLine(
+                        ref: "Adds # to # Physical Damage to Attacks",
+                        matcher: "Adds # to # Physical Damage to Attacks",
+                        roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 7, min: 5, max: 9, option: nil, hasRange: true, parts: [ParsedRollPart(value: 5, min: 5, max: 5), ParsedRollPart(value: 9, min: 9, max: 9)]),
+                        tradeIds: ["implicit": ["implicit.stat_3032590688"], "explicit": ["explicit.stat_3032590688"]]
+                    ),
+                ])
+            )
+            var implicitDamageListing = attackListing(id: "implicit-damage", amount: 10)
+            implicitDamageListing.modLines.append(TradeListingMod(text: "Adds 5 to 9 Physical Damage to Attacks", hash: "stat.implicit.stat_3032590688", tradeId: "implicit.stat_3032590688", kind: "implicit"))
+            let implicitDamageFilters = TradeQueryBuilder.filterRows(for: implicitDamageItem, matchMode: .quick)
+            let implicitDamageFloor = ListingMarket.suggestion(item: implicitDamageItem, listings: [implicitDamageListing], filters: implicitDamageFilters)
+            record(
+                "implicit-damage-total-matches-overlay",
+                implicitDamageFloor?.basisKind == .floor && implicitDamageFloor?.amount == 9,
+                "basis=\(String(describing: implicitDamageFloor?.basisKind)) amount=\(implicitDamageFloor.map { String($0.amount) } ?? "nil")"
+            )
+            let runeResistanceItem = ParsedItemResult(
+                language: "en",
+                name: "Rune Resist Ring",
+                baseType: "Gold Ring",
+                itemClass: nil,
+                rarity: "Rare",
+                category: "Ring",
+                itemLevel: 80,
+                quality: nil,
+                armourAR: nil,
+                armourEV: nil,
+                armourES: nil,
+                basePercentile: nil,
+                stackSize: nil,
+                requires: nil,
+                infoName: "Rune Resist Ring",
+                infoRef: "Gold Ring",
+                infoNamespace: "ITEM",
+                modifiers: [
+                    ParsedModifierLine(type: "explicit", generation: "suffix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: nil, stats: [
+                        ParsedStatLine(
+                            ref: "#% to Fire Resistance",
+                            matcher: "#% to Fire Resistance",
+                            roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 40, min: 36, max: 40, option: nil, hasRange: true, parts: [ParsedRollPart(value: 40, min: 36, max: 40)]),
+                            tradeIds: ["explicit": ["explicit.stat_3372524247"]]
+                        ),
+                    ]),
+                ],
+                unknownModifiers: [],
+                rawText: ""
+            )
+            let runeResistanceListing = TradeListing(
+                id: "rune-res",
+                name: "Gold Ring",
+                itemName: "",
+                baseType: "Gold Ring",
+                rarity: "Rare",
+                itemLevel: 80,
+                price: TradeListingPrice(amount: 10, currency: "divine"),
+                account: nil,
+                listed: nil,
+                properties: [],
+                requirements: [],
+                modLines: [
+                    TradeListingMod(text: "+40% to Fire Resistance", hash: "stat.explicit.stat_3372524247", tradeId: "explicit.stat_3372524247", kind: "explicit"),
+                    TradeListingMod(text: "+12% to Cold Resistance", hash: "stat.rune.stat_4220027924", tradeId: "rune.stat_4220027924", kind: "rune"),
+                ]
+            )
+            let runeResistanceFilters = TradeQueryBuilder.filterRows(for: runeResistanceItem, matchMode: .quick)
+            let runeResistanceFloor = ListingMarket.suggestion(item: runeResistanceItem, listings: [runeResistanceListing], filters: runeResistanceFilters)
+            record(
+                "fetched-rune-resistance-counts-in-listing-total",
+                ResistanceMath.itemTotal(runeResistanceItem) == 40
+                    && ResistanceMath.listingTotal(runeResistanceListing) == 52
+                    && runeResistanceFloor?.basisKind == .floor
+                    && runeResistanceFloor?.amount == 9,
+                "item=\(ResistanceMath.itemTotal(runeResistanceItem).map { String($0) } ?? "nil") listing=\(ResistanceMath.listingTotal(runeResistanceListing).map { String($0) } ?? "nil") amount=\(runeResistanceFloor.map { String($0.amount) } ?? "nil")"
+            )
             let resistanceItem = ParsedItemResult(
                 language: "en",
                 name: "Resist Amulet",

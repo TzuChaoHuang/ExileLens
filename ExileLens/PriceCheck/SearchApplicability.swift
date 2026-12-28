@@ -164,7 +164,6 @@ enum ResistanceMath {
         var total = 0.0
         var any = false
         for mod in listing.modLines {
-            if mod.kind == "rune" { continue }
             guard let rule = listingRule(mod), let value = ListingMatch.comparableValue(in: mod.text) else { continue }
             total += value * rule.mult
             any = true
