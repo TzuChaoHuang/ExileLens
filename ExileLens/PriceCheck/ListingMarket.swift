@@ -90,7 +90,8 @@ enum ListingMarket {
             let modifier = item.modifiers[modifierIndex]
             if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             let stat = modifier.stats[statIndex]
-            if let tag = damageTag(ref: stat.ref, tradeIds: [row.id] + stat.tradeIds.values.flatMap { $0 }) {
+            let scopedIds = [row.id] + (stat.tradeIds[modifier.type] ?? [])
+            if let tag = damageTag(ref: stat.ref, tradeIds: scopedIds) {
                 tags.append(tag)
             }
         }
@@ -106,11 +107,13 @@ enum ListingMarket {
         var tags: [ListingDamageTag] = []
         for mod in listing.modLines {
             if isRuneMod(mod) { continue }
-            if let tradeId = mod.tradeId, let element = explicitAttackFlat(tradeId) {
+            let scopedId = mod.tradeId ?? mod.hash.flatMap { TradeListingParser.tradeId(from: $0) }
+            if let scopedId, let element = explicitAttackFlat(scopedId) {
                 tags.append(ListingDamageTag(form: "flat", element: element))
                 continue
             }
-            if let resolved = ItemTranslator.resolve(mod),
+            if scopedId == nil,
+               let resolved = ItemTranslator.resolve(mod),
                let tag = damageTag(ref: resolved.ref, tradeIds: resolved.tradeIds["explicit"] ?? []) {
                 tags.append(tag)
                 continue
@@ -219,8 +222,7 @@ enum ListingMarket {
                   let theirs = listing.extended[key], theirs > 0 else { continue }
             dims.append(((theirs - mine) / max(abs(mine), 0.000_001), 1))
         }
-        if active.contains(where: { $0.rowId == "pseudo.pseudo_total_resistance" && $0.enabled }),
-           let mine = ResistanceMath.itemTotal(item),
+        if let mine = ResistanceMath.itemTotal(item),
            let theirs = ResistanceMath.listingTotal(listing) {
             dims.append(((theirs - mine) / max(abs(mine), 0.000_001), 1))
         }

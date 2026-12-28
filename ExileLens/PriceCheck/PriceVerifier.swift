@@ -261,7 +261,91 @@ enum PriceVerifier {
             ]
             let catalysedFilters = TradeQueryBuilder.filterRows(for: catalysedAttack, matchMode: .quick)
             let catalysedFloor = ListingMarket.suggestion(item: catalysedAttack, listings: attackListings, filters: catalysedFilters)
-            record("catalyst-attack-damage-uses-effective-roll", catalysedFloor?.basisKind == .floor, "basis=\(String(describing: catalysedFloor?.basisKind)) amount=\(catalysedFloor.map { String($0.amount) } ?? "nil")")
+            record("catalyst-attack-damage-uses-effective-roll", catalysedFloor?.basisKind == .floor && catalysedFloor?.amount == 9.9, "basis=\(String(describing: catalysedFloor?.basisKind)) amount=\(catalysedFloor.map { String($0.amount) } ?? "nil")")
+            var implicitPhys = attackListing(id: "implicit-phys", amount: 1)
+            implicitPhys.modLines.append(TradeListingMod(text: "Adds 5 to 9 Physical Damage to Attacks", hash: "stat.implicit.stat_3032590688", tradeId: "implicit.stat_3032590688", kind: "implicit"))
+            let implicitListings = [implicitPhys, attackListing(id: "plain-fire", amount: 5), attackListing(id: "plain-fire-2", amount: 9)]
+            let implicitGroups = ListingMarket.grouped(item: attackItem, listings: implicitListings, filters: attackFilters)
+            let implicitFloor = ListingMarket.suggestion(item: attackItem, listings: implicitListings, filters: attackFilters)
+            record(
+                "implicit-attack-damage-keeps-scope",
+                implicitGroups.highly.count == 3 && implicitFloor?.amount == 1 && ListingMarket.listingProfile(implicitPhys).allSatisfy { $0.element != "phys" },
+                "highly=\(implicitGroups.highly.count) similar=\(implicitGroups.similar.count) amount=\(implicitFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(implicitPhys).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
+            )
+            let resistanceItem = ParsedItemResult(
+                language: "en",
+                name: "Resist Amulet",
+                baseType: "Gold Amulet",
+                itemClass: nil,
+                rarity: "Rare",
+                category: "Amulet",
+                itemLevel: 80,
+                quality: nil,
+                armourAR: nil,
+                armourEV: nil,
+                armourES: nil,
+                basePercentile: nil,
+                stackSize: nil,
+                requires: nil,
+                infoName: "Resist Amulet",
+                infoRef: "Gold Amulet",
+                infoNamespace: "ITEM",
+                modifiers: [
+                    ParsedModifierLine(type: "explicit", generation: "suffix", name: nil, tier: 2, rank: nil, tags: [], rollIncr: nil, stats: [
+                        ParsedStatLine(
+                            ref: "#% to Fire Resistance",
+                            matcher: "#% to Fire Resistance",
+                            roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 34, min: 31, max: 35, option: nil, hasRange: true, parts: [ParsedRollPart(value: 34, min: 31, max: 35)]),
+                            tradeIds: ["explicit": ["explicit.stat_3372524247"]]
+                        ),
+                    ]),
+                    ParsedModifierLine(type: "explicit", generation: "suffix", name: nil, tier: 3, rank: nil, tags: [], rollIncr: nil, stats: [
+                        ParsedStatLine(
+                            ref: "#% to all Elemental Resistances",
+                            matcher: "#% to all Elemental Resistances",
+                            roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 10, min: 8, max: 10, option: nil, hasRange: true, parts: [ParsedRollPart(value: 10, min: 8, max: 10)]),
+                            tradeIds: ["explicit": ["explicit.stat_2901986750"]]
+                        ),
+                    ]),
+                ],
+                unknownModifiers: [],
+                rawText: ""
+            )
+            var resistanceFilters = TradeQueryBuilder.filterRows(for: resistanceItem, matchMode: .quick)
+            if let index = resistanceFilters.firstIndex(where: { $0.rowId == "pseudo.pseudo_total_resistance" }) {
+                resistanceFilters[index].enabled = false
+            }
+            if let fire = resistanceFilters.first(where: { TradeQueryBuilder.isResistance($0) && $0.id.contains("stat_3372524247") }) {
+                if let fireIndex = resistanceFilters.firstIndex(where: { $0.rowId == fire.rowId }) {
+                    resistanceFilters[fireIndex].enabled = true
+                }
+            }
+            func resistanceListing(id: String, amount: Double) -> TradeListing {
+                TradeListing(
+                    id: id,
+                    name: "Gold Amulet",
+                    itemName: "",
+                    baseType: "Gold Amulet",
+                    rarity: "Rare",
+                    itemLevel: 80,
+                    price: TradeListingPrice(amount: amount, currency: "divine"),
+                    account: nil,
+                    listed: nil,
+                    properties: [],
+                    requirements: [],
+                    modLines: [
+                        TradeListingMod(text: "+34% to Fire Resistance", hash: "stat.explicit.stat_3372524247", tradeId: "explicit.stat_3372524247"),
+                        TradeListingMod(text: "+10% to all Elemental Resistances", hash: "stat.explicit.stat_2901986750", tradeId: "explicit.stat_2901986750"),
+                    ]
+                )
+            }
+            let resistanceListings = [resistanceListing(id: "r1", amount: 1), resistanceListing(id: "r5", amount: 5), resistanceListing(id: "r9", amount: 9)]
+            let resistanceFloor = ListingMarket.suggestion(item: resistanceItem, listings: resistanceListings, filters: resistanceFilters)
+            record(
+                "disabled-total-resistance-still-prices",
+                ResistanceMath.itemTotal(resistanceItem) == 64 && resistanceFloor?.basisKind == .floor && resistanceFloor?.amount == 1,
+                "total=\(ResistanceMath.itemTotal(resistanceItem).map { String($0) } ?? "nil") basis=\(String(describing: resistanceFloor?.basisKind)) amount=\(resistanceFloor.map { String($0.amount) } ?? "nil")"
+            )
             record("mace-local-damage-not-attack-flat", ListingMarket.itemProfile(item, filters: built.filters).isEmpty, ListingMarket.itemProfile(item, filters: built.filters).map { "\($0.form):\($0.element)" }.joined(separator: ","))
             let t3 = built.filters.filter { titleLooksAdded($0.title) && $0.modifierIndex != nil }
             let dps = built.filters.first(where: { $0.rowId == "equipment.dps" || $0.rowId == "equipment.pdps" })
