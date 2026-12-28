@@ -1521,7 +1521,9 @@ enum PriceVerifier {
             infoName: "Low DPS Mace",
             infoRef: "Driftwood Club",
             infoNamespace: "ITEM",
-            modifiers: [],
+            modifiers: [
+                ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: []),
+            ],
             unknownModifiers: [],
             rawText: """
             Physical Damage: 50-70
@@ -1554,6 +1556,69 @@ enum PriceVerifier {
         var uniqueWeapon = weapon
         uniqueWeapon.rarity = "Unique"
         record("unique-weapon-skips-dps-floor", ListingMarket.weaponDPS(uniqueWeapon) == nil, "dps=\(ListingMarket.weaponDPS(uniqueWeapon).map { String($0) } ?? "nil")")
+        var emptySocketBow = ParsedItemResult(
+            language: "en",
+            name: "Empty Socket Bow",
+            baseType: "Crude Bow",
+            itemClass: nil,
+            rarity: "Rare",
+            category: "Bow",
+            itemLevel: 70,
+            quality: 20,
+            armourAR: nil,
+            armourEV: nil,
+            armourES: nil,
+            basePercentile: nil,
+            stackSize: nil,
+            requires: nil,
+            infoName: "Empty Socket Bow",
+            infoRef: "Crude Bow",
+            infoNamespace: "ITEM",
+            modifiers: [],
+            unknownModifiers: [],
+            rawText: """
+            Physical Damage: 80-120
+            Attacks per Second: 1.00
+            """
+        )
+        emptySocketBow.socketCount = 2
+        let emptySocketListing = TradeListing(
+            id: "empty-socket-bow",
+            name: "Listed Bow",
+            itemName: "",
+            baseType: "Crude Bow",
+            rarity: "Rare",
+            itemLevel: 70,
+            price: TradeListingPrice(amount: 10, currency: "divine"),
+            account: nil,
+            listed: nil,
+            properties: [],
+            requirements: [],
+            modLines: [],
+            extended: ["dps": 140]
+        )
+        let emptySocketFloor = ListingMarket.suggestion(item: emptySocketBow, listings: [emptySocketListing], filters: [])
+        let emptySocketRows = TradeQueryBuilder.filterRows(for: emptySocketBow)
+        let emptySocketFilter = emptySocketRows.first(where: { $0.rowId == "equipment.rune_sockets" })
+        record(
+            "empty-socket-bow-assumes-greater-iron-runes",
+            ListingMarket.weaponDPS(emptySocketBow) == 136
+                && emptySocketFloor?.basisKind == .floor
+                && emptySocketFloor?.amount == 9.3
+                && emptySocketFilter?.enabled == false,
+            "dps=\(ListingMarket.weaponDPS(emptySocketBow).map { String($0) } ?? "nil") amount=\(emptySocketFloor.map { String($0.amount) } ?? "nil") sockets=\(emptySocketFilter.map { String($0.enabled) } ?? "nil")"
+        )
+        var filledSocketBow = emptySocketBow
+        filledSocketBow.modifiers = [
+            ParsedModifierLine(type: "rune", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: []),
+        ]
+        let filledSocketFloor = ListingMarket.suggestion(item: filledSocketBow, listings: [emptySocketListing], filters: [])
+        record(
+            "filled-socket-bow-keeps-printed-dps",
+            ListingMarket.weaponDPS(filledSocketBow) == 100
+                && filledSocketFloor?.amount == 4.3,
+            "dps=\(ListingMarket.weaponDPS(filledSocketBow).map { String($0) } ?? "nil") amount=\(filledSocketFloor.map { String($0.amount) } ?? "nil")"
+        )
         let fracturedAttack = TradeListing(
             id: "fractured-fire",
             name: "Vaal Gloves",

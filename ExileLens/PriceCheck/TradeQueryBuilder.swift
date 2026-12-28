@@ -464,7 +464,7 @@ enum TradeQueryBuilder {
         guard category.hasPrefix("weapon.") else { return nil }
         let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
         guard aps > 0 else { return nil }
-        let physHit = qualityScaled(averageDamage(item, identities: ["physical"]) ?? 0, item: item)
+        let physHit = weaponPhysicalHit(item)
         let elementalHit = averageDamage(item, identities: ["elemental"]) ?? elementalSum(item)
         let dps = (physHit + elementalHit) * aps
         return dps > 0 ? (dps * 10).rounded() / 10 : nil
@@ -738,7 +738,7 @@ enum TradeQueryBuilder {
         guard category.hasPrefix("weapon.") else { return }
         let aps = clipboardNumber(item, identities: ["aps"]) ?? 0
         guard aps > 0 else { return }
-        let physHit = qualityScaled(averageDamage(item, identities: ["physical"]) ?? 0, item: item)
+        let physHit = weaponPhysicalHit(item)
         let elementalHit = averageDamage(item, identities: ["elemental"]) ?? elementalSum(item)
         let pdps = physHit * aps
         let edps = elementalHit * aps
@@ -812,6 +812,75 @@ enum TradeQueryBuilder {
         guard target != current else { return value }
         return value * (1 + target / 100) / (1 + current / 100)
     }
+
+    // Overlay defaults assume empty augment sockets hold Greater Iron Runes.
+    // Those runes are increased-physical mods, so they add to the item's
+    // existing increased sum instead of multiplying the printed hit.
+    private static func weaponPhysicalHit(_ item: ParsedItemResult) -> Double {
+        let printed = averageDamage(item, identities: ["physical"]) ?? 0
+        return runeFilledPhysical(qualityScaled(printed, item: item), item: item)
+    }
+
+    private static func runeFilledPhysical(_ raw: Double, item: ParsedItemResult) -> Double {
+        guard raw > 0 else { return raw }
+        let runeIncr = assumedRunePhysicalIncrease(item)
+        guard runeIncr > 0 else { return raw }
+        let incr = increasedPhysical(item)
+        return raw * ((1 + (incr + runeIncr) / 100) / (1 + incr / 100))
+    }
+
+    private static func assumedRunePhysicalIncrease(_ item: ParsedItemResult) -> Double {
+        let category = item.category ?? ""
+        if category == "Wand" || category == "Staff" || category == "Sceptre" { return 0 }
+        let empty = emptyAugmentSockets(item)
+        guard empty > 0 else { return 0 }
+        return greaterIronPhysicalPercent(category: category) * Double(empty)
+    }
+
+    private static func emptyAugmentSockets(_ item: ParsedItemResult) -> Int {
+        let normal = baseSockets(item)
+        let current = item.socketCount ?? 0
+        guard normal > 0 || current > 0 else { return 0 }
+        let modifiable = item.rarity != "Unique" && !item.isCorrupted && !item.isMirrored && !item.isSanctified && !item.isUnmodifiable
+        if item.socketCount == nil && !modifiable { return 0 }
+        if item.modifiers.contains(where: { $0.type == "rune" || $0.type == "added-rune" }) { return 0 }
+        return max(normal, current)
+    }
+
+    private static func increasedPhysical(_ item: ParsedItemResult) -> Double {
+        item.modifiers.reduce(0) { total, modifier in
+            total + modifier.stats.reduce(0) { sum, stat in
+                guard stat.ref == "#% increased Physical Damage" else { return sum }
+                return sum + (stat.roll?.value ?? 0)
+            }
+        }
+    }
+
+    private static func greaterIronPhysicalPercent(category: String) -> Double {
+        guard let data = try? ParserDataStore.shared.languageData("en"),
+              let record = data.items(namespace: "ITEM", name: "Greater Iron Rune", translated: false)?.first,
+              let augments = record.raw["augment"] as? [[String: Any]] else {
+            return martialIronCategories.contains(category) ? 18 : 0
+        }
+        for entry in augments {
+            let categories = entry["categories"] as? [String] ?? []
+            guard categories.contains(category) else { continue }
+            let text = (entry["string"] as? String) ?? ""
+            guard text.localizedCaseInsensitiveContains("Physical Damage") else { continue }
+            if let values = entry["values"] as? [Any], let first = values.first {
+                if let number = first as? NSNumber { return number.doubleValue }
+                if let number = first as? Double { return number }
+                if let number = first as? Int { return Double(number) }
+            }
+        }
+        return 0
+    }
+
+    private static let martialIronCategories: Set<String> = [
+        "Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace",
+        "One Hand Sword", "Spear", "Talisman", "Two Hand Axe", "Two Hand Mace",
+        "Two Hand Sword", "Warstaff",
+    ]
 
     private static func clipboardNumber(_ item: ParsedItemResult, identities: [String]) -> Double? {
         for row in ItemClipboardFacts.rows(from: item.rawText) {
