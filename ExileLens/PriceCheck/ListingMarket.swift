@@ -88,10 +88,14 @@ enum ListingMarket {
                   item.modifiers.indices.contains(modifierIndex),
                   item.modifiers[modifierIndex].stats.indices.contains(statIndex) else { continue }
             let modifier = item.modifiers[modifierIndex]
-            if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             let stat = modifier.stats[statIndex]
-            let scopedIds = [row.id] + (stat.tradeIds[modifier.type] ?? [])
-            if let tag = damageTag(ref: stat.ref, tradeIds: scopedIds) {
+            if modifier.type == "rune" || modifier.type == "added-rune" {
+                if let tag = percentTag(in: stat.ref) {
+                    tags.append(tag)
+                }
+                continue
+            }
+            if let tag = damageTag(ref: stat.ref, tradeIds: checkedDamageIds(row: row, modifier: modifier, stat: stat)) {
                 tags.append(tag)
             }
         }
@@ -106,16 +110,9 @@ enum ListingMarket {
         if let cached { return cached }
         var tags: [ListingDamageTag] = []
         for mod in listing.modLines {
-            if isRuneMod(mod) { continue }
             let scopedId = mod.tradeId ?? mod.hash.flatMap { TradeListingParser.tradeId(from: $0) }
-            if let scopedId, let element = explicitAttackFlat(scopedId) {
+            if !isRuneMod(mod), let scopedId, let element = explicitAttackFlat(scopedId) {
                 tags.append(ListingDamageTag(form: "flat", element: element))
-                continue
-            }
-            if scopedId == nil, mod.kind != "implicit",
-               let resolved = ItemTranslator.resolve(mod),
-               let tag = damageTag(ref: resolved.ref, tradeIds: resolved.tradeIds["explicit"] ?? []) {
-                tags.append(tag)
                 continue
             }
             if let tag = percentTag(in: mod.text) {
@@ -260,8 +257,7 @@ enum ListingMarket {
             let modifier = item.modifiers[modifierIndex]
             if modifier.type == "rune" || modifier.type == "added-rune" { continue }
             let stat = modifier.stats[statIndex]
-            let scopedIds = [row.id] + (stat.tradeIds[modifier.type] ?? [])
-            guard let tag = damageTag(ref: stat.ref, tradeIds: scopedIds),
+            guard let tag = damageTag(ref: stat.ref, tradeIds: checkedDamageIds(row: row, modifier: modifier, stat: stat)),
                   tag.form == "flat",
                   let roll = stat.roll else { continue }
             let value = ResistanceMath.effectiveValue(roll: roll, modifier: modifier)
@@ -335,6 +331,20 @@ enum ListingMarket {
         let bare = tradeId.split(separator: "|").first.map(String.init) ?? tradeId
         guard bare.hasPrefix("explicit.") else { return nil }
         return attackFlat[ResistanceMath.hash(of: bare)]
+    }
+
+    private static func checkedDamageIds(row: PriceFilterRow, modifier: ParsedModifierLine, stat: ParsedStatLine) -> [String] {
+        var ids: [String] = []
+        if row.id.hasPrefix("count:") {
+            ids.append(contentsOf: row.id.dropFirst(6).split(separator: ",").map(String.init))
+        } else {
+            ids.append(row.id)
+        }
+        if modifier.type != "implicit" {
+            ids.append(contentsOf: stat.tradeIds["explicit"] ?? [])
+        }
+        ids.append(contentsOf: stat.tradeIds[modifier.type] ?? [])
+        return ids
     }
 
     private static func isRuneMod(_ mod: TradeListingMod) -> Bool {

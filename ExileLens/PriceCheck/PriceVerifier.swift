@@ -303,6 +303,52 @@ enum PriceVerifier {
                 desecratedGroups.highly.count == 3 && desecratedFloor?.amount == 0.9 && ListingMarket.listingProfile(desecratedListings[0]).allSatisfy { $0.element != "phys" },
                 "highly=\(desecratedGroups.highly.count) amount=\(desecratedFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(desecratedListings[0]).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
             )
+            func scopedFireItem(scope: String) -> ParsedItemResult {
+                var item = attackItem
+                item.modifiers = [
+                    ParsedModifierLine(type: scope, generation: "prefix", name: nil, tier: 1, rank: nil, tags: [], rollIncr: nil, stats: [
+                        ParsedStatLine(
+                            ref: "Adds # to # Fire Damage to Attacks",
+                            matcher: "Adds # to # Fire Damage to Attacks",
+                            roll: ParsedRoll(unscalable: false, legacy: false, dp: false, value: 20, min: 16, max: 24, option: nil, hasRange: true, parts: [ParsedRollPart(value: 16, min: 16, max: 16), ParsedRollPart(value: 24, min: 24, max: 24)]),
+                            tradeIds: ["explicit": ["explicit.stat_1573130764"], scope: ["\(scope).stat_1573130764"]]
+                        ),
+                    ]),
+                ]
+                return item
+            }
+            let fracturedItem = scopedFireItem(scope: "fractured")
+            let fracturedItemFilters = TradeQueryBuilder.filterRows(for: fracturedItem, matchMode: .quick)
+            let fracturedItemGroups = ListingMarket.grouped(item: fracturedItem, listings: attackListings, filters: fracturedItemFilters)
+            let fracturedItemFloor = ListingMarket.suggestion(item: fracturedItem, listings: attackListings, filters: fracturedItemFilters)
+            record(
+                "checked-fractured-fire-keeps-profile",
+                ListingMarket.itemProfile(fracturedItem, filters: fracturedItemFilters).contains(where: { $0.form == "flat" && $0.element == "fire" })
+                    && fracturedItemGroups.highly.count == 3
+                    && fracturedItemFloor?.amount == 1,
+                "profile=\(ListingMarket.itemProfile(fracturedItem, filters: fracturedItemFilters).map { "\($0.form):\($0.element)" }.joined(separator: ",")) highly=\(fracturedItemGroups.highly.count) amount=\(fracturedItemFloor.map { String($0.amount) } ?? "nil") ids=\(fracturedItemFilters.map(\.id).joined(separator: ","))"
+            )
+            let desecratedItem = scopedFireItem(scope: "desecrated")
+            let desecratedItemFilters = TradeQueryBuilder.filterRows(for: desecratedItem, matchMode: .quick)
+            let desecratedItemGroups = ListingMarket.grouped(item: desecratedItem, listings: attackListings, filters: desecratedItemFilters)
+            let desecratedItemFloor = ListingMarket.suggestion(item: desecratedItem, listings: attackListings, filters: desecratedItemFilters)
+            record(
+                "checked-desecrated-fire-keeps-profile",
+                ListingMarket.itemProfile(desecratedItem, filters: desecratedItemFilters).contains(where: { $0.form == "flat" && $0.element == "fire" })
+                    && desecratedItemGroups.highly.count == 3
+                    && desecratedItemFloor?.amount == 1,
+                "profile=\(ListingMarket.itemProfile(desecratedItem, filters: desecratedItemFilters).map { "\($0.form):\($0.element)" }.joined(separator: ",")) highly=\(desecratedItemGroups.highly.count) amount=\(desecratedItemFloor.map { String($0.amount) } ?? "nil") ids=\(desecratedItemFilters.map(\.id).joined(separator: ","))"
+            )
+            var runePercent = attackListing(id: "rune-percent", amount: 1)
+            runePercent.modLines.append(TradeListingMod(text: "40% increased Fire Damage", hash: "stat.rune.stat_3962278098", tradeId: "rune.stat_3962278098", kind: "rune"))
+            let runePercentListings = [runePercent, attackListing(id: "rune-plain", amount: 5), attackListing(id: "rune-plain-2", amount: 9)]
+            let runePercentGroups = ListingMarket.grouped(item: attackItem, listings: runePercentListings, filters: attackFilters)
+            let runePercentFloor = ListingMarket.suggestion(item: attackItem, listings: runePercentListings, filters: attackFilters)
+            record(
+                "rune-percent-damage-changes-grouping",
+                runePercentGroups.highly.count == 2 && runePercentFloor?.amount == 5 && ListingMarket.listingProfile(runePercent).contains(where: { $0.form == "percent" && $0.element == "fire" }),
+                "highly=\(runePercentGroups.highly.count) amount=\(runePercentFloor.map { String($0.amount) } ?? "nil") profile=\(ListingMarket.listingProfile(runePercent).map { "\($0.form):\($0.element)" }.joined(separator: ","))"
+            )
             var implicitDamageItem = attackItem
             implicitDamageItem.modifiers.append(
                 ParsedModifierLine(type: "implicit", generation: nil, name: nil, tier: nil, rank: nil, tags: [], rollIncr: nil, stats: [
