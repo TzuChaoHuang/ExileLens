@@ -334,17 +334,19 @@ enum ListingMarket {
     }
 
     private static func checkedDamageIds(row: PriceFilterRow, modifier: ParsedModifierLine, stat: ParsedStatLine) -> [String] {
-        var ids: [String] = []
-        if row.id.hasPrefix("count:") {
-            ids.append(contentsOf: row.id.dropFirst(6).split(separator: ",").map(String.init))
-        } else {
-            ids.append(row.id)
+        let ownScope = modifier.type == "added-rune" ? "rune" : modifier.type
+        switch ownScope {
+        case "implicit", "enchant", "skill", "sanctum", "rune":
+            return stat.tradeIds[ownScope] ?? []
+        case "crafted" where modifier.stats.count > 1:
+            return stat.tradeIds["crafted"] ?? []
+        default:
+            var ids = stat.tradeIds["explicit"] ?? []
+            if ids.isEmpty, row.id.hasPrefix("explicit.") {
+                ids.append(row.id)
+            }
+            return ids
         }
-        if modifier.type != "implicit" {
-            ids.append(contentsOf: stat.tradeIds["explicit"] ?? [])
-        }
-        ids.append(contentsOf: stat.tradeIds[modifier.type] ?? [])
-        return ids
     }
 
     private static func isRuneMod(_ mod: TradeListingMod) -> Bool {

@@ -364,10 +364,14 @@ enum PriceVerifier {
             implicitDamageListing.modLines.append(TradeListingMod(text: "Adds 5 to 9 Physical Damage to Attacks", hash: "stat.implicit.stat_3032590688", tradeId: "implicit.stat_3032590688", kind: "implicit"))
             let implicitDamageFilters = TradeQueryBuilder.filterRows(for: implicitDamageItem, matchMode: .quick)
             let implicitDamageFloor = ListingMarket.suggestion(item: implicitDamageItem, listings: [implicitDamageListing], filters: implicitDamageFilters)
+            let implicitDamageProfile = ListingMarket.itemProfile(implicitDamageItem, filters: implicitDamageFilters)
             record(
                 "implicit-damage-total-matches-overlay",
-                implicitDamageFloor?.basisKind == .floor && implicitDamageFloor?.amount == 9,
-                "basis=\(String(describing: implicitDamageFloor?.basisKind)) amount=\(implicitDamageFloor.map { String($0.amount) } ?? "nil")"
+                implicitDamageFloor?.basisKind == .floor
+                    && implicitDamageFloor?.amount == 9
+                    && implicitDamageProfile.contains(where: { $0.form == "flat" && $0.element == "fire" })
+                    && implicitDamageProfile.allSatisfy { $0.element != "phys" },
+                "basis=\(String(describing: implicitDamageFloor?.basisKind)) amount=\(implicitDamageFloor.map { String($0.amount) } ?? "nil") profile=\(implicitDamageProfile.map { "\($0.form):\($0.element)" }.joined(separator: ",")) ids=\(implicitDamageFilters.map(\.id).joined(separator: ","))"
             )
             let runeResistanceItem = ParsedItemResult(
                 language: "en",
