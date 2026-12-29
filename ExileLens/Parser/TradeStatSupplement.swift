@@ -41,6 +41,6 @@ enum TradeStatSupplement {
                 matchers[index].negate = false
             }
         }
-        return StatRecord(ref: stat.ref, dp: stat.dp, better: stat.better, matchers: matchers, tradeIds: stat.tradeIds, id: stat.id)
+        return StatRecord(ref: stat.ref, dp: stat.dp, better: stat.better, matchers: matchers, tradeIds: stat.tradeIds, id: stat.id, tradeOption: stat.tradeOption)
     }
 }

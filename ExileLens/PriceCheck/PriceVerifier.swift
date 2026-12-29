@@ -1924,7 +1924,7 @@ enum PriceVerifier {
     }
 
     private static func verifyDreadfistQuery(record: (String, Bool, String) -> Void) {
-        let clipboard = """
+        let advanced = """
         物品種類: Gloves
         稀有度: 傳奇
         驚懼之拳
@@ -1947,43 +1947,154 @@ enum PriceVerifier {
         --------
         究竟是過往的瘡疤、當下的苦痛，還是對未來的恐懼，會讓人們更加驚怖？
         """
-        switch ItemParser.parseClipboard(clipboard) {
-        case .failure:
+        guard case .success(let item) = ItemParser.parseClipboard(advanced) else {
             record("dreadfist-query-shape", false, "parse failed")
-        case .success(let item):
-            let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
-            let query = built.body["query"] as? [String: Any] ?? [:]
-            let filters = query["filters"] as? [String: Any] ?? [:]
-            let typeFilters = (filters["type_filters"] as? [String: Any])?["filters"] as? [String: Any] ?? [:]
-            let equipment = (filters["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any] ?? [:]
-            let stats = query["stats"] as? [[String: Any]] ?? []
-            let andFilters = stats.first(where: { ($0["type"] as? String) == "and" })?["filters"] as? [[String: Any]] ?? []
-            let ids = andFilters.compactMap { $0["id"] as? String }
-            let crit = andFilters.first(where: { ($0["id"] as? String) == "explicit.stat_3556824919" })
-            let thorns = andFilters.first(where: { ($0["id"] as? String) == "explicit.stat_2881298780" })
-            let armourRow = built.filters.first(where: { $0.id.contains("stat_1062208444") })
-            let impaleRow = built.filters.first(where: { $0.id.contains("stat_3571024603") })
-            let ar = equipment["ar"] as? [String: Any]
-            record(
-                "dreadfist-query-shape",
-                item.rarity == "Unique"
-                    && item.category == "Gloves"
-                    && item.itemLevel == 79
-                    && item.armourAR == 149
-                    && query["name"] as? String == "Dreadfist"
-                    && query["type"] == nil
-                    && (typeFilters["category"] as? [String: Any])?["option"] as? String == "armour.gloves"
-                    && (typeFilters["rarity"] as? [String: Any])?["option"] as? String == "unique"
-                    && PriceJSON.int(typeFilters["ilvl"].flatMap { ($0 as? [String: Any])?["min"] }) == 79
-                    && PriceJSON.int(ar?["min"]) == 127
-                    && armourRow?.enabled == false
-                    && impaleRow?.enabled == false
-                    && !ids.contains(where: { $0.contains("stat_3571024603") || $0.contains("stat_1062208444") })
-                    && PriceJSON.int((crit?["value"] as? [String: Any])?["min"]) == 23
-                    && PriceJSON.int((thorns?["value"] as? [String: Any])?["min"]) == 31,
-                "name=\(query["name"] ?? "nil") cat=\(item.category ?? "nil") ilvl=\(item.itemLevel.map(String.init) ?? "nil") ar=\(ar?["min"] ?? "nil") ids=\(ids.joined(separator: ",")) armour=\(armourRow?.enabled ?? false) impale=\(impaleRow?.enabled ?? false) crit=\((crit?["value"] as? [String: Any])?["min"] ?? "nil") thorns=\((thorns?["value"] as? [String: Any])?["min"] ?? "nil")"
-            )
+            return
         }
+        let impale = item.modifiers.flatMap(\.stats).first(where: { $0.ref == "Critical Hits Impale" })
+        let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
+        let query = built.body["query"] as? [String: Any] ?? [:]
+        let filters = query["filters"] as? [String: Any] ?? [:]
+        let typeFilters = (filters["type_filters"] as? [String: Any])?["filters"] as? [String: Any] ?? [:]
+        let equipment = (filters["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any] ?? [:]
+        let ids = andStatIds(query)
+        let armourRow = built.filters.first(where: { $0.id.contains("stat_1062208444") })
+        let impaleRow = built.filters.first(where: { $0.id.contains("stat_3571024603") })
+        let parsedUnique = item.rarity == "Unique" && item.category == "Gloves" && item.itemLevel == 79
+        let uniqueArmourCleared = item.armourAR == nil && equipment["ar"] == nil
+        let namedUnique = query["name"] as? String == "Dreadfist" && query["type"] == nil
+        let typeShape = (typeFilters["category"] as? [String: Any])?["option"] as? String == "armour.gloves"
+            && (typeFilters["rarity"] as? [String: Any])?["option"] as? String == "unique"
+            && PriceJSON.int((typeFilters["ilvl"] as? [String: Any])?["min"]) == 79
+        let armourRecipeKept = armourRow?.enabled == true && statMin(query, id: "explicit.stat_1062208444") == 92
+        let impaleParsedFixed = impale?.roll?.hasRange == false && impale?.roll?.min == 1 && impale?.roll?.max == 1
+        let impaleOff = impaleRow?.enabled == false && !ids.contains(where: { $0.contains("stat_3571024603") })
+        let variableMins = statMin(query, id: "explicit.stat_3556824919") == 23 && statMin(query, id: "explicit.stat_2881298780") == 31
+        record(
+            "dreadfist-query-shape",
+            parsedUnique && uniqueArmourCleared && namedUnique && typeShape && armourRecipeKept && impaleParsedFixed && impaleOff && variableMins,
+            "name=\(query["name"] ?? "nil") cat=\(item.category ?? "nil") ar=\(item.armourAR.map(String.init) ?? "nil") ids=\(ids.joined(separator: ",")) armour=\(armourRow?.enabled ?? false) impale=\(impaleRow?.enabled ?? false) hasRange=\(impale?.roll?.hasRange ?? false)"
+        )
+
+        let plain = advanced
+            .replacingOccurrences(of: "(60-100)", with: "")
+            .replacingOccurrences(of: "(20-30)", with: "")
+            .replacingOccurrences(of: "(20-31)", with: "")
+            .replacingOccurrences(of: "(32-49)", with: "")
+        if case .success(let plainItem) = ItemParser.parseClipboard(plain) {
+            let plainBuilt = TradeQueryBuilder.build(item: plainItem, overrides: [:], weightedMode: "client", matchMode: .quick)
+            let plainImpale = plainBuilt.filters.first(where: { $0.id.contains("stat_3571024603") })
+            let plainIds = andStatIds(plainBuilt.body["query"] as? [String: Any] ?? [:])
+            record(
+                "plain-unique-copy-keeps-fixed-flag",
+                plainImpale?.enabled == true && plainIds.contains(where: { $0.contains("stat_3571024603") }),
+                "enabled=\(plainImpale?.enabled ?? false) ids=\(plainIds.joined(separator: ","))"
+            )
+        } else {
+            record("plain-unique-copy-keeps-fixed-flag", false, "parse failed")
+        }
+
+        let fixedNumeric = advanced.replacingOccurrences(of: "增加98(60-100)%護甲值", with: "增加100(100-100)%護甲值")
+        if case .success(let fixedItem) = ItemParser.parseClipboard(fixedNumeric) {
+            let fixedBuilt = TradeQueryBuilder.build(item: fixedItem, overrides: [:], weightedMode: "client", matchMode: .quick)
+            let fixedArmour = fixedBuilt.filters.first(where: { $0.id.contains("stat_1062208444") })
+            let fixedIds = andStatIds(fixedBuilt.body["query"] as? [String: Any] ?? [:])
+            record(
+                "advanced-fixed-numeric-roll-defaults-off",
+                fixedArmour?.enabled == false && !fixedIds.contains(where: { $0.contains("stat_1062208444") }),
+                "enabled=\(fixedArmour?.enabled ?? false) ids=\(fixedIds.joined(separator: ","))"
+            )
+        } else {
+            record("advanced-fixed-numeric-roll-defaults-off", false, "parse failed")
+        }
+
+        let variableRoll = built.filters.first(where: { $0.id.contains("stat_3556824919") })
+        record(
+            "advanced-variable-unique-roll-stays-on",
+            variableRoll?.enabled == true && ids.contains("explicit.stat_3556824919"),
+            "enabled=\(variableRoll?.enabled ?? false)"
+        )
+
+        verifyOptionUnique(
+            name: "mageblood-legacy-stays-on",
+            clipboard: """
+            Item Class: Belts
+            Rarity: Unique
+            Mageblood
+            Utility Belt
+            --------
+            Item Level: 84
+            --------
+            { Unique Modifier }
+            Legacy of Sulphur
+            { Unique Modifier }
+            25(20-30)% increased Critical Damage Bonus
+            """,
+            statId: "explicit.stat_264262054|13",
+            record: record
+        )
+        verifyOptionUnique(
+            name: "allocates-option-stays-on",
+            clipboard: """
+            Item Class: Jewels
+            Rarity: Unique
+            From Nothing
+            Diamond
+            --------
+            Item Level: 80
+            --------
+            { Unique Modifier }
+            Allocates Void
+            { Unique Modifier }
+            +10(8-12) to Dexterity
+            """,
+            statId: "explicit.stat_2954116742|3492",
+            record: record
+        )
+        verifyOptionUnique(
+            name: "equal-bound-option-stays-on",
+            clipboard: """
+            Item Class: Belts
+            Rarity: Unique
+            Mageblood
+            Utility Belt
+            --------
+            Item Level: 84
+            --------
+            { Unique Modifier }
+            +2(2-2) to Level of all Blink Skills
+            """,
+            statId: "explicit.stat_448592698|3",
+            record: record
+        )
+    }
+
+    private static func verifyOptionUnique(name: String, clipboard: String, statId: String, record: (String, Bool, String) -> Void) {
+        guard case .success(let item) = ItemParser.parseClipboard(clipboard) else {
+            record(name, false, "parse failed")
+            return
+        }
+        let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
+        let row = built.filters.first(where: { $0.id.contains(statId) || $0.id == statId })
+        let ids = andStatIds(built.body["query"] as? [String: Any] ?? [:])
+        record(
+            name,
+            item.rarity == "Unique" && row?.enabled == true && ids.contains(statId),
+            "rarity=\(item.rarity ?? "nil") enabled=\(row?.enabled ?? false) ids=\(ids.joined(separator: ",")) mods=\(item.modifiers.flatMap(\.stats).map(\.ref).joined(separator: ","))"
+        )
+    }
+
+    private static func andStatIds(_ query: [String: Any]) -> [String] {
+        let stats = query["stats"] as? [[String: Any]] ?? []
+        let andFilters = stats.first(where: { ($0["type"] as? String) == "and" })?["filters"] as? [[String: Any]] ?? []
+        return andFilters.compactMap { $0["id"] as? String }
+    }
+
+    private static func statMin(_ query: [String: Any], id: String) -> Int? {
+        let stats = query["stats"] as? [[String: Any]] ?? []
+        let andFilters = stats.first(where: { ($0["type"] as? String) == "and" })?["filters"] as? [[String: Any]] ?? []
+        let filter = andFilters.first(where: { ($0["id"] as? String) == id })
+        return PriceJSON.int((filter?["value"] as? [String: Any])?["min"])
     }
 
     private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {

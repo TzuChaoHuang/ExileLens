@@ -76,6 +76,7 @@ struct StatRecord {
     var matchers: [StatMatcherRecord]
     var tradeIds: [String: [String]]
     var id: String = ""
+    var tradeOption: Bool = false
 }
 
 struct StatGroupRecord {
@@ -348,7 +349,8 @@ final class ParserDataStore {
             better: intValue(object["better"]) ?? 0,
             matchers: matchers,
             tradeIds: ids,
-            id: object["id"] as? String ?? ""
+            id: object["id"] as? String ?? "",
+            tradeOption: trade?["option"] as? Bool ?? false
         )
     }
 

@@ -323,11 +323,11 @@ enum TradeQueryBuilder {
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
                 let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
                 let recipeOff = defaultOffRecipe(item: item, ref: stat.ref)
-                let optionStat = ids.contains { id in
-                    guard let option = stat.roll?.option else { return false }
-                    return OfficialTradeData.hasStat(qualifiedTradeId(id, option: option)) && qualifiedTradeId(id, option: option) != id
-                }
-                let fixedUnique = item.rarity == "Unique" && stat.roll?.hasRange == true && stat.roll?.min == stat.roll?.max && !optionStat
+                let fixedUnique = item.rarity == "Unique"
+                    && uniqueRangesKnown(item)
+                    && stat.roll != nil
+                    && stat.roll?.min == stat.roll?.max
+                    && !isOptionStat(stat)
                 let waystoneOrGem = isWaystone(item) || isGem(item)
                 let enabled = !grants && !rune && !recipeOff && !fixedUnique && !waystoneOrGem && (!highTierOnly || highTier)
                 if let rule = resistance[hash], let roll = stat.roll, !rune {
@@ -621,6 +621,23 @@ enum TradeQueryBuilder {
             }
         }
         return ids
+    }
+
+    private static func uniqueRangesKnown(_ item: ParsedItemResult) -> Bool {
+        item.rawText.range(of: #"\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)"#, options: .regularExpression) != nil
+    }
+
+    private static func isOptionStat(_ stat: ParsedStatLine) -> Bool {
+        guard let option = stat.roll?.option else { return false }
+        if (try? ParserDataStore.shared.languageData("en"))?.stat(ref: stat.ref)?.tradeOption == true {
+            return true
+        }
+        for ids in stat.tradeIds.values {
+            for id in ids where !id.contains("|") {
+                if qualifiedTradeId(id, option: option) != id { return true }
+            }
+        }
+        return false
     }
 
     static func qualifiedTradeId(_ id: String, option: Double?) -> String {
