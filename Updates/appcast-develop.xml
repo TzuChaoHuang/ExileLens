@@ -3,8 +3,25 @@
   <channel>
     <title>ExileLens develop</title>
     <link>https://github.com/TzuChaoHuang/ExileLens/releases</link>
-    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.29 build 30.</description>
+    <description>Develop prereleases for ExileLens. This public feed lists the current develop version, 0.4.17-dev.30 build 31.</description>
     <language>en</language>
+    <item>
+      <title>ExileLens 0.4.17-dev.30</title>
+      <pubDate>Tue, 29 Dec 2026 03:34:07 +0000</pubDate>
+      <sparkle:version>31</sparkle:version>
+      <sparkle:shortVersionString>0.4.17-dev.30</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <p>Develop prerelease 0.4.17-dev.30 (build 31).</p>
+        <p>Leaves fixed unique modifiers such as 暴擊時穿刺 off by default in advanced copies, matching the overlay, while keeping option modifiers on.</p>
+        <p>Shows trade error codes when the trade site returns one.</p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/TzuChaoHuang/ExileLens/releases/download/v0.4.17-dev.30/ExileLens-0.4.17-dev.30.app.zip"
+        sparkle:edSignature="qDdQ0jTWQmXwZ/8BTHfvxX1P1PAXkbGWdJWfmo0WWm5NI59snSrDq17RiOWJuNMTtfMymGXTC5dmNGybYka7Bg=="
+        length="3582701"
+        type="application/octet-stream" />
+    </item>
     <item>
       <title>ExileLens 0.4.17-dev.29</title>
       <pubDate>Mon, 28 Dec 2026 16:10:00 +0000</pubDate>
