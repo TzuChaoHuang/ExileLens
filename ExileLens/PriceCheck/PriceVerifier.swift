@@ -2043,12 +2043,12 @@ enum PriceVerifier {
             --------
             Item Level: 80
             --------
-            { Unique Modifier }
+            { Enhancement }
             Allocates Void
             { Unique Modifier }
             +10(8-12) to Dexterity
             """,
-            statId: "explicit.stat_2954116742|3492",
+            statId: "enchant.stat_2954116742|3492",
             record: record
         )
         verifyOptionUnique(
@@ -2076,7 +2076,7 @@ enum PriceVerifier {
         }
         let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
         let row = built.filters.first(where: { $0.id.contains(statId) || $0.id == statId })
-        let ids = andStatIds(built.body["query"] as? [String: Any] ?? [:])
+        let ids = submittedStatIds(built.body["query"] as? [String: Any] ?? [:])
         record(
             name,
             item.rarity == "Unique" && row?.enabled == true && ids.contains(statId),
@@ -2088,6 +2088,18 @@ enum PriceVerifier {
         let stats = query["stats"] as? [[String: Any]] ?? []
         let andFilters = stats.first(where: { ($0["type"] as? String) == "and" })?["filters"] as? [[String: Any]] ?? []
         return andFilters.compactMap { $0["id"] as? String }
+    }
+
+    private static func submittedStatIds(_ query: [String: Any]) -> [String] {
+        let stats = query["stats"] as? [[String: Any]] ?? []
+        var ids: [String] = []
+        for group in stats {
+            let type = group["type"] as? String
+            guard type == "and" || type == "count" else { continue }
+            let filters = group["filters"] as? [[String: Any]] ?? []
+            ids.append(contentsOf: filters.compactMap { $0["id"] as? String })
+        }
+        return ids
     }
 
     private static func statMin(_ query: [String: Any], id: String) -> Int? {
