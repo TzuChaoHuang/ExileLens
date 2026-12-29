@@ -323,7 +323,11 @@ enum TradeQueryBuilder {
                 let rune = modifier.type == "rune" || modifier.type == "added-rune"
                 let highTier = modifier.tier == nil || (modifier.tier ?? 99) <= 2
                 let recipeOff = defaultOffRecipe(item: item, ref: stat.ref)
-                let fixedUnique = item.rarity == "Unique" && stat.roll?.hasRange == true && stat.roll?.min == stat.roll?.max && stat.roll?.option == nil
+                let optionStat = ids.contains { id in
+                    guard let option = stat.roll?.option else { return false }
+                    return OfficialTradeData.hasStat(qualifiedTradeId(id, option: option)) && qualifiedTradeId(id, option: option) != id
+                }
+                let fixedUnique = item.rarity == "Unique" && stat.roll?.hasRange == true && stat.roll?.min == stat.roll?.max && !optionStat
                 let waystoneOrGem = isWaystone(item) || isGem(item)
                 let enabled = !grants && !rune && !recipeOff && !fixedUnique && !waystoneOrGem && (!highTierOnly || highTier)
                 if let rule = resistance[hash], let roll = stat.roll, !rune {

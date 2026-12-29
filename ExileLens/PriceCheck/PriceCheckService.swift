@@ -202,10 +202,19 @@ final class PriceCheckService {
     }
 
     private func errorMessage(_ response: HTTPResponse) -> String {
-        if let object = response.json as? [String: Any],
-           let error = object["error"] as? [String: Any],
-           let message = error["message"] as? String {
-            return message
+        if let object = response.json as? [String: Any] {
+            if let error = object["error"] as? [String: Any] {
+                let message = (error["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let code = PriceJSON.int(error["code"])
+                if !message.isEmpty, let code {
+                    return "\(message) (code \(code))"
+                }
+                if !message.isEmpty { return message }
+            } else if let message = object["error"] as? String, !message.isEmpty {
+                return message
+            } else if let message = object["message"] as? String, !message.isEmpty {
+                return message
+            }
         }
         let text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? "" : String(text.prefix(180))

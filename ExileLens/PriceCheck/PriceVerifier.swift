@@ -516,6 +516,7 @@ enum PriceVerifier {
             verifyAutocomplete(record: record)
             verifyBilingual(record: record)
             verifyReviewFindings(item: item, record: record)
+            verifyDreadfistQuery(record: record)
 
             if let reduced = item.modifiers.flatMap(\.stats).first(where: { $0.ref == "#% increased Attribute Requirements" }) {
                 let text = ItemTranslator.displayedStat(reduced, clipboardLanguage: item.language)
@@ -1920,6 +1921,69 @@ enum PriceVerifier {
     private static func parsedItem(_ text: String) -> ParsedItemResult? {
         if case .success(let item) = ItemParser.parseClipboard(text) { return item }
         return nil
+    }
+
+    private static func verifyDreadfistQuery(record: (String, Bool, String) -> Void) {
+        let clipboard = """
+        物品種類: Gloves
+        稀有度: 傳奇
+        驚懼之拳
+        Bolstered Mitts
+        --------
+        護甲值: 149 (augmented)
+        --------
+        需求: 等級 27, 34 (augmented) 力量
+        --------
+        物品等級: 79
+        --------
+        { 傳奇詞綴 — 護甲 }
+        增加98(60-100)%護甲值
+        { 傳奇詞綴 — 傷害,暴擊 }
+        增加25(20-30)%暴擊傷害加成
+        { 傳奇詞綴 — 物理,攻擊 }
+        暴擊時穿刺 — 無法變動的值
+        { 傳奇詞綴 — 傷害,物理 }
+        30(20-31)至37(32-49)點物理荊棘傷害
+        --------
+        究竟是過往的瘡疤、當下的苦痛，還是對未來的恐懼，會讓人們更加驚怖？
+        """
+        switch ItemParser.parseClipboard(clipboard) {
+        case .failure:
+            record("dreadfist-query-shape", false, "parse failed")
+        case .success(let item):
+            let built = TradeQueryBuilder.build(item: item, overrides: [:], weightedMode: "client", matchMode: .quick)
+            let query = built.body["query"] as? [String: Any] ?? [:]
+            let filters = query["filters"] as? [String: Any] ?? [:]
+            let typeFilters = (filters["type_filters"] as? [String: Any])?["filters"] as? [String: Any] ?? [:]
+            let equipment = (filters["equipment_filters"] as? [String: Any])?["filters"] as? [String: Any] ?? [:]
+            let stats = query["stats"] as? [[String: Any]] ?? []
+            let andFilters = stats.first(where: { ($0["type"] as? String) == "and" })?["filters"] as? [[String: Any]] ?? []
+            let ids = andFilters.compactMap { $0["id"] as? String }
+            let crit = andFilters.first(where: { ($0["id"] as? String) == "explicit.stat_3556824919" })
+            let thorns = andFilters.first(where: { ($0["id"] as? String) == "explicit.stat_2881298780" })
+            let armourRow = built.filters.first(where: { $0.id.contains("stat_1062208444") })
+            let impaleRow = built.filters.first(where: { $0.id.contains("stat_3571024603") })
+            let ar = equipment["ar"] as? [String: Any]
+            record(
+                "dreadfist-query-shape",
+                item.rarity == "Unique"
+                    && item.category == "Gloves"
+                    && item.itemLevel == 79
+                    && item.armourAR == 149
+                    && query["name"] as? String == "Dreadfist"
+                    && query["type"] == nil
+                    && (typeFilters["category"] as? [String: Any])?["option"] as? String == "armour.gloves"
+                    && (typeFilters["rarity"] as? [String: Any])?["option"] as? String == "unique"
+                    && PriceJSON.int(typeFilters["ilvl"].flatMap { ($0 as? [String: Any])?["min"] }) == 79
+                    && PriceJSON.int(ar?["min"]) == 127
+                    && armourRow?.enabled == false
+                    && impaleRow?.enabled == false
+                    && !ids.contains(where: { $0.contains("stat_3571024603") || $0.contains("stat_1062208444") })
+                    && PriceJSON.int((crit?["value"] as? [String: Any])?["min"]) == 23
+                    && PriceJSON.int((thorns?["value"] as? [String: Any])?["min"]) == 31,
+                "name=\(query["name"] ?? "nil") cat=\(item.category ?? "nil") ilvl=\(item.itemLevel.map(String.init) ?? "nil") ar=\(ar?["min"] ?? "nil") ids=\(ids.joined(separator: ",")) armour=\(armourRow?.enabled ?? false) impale=\(impaleRow?.enabled ?? false) crit=\((crit?["value"] as? [String: Any])?["min"] ?? "nil") thorns=\((thorns?["value"] as? [String: Any])?["min"] ?? "nil")"
+            )
+        }
     }
 
     private static func parsedSample(_ sample: String, label: String, record: (String, Bool, String) -> Void) -> ParsedItemResult? {
